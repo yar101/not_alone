@@ -250,6 +250,32 @@ class ConversationController extends Controller
         ]);
     }
 
+    public function read(Request $request, Conversation $conversation): JsonResponse
+    {
+        $user = $request->user();
+
+        abort_unless(
+            $conversation->participants()->where('user_id', $user->id)->exists(),
+            403
+        );
+
+        $conversation->participants()
+            ->where('user_id', $user->id)
+            ->update([
+                'last_read_at' => now(),
+                'has_unread' => false,
+            ]);
+
+        $user->unreadNotifications()
+            ->where('type', \App\Notifications\NewMessageNotification::class)
+            ->whereRaw("data::jsonb->>'conversation_id' = ?", [(string) $conversation->id])
+            ->update(['read_at' => now()]);
+
+        $this->safeBroadcast(new MessageRead($conversation->id, $user->id, now()->toISOString()));
+
+        return response()->json(['success' => true]);
+    }
+
     public function check(Request $request, User $user): JsonResponse
     {
         $auth = $request->user();

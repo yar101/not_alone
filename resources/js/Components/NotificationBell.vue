@@ -19,8 +19,12 @@ import { usePushNotifications } from '@/composables/usePushNotifications';
 const page = usePage();
 const { __, locale } = useTranslations();
 const open = ref(false);
-const isMobile = ref(window.innerWidth < 768);
-const onResize = () => { isMobile.value = window.innerWidth < 768; };
+const isMobile = ref(typeof window !== 'undefined' ? window.innerWidth < 768 : false);
+const onResize = () => {
+    if (typeof window !== 'undefined') {
+        isMobile.value = window.innerWidth < 768;
+    }
+};
 const chatOpen = ref(false);
 const onToggleChat = (e) => { chatOpen.value = e.detail; };
 const { isSupported, subscribe, syncSubscription } = usePushNotifications();
@@ -61,7 +65,8 @@ async function fetchAll() {
     try {
         await loadWindow(null);
         // Тихо догружаем под скелетоном, не трогая loadingMore
-        while (filteredItems.value.length === 0 && hasMore.value && beforeCursor.value !== null) {
+        let safety = 10;
+        while (filteredItems.value.length === 0 && hasMore.value && beforeCursor.value !== null && safety-- > 0) {
             await loadWindow(beforeCursor.value);
         }
     } finally {
@@ -87,14 +92,6 @@ async function markAllRead() {
         if (!n.read_at) n.read_at = new Date().toISOString(); 
     });
 
-    if (page.props) {
-        page.props.notifications_unread = false;
-        page.props.service_unread = false;
-        page.props.order_notifications_unread = false;
-        page.props.messages_notifications_unread = false;
-        page.props.follows_unread = false;
-    }
-
     try {
         await Promise.all([
             axios.patch(route('notifications.read-all')),
@@ -112,10 +109,10 @@ async function markAllRead() {
     }
 }
 
-function toggleDropdown() {
+async function toggleDropdown() {
     open.value = !open.value;
     if (open.value) {
-        fetchAll();
+        await fetchAll();
         if (totalUnread.value) {
             markAllRead();
         }
@@ -212,36 +209,23 @@ function closeOnOutside(e) {
 }
 
 const STORAGE_KEY = 'notif_active_filters';
-const savedFilters = localStorage.getItem(STORAGE_KEY);
 const defaultFilters = ['service', 'order', 'donation'];
-let initialFilters = defaultFilters;
-if (savedFilters) {
-    try {
-        const parsed = JSON.parse(savedFilters);
-        if (Array.isArray(parsed)) {
-            if (!parsed.includes('donation') && !localStorage.getItem('notif_donation_filter_init')) {
-                parsed.push('donation');
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
-                localStorage.setItem('notif_donation_filter_init', '1');
-            }
-            initialFilters = parsed;
-        }
-    } catch (e) {
-        initialFilters = defaultFilters;
-    }
-}
-const activeFilters = ref(initialFilters);
+const activeFilters = ref([...defaultFilters]);
 
 const POPUP_STORAGE_KEY = 'notalone_popups_enabled';
 const showSettings = ref(false);
-const popupsEnabled = ref(localStorage.getItem(POPUP_STORAGE_KEY) === 'true' || localStorage.getItem('noalone_popups_enabled') === 'true');
+const popupsEnabled = ref(false);
 
 watch(popupsEnabled, (val) => {
-    localStorage.setItem(POPUP_STORAGE_KEY, val ? 'true' : 'false');
+    if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(POPUP_STORAGE_KEY, val ? 'true' : 'false');
+    }
 });
 
 watch(activeFilters, (val) => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(val));
+    if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(val));
+    }
 }, { deep: true });
 
 function toggleFilter(filter) {
@@ -274,7 +258,8 @@ const filteredItems = computed(() => {
 
 // Подгружаем следующие окна, пока в текущем фильтре нет элементов
 async function autoFetchIfEmpty() {
-    while (filteredItems.value.length === 0 && hasMore.value && !loadingMore.value && beforeCursor.value !== null) {
+    let safety = 10;
+    while (filteredItems.value.length === 0 && hasMore.value && !loadingMore.value && beforeCursor.value !== null && safety-- > 0) {
         await fetchMore();
     }
 }
@@ -310,15 +295,8 @@ watch(open, (newVal) => {
         
         // На мобильных устройствах закрытие модалки SiteModal выполняет history.back(),
         // восстанавливая Inertia-стейт страницы до открытия модалки (со старыми счетчиками).
-        // С небольшой задержкой сбрасываем счетчики локально и запрашиваем актуальные данные с бэкенда.
+        // С небольшой задержкой запрашиваем актуальные данные с бэкенда.
         setTimeout(() => {
-            if (page.props) {
-                page.props.notifications_unread = false;
-                page.props.service_unread = false;
-                page.props.order_notifications_unread = false;
-                page.props.messages_notifications_unread = false;
-                page.props.follows_unread = false;
-            }
             reloadCounts();
         }, 200);
     }
@@ -538,9 +516,12 @@ function showNotifPopup(item) {
     });
 }
 
+let handlingNewNotification = false;
 async function handleNewNotification() {
+    if (handlingNewNotification) return;
+    handlingNewNotification = true;
     forceZeroUnread.value = false;
-        showSettings.value = false;
+    showSettings.value = false;
     try {
         const { data } = await axios.get(route('notifications.combined'));
         if (data.items.length > 0) {
@@ -563,6 +544,8 @@ async function handleNewNotification() {
         }
     } catch (e) { 
         console.error('Error handling new notification', e);
+    } finally {
+        handlingNewNotification = false;
     }
     reloadCounts();
 }
@@ -706,6 +689,24 @@ async function requestPush() {
 }
 
 onMounted(() => {
+    if (typeof localStorage !== 'undefined') {
+        const savedFilters = localStorage.getItem(STORAGE_KEY);
+        if (savedFilters) {
+            try {
+                const parsed = JSON.parse(savedFilters);
+                if (Array.isArray(parsed)) {
+                    if (!parsed.includes('donation') && !localStorage.getItem('notif_donation_filter_init')) {
+                        parsed.push('donation');
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+                        localStorage.setItem('notif_donation_filter_init', '1');
+                    }
+                    activeFilters.value = parsed;
+                }
+            } catch (e) {}
+        }
+        popupsEnabled.value = localStorage.getItem(POPUP_STORAGE_KEY) === 'true' || localStorage.getItem('notalone_popups_enabled') === 'true';
+    }
+
     window.addEventListener('resize', onResize);
     document.addEventListener('click', closeOnOutside);
     window.addEventListener('notalone:toggle-chat', onToggleChat);
@@ -725,12 +726,14 @@ onMounted(() => {
         })
         .catch(() => { latestKnownAt.value = new Date().toISOString(); });
 
-    window.Echo.channel('notifications.global')
-        .listen('.new-notification', handleNewNotification);
-    const userId = page.props.auth?.user?.id;
-    if (userId) {
-        window.Echo.private(`App.Models.User.${userId}`)
+    if (window.Echo) {
+        window.Echo.channel('notifications.global')
             .listen('.new-notification', handleNewNotification);
+        const userId = page.props.auth?.user?.id;
+        if (userId) {
+            window.Echo.private(`App.Models.User.${userId}`)
+                .listen('.new-notification', handleNewNotification);
+        }
     }
 });
 
@@ -739,10 +742,12 @@ onUnmounted(() => {
     window.removeEventListener('resize', onResize);
     document.removeEventListener('click', closeOnOutside);
     window.removeEventListener('notalone:toggle-chat', onToggleChat);
-    window.Echo.leaveChannel('notifications.global');
-    const userId = page.props.auth?.user?.id;
-    if (userId) {
-        window.Echo.leaveChannel(`private-App.Models.User.${userId}`);
+    if (window.Echo) {
+        window.Echo.leave('notifications.global');
+        const userId = page.props.auth?.user?.id;
+        if (userId) {
+            window.Echo.leave(`App.Models.User.${userId}`);
+        }
     }
 });
 

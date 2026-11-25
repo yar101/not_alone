@@ -176,6 +176,7 @@ Route::middleware(['auth', 'not_banned'])->group(function () {
     Route::get('/conversations', [ConversationController::class, 'index'])->name('conversations.index');
     Route::get('/conversations/check/{user}', [ConversationController::class, 'check'])->name('conversations.check');
     Route::get('/conversations/{conversation}', [ConversationController::class, 'show'])->name('conversations.show');
+    Route::patch('/conversations/{conversation}/read', [ConversationController::class, 'read'])->name('conversations.read');
     Route::post('/conversations', [ConversationController::class, 'store'])->name('conversations.store');
     Route::post('/conversations/{conversation}/messages', [ConversationController::class, 'message'])->middleware('throttle:120,1')->name('conversations.message');
     Route::post('/conversations/{conversation}/upload', [ConversationController::class, 'upload'])->middleware('throttle:30,1')->name('conversations.upload');

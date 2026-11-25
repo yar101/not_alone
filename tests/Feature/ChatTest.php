@@ -95,3 +95,21 @@ test('non-participant user cannot access conversation', function () {
     $response = $this->actingAs($stranger)->getJson(route('conversations.show', $conversation));
     $response->assertStatus(403);
 });
+
+test('participant can mark conversation as read via patch endpoint', function () {
+    Event::fake();
+
+    $userA = User::factory()->create();
+    $userB = User::factory()->create();
+
+    $conversation = Conversation::create();
+    ConversationParticipant::create(['conversation_id' => $conversation->id, 'user_id' => $userA->id, 'has_unread' => false]);
+    $participantB = ConversationParticipant::create(['conversation_id' => $conversation->id, 'user_id' => $userB->id, 'has_unread' => true]);
+
+    $response = $this->actingAs($userB)->patchJson(route('conversations.read', $conversation));
+    $response->assertOk();
+    $response->assertJson(['success' => true]);
+
+    expect($participantB->fresh()->has_unread)->toBeFalse();
+    expect($participantB->fresh()->last_read_at)->not->toBeNull();
+});

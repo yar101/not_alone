@@ -189,7 +189,17 @@ function setMobileView(view) {
     mobileView.value = view;
 }
 function checkMobile() {
-    isMobile.value = window.innerWidth < 768;
+    if (typeof window !== "undefined") {
+        isMobile.value = window.innerWidth < 768;
+    }
+}
+let resizeRaf = null;
+function handleResize() {
+    if (typeof window === "undefined") return;
+    if (resizeRaf) cancelAnimationFrame(resizeRaf);
+    resizeRaf = requestAnimationFrame(() => {
+        checkMobile();
+    });
 }
 
 const subtabOrders = computed(() => orders.value);
@@ -448,7 +458,7 @@ onMounted(() => {
     }, 1000);
     subscribeUserEcho();
     checkMobile();
-    window.addEventListener("resize", checkMobile);
+    window.addEventListener("resize", handleResize);
 });
 
 const blockedUntilLabel = computed(() => {
@@ -595,16 +605,16 @@ async function openConversation(conv) {
                 "has_unread_incoming",
             ],
         });
+        if (!conv.is_draft) subscribeEcho(conv.id);
     } finally {
         loadingMsgs.value = false;
     }
 
-    if (!conv.is_draft) subscribeEcho(conv.id);
     await nextTick();
     scrollToBottom(true);
-    setTimeout(() => {
+    requestAnimationFrame(() => {
         scrollToBottom(true);
-    }, 60);
+    });
 }
 
 // ── Start conversation with user (called from outside) ───
@@ -736,9 +746,14 @@ function handleEnter(e) {
 }
 
 // ── Whisper typing ───────────────────────────────────────
+let whisperThrottleTimer = null;
 function onInput() {
     if (!echoChannel) return;
+    if (whisperThrottleTimer) return;
     echoChannel.whisper("typing", { user_id: authUser.value?.id });
+    whisperThrottleTimer = setTimeout(() => {
+        whisperThrottleTimer = null;
+    }, 1500);
 }
 
 function upsertMessage(msg) {
@@ -858,6 +873,10 @@ function leaveEcho() {
     echoChannel = null;
     clearTimeout(typingTimer.value);
     isTyping.value = false;
+    if (whisperThrottleTimer) {
+        clearTimeout(whisperThrottleTimer);
+        whisperThrottleTimer = null;
+    }
 }
 
 function subscribeOrdersEcho() {
@@ -929,7 +948,11 @@ function handleIncomingMessageForList(data) {
 }
 
 async function markRead(conversationId) {
-    await axios.get(route("conversations.show", conversationId));
+    try {
+        await axios.patch(route("conversations.read", conversationId));
+    } catch {
+        await axios.get(route("conversations.show", conversationId));
+    }
     const local = conversations.value.find((c) => c.id === conversationId);
     if (local) local.unread = false;
     const order = orders.value.find(
@@ -1002,9 +1025,24 @@ async function loadOlderMessages() {
 }
 
 // ── Sound notification ───────────────────────────────────
+let sharedAudioCtx = null;
+function getAudioContext() {
+    if (typeof window === "undefined") return null;
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return null;
+    if (!sharedAudioCtx || sharedAudioCtx.state === "closed") {
+        sharedAudioCtx = new AudioContextClass();
+    }
+    if (sharedAudioCtx.state === "suspended") {
+        sharedAudioCtx.resume().catch(() => {});
+    }
+    return sharedAudioCtx;
+}
+
 function playNotificationSound() {
     try {
-        const ctx = new AudioContext();
+        const ctx = getAudioContext();
+        if (!ctx) return;
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.connect(gain);
@@ -1302,10 +1340,6 @@ watch(isOpen, (val, oldVal) => {
     }
 });
 
-watch(activeConversation, (conv, oldConv) => {
-    if (!isMobile.value) return;
-});
-
 watch(activeTab, (tab) => {
     if (tab === "orders") {
         fetchOrders(true);
@@ -1370,9 +1404,15 @@ onUnmounted(() => {
     leaveOrdersEcho();
     leaveUserEcho();
     clearInterval(nowTimer);
-    window.removeEventListener("resize", checkMobile);
+    if (resizeRaf) cancelAnimationFrame(resizeRaf);
+    window.removeEventListener("resize", handleResize);
     setScrollLock(false);
     inputResizeObserver?.disconnect();
+    if (mobileViewTimer) clearTimeout(mobileViewTimer);
+    if (sharedAudioCtx && sharedAudioCtx.state !== "closed") {
+        sharedAudioCtx.close().catch(() => {});
+        sharedAudioCtx = null;
+    }
 });
 
 watch(
