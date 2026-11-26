@@ -15,19 +15,12 @@ class ProfileUpdateRequest extends FormRequest
      */
     public function messages(): array
     {
-        return [
-            'name.regex' => 'Имя не должно содержать пробелы.',
-            'name.unique' => 'Это имя уже занято.',
-        ];
+        return [];
     }
 
     public function rules(): array
     {
         return [
-            'name' => [
-                'required', 'string', 'max:255', 'regex:/^\S+$/u',
-                Rule::unique(User::class, 'name')->ignore($this->user()->id),
-            ],
             'email' => [
                 'required',
                 'string',

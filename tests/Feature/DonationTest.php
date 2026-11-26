@@ -119,6 +119,11 @@ it('sends donation with fee covered by donor: idol receives 100%, donor pays fee
     expect((float) $donation->amount_charged)->toBe(1111.11);
     expect((float) $donation->platform_fee)->toBe(111.11);
     expect($donation->fee_covered_by_donor)->toBeTrue();
+
+    $notif = new DonationReceivedNotification($donation);
+    $data = $notif->toDatabase($idol);
+    expect($data['fee_covered_by_donor'])->toBeTrue()
+        ->and($data['message'])->toContain('(пользователь оплатил комиссию)');
 });
 
 it('forbids donating to oneself', function () {

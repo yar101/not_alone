@@ -355,6 +355,7 @@ function getNotificationTitle(item) {
         admin_rating: __('notification.type.admin_rating'),
         review_dispute_approved: __('notification.type.dispute_approved'),
         review_dispute_rejected: __('notification.type.review_dispute_rejected'),
+        order_dispute_resolved: __('notification.type.order_dispute_resolved'),
         new_review: __('notification.type.new_review'),
         new_post: __('notification.type.new_post'),
         new_service: __('notification.type.new_service'),
@@ -467,7 +468,8 @@ function getNotificationMessage(item) {
     if (type === 'donation_received') {
         params.name = data.donor_name || 'Пользователь';
         params.amount = formatMoney(data.amount || 0);
-        params.comment = data.donation_message ? ` «${data.donation_message}»` : '';
+        const feeNote = data.fee_covered_by_donor ? ' (пользователь оплатил комиссию)' : '';
+        params.comment = (data.donation_message ? ` «${data.donation_message}»` : '') + feeNote;
     }
 
     const msg = __(`notification.msg.${type}`, params);

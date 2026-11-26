@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Enums\OrderStatus;
 use App\Enums\WalletTransactionType;
-use App\Exceptions\InsufficientFundsException;
 use App\Models\ContentPack;
 use App\Models\Order;
 use App\Models\PlatformSetting;
@@ -177,51 +176,6 @@ class DualCurrencyWalletTest extends TestCase
         $this->assertEquals('pink', $saleTx->currency);
     }
 
-    public function test_idol_can_convert_pink_to_blue_coins_1_to_1(): void
-    {
-        $idol = User::factory()->create(['is_idol' => true]);
-        $wallet = $this->walletService->getOrCreateWallet($idol);
-
-        $wallet->forceFill([
-            'pink_balance' => 1000.0,
-            'balance' => 0.0,
-        ])->save();
-
-        $result = $this->walletService->convertPinkToBlue($idol, 400.0, 'test_conv_1');
-
-        $wallet->refresh();
-        $this->assertEquals(600.0, (float) $wallet->pink_balance);
-        $this->assertEquals(400.0, (float) $wallet->balance);
-
-        $this->assertEquals('pink', $result['pink_transaction']->currency);
-        $this->assertEquals(WalletTransactionType::PinkToBlueConversion, $result['pink_transaction']->type);
-        $this->assertEquals(-400.0, (float) $result['pink_transaction']->amount);
-
-        $this->assertEquals('blue', $result['blue_transaction']->currency);
-        $this->assertEquals(WalletTransactionType::BlueFromPinkConversion, $result['blue_transaction']->type);
-        $this->assertEquals(400.0, (float) $result['blue_transaction']->amount);
-    }
-
-    public function test_cannot_convert_more_pink_coins_than_available(): void
-    {
-        $idol = User::factory()->create(['is_idol' => true]);
-        $wallet = $this->walletService->getOrCreateWallet($idol);
-
-        $wallet->forceFill(['pink_balance' => 100.0])->save();
-
-        $this->expectException(InsufficientFundsException::class);
-        $this->walletService->convertPinkToBlue($idol, 200.0);
-    }
-
-    public function test_non_idol_client_cannot_convert_pink_to_blue(): void
-    {
-        $client = User::factory()->create(['is_idol' => false]);
-        $this->walletService->getOrCreateWallet($client);
-
-        $this->expectException(\DomainException::class);
-        $this->walletService->convertPinkToBlue($client, 50.0);
-    }
-
     public function test_withdraw_only_allowed_from_pink_balance_and_only_for_idols(): void
     {
         $client = User::factory()->create(['is_idol' => false]);
@@ -284,27 +238,13 @@ class DualCurrencyWalletTest extends TestCase
         $this->assertEquals(950.0, (float) data_get($response->json(), 'wallet.pink_total_balance'));
     }
 
-    public function test_convert_pink_to_blue_endpoint(): void
+    public function test_conversion_endpoint_is_removed_and_returns_404(): void
     {
         $idol = User::factory()->create(['is_idol' => true]);
-        $wallet = $this->walletService->getOrCreateWallet($idol);
-        $wallet->forceFill([
-            'pink_balance' => 500.0,
-            'balance' => 100.0,
-        ])->save();
-
         $response = $this->actingAs($idol)->postJson('/api/wallet/convert-pink-to-blue', [
-            'amount' => 200.0,
+            'amount' => 100.0,
         ]);
-
-        $response->assertOk();
-        $response->assertJsonPath('success', true);
-        $this->assertEquals(300.0, (float) data_get($response->json(), 'pink_balance'));
-        $this->assertEquals(300.0, (float) data_get($response->json(), 'balance'));
-
-        $wallet->refresh();
-        $this->assertEquals(300.0, (float) $wallet->pink_balance);
-        $this->assertEquals(300.0, (float) $wallet->balance);
+        $response->assertNotFound();
     }
 
     public function test_refund_completed_order_claws_back_pink_coins_from_idol(): void
@@ -331,71 +271,6 @@ class DualCurrencyWalletTest extends TestCase
 
         // Client refunded 100% of service price
         $this->assertEquals(1950.0, (float) $clientWallet->balance);
-    }
-
-    public function test_convert_pink_to_blue_idempotency_and_conflict(): void
-    {
-        $idol = User::factory()->create(['is_idol' => true]);
-        $wallet = $this->walletService->getOrCreateWallet($idol);
-        $wallet->forceFill([
-            'pink_balance' => 1000.0,
-            'balance' => 0.0,
-        ])->save();
-
-        // 1. Service level idempotent retry
-        $res1 = $this->walletService->convertPinkToBlue($idol, 200.0, 'idemp_conv_test');
-        $this->assertEquals(800.0, $res1['pink_balance']);
-        $this->assertEquals(200.0, $res1['balance']);
-
-        // Retry with same key and same amount -> returns existing
-        $res2 = $this->walletService->convertPinkToBlue($idol, 200.0, 'idemp_conv_test');
-        $this->assertEquals($res1['pink_transaction']->id, $res2['pink_transaction']->id);
-        $this->assertEquals($res1['blue_transaction']->id, $res2['blue_transaction']->id);
-        $this->assertEquals(800.0, $res2['pink_balance']);
-        $this->assertEquals(200.0, $res2['balance']);
-
-        // Retry with same key and different amount -> throws DomainException
-        $this->expectException(\DomainException::class);
-        $this->expectExceptionMessage('Ключ идемпотентности уже использован с другими параметрами.');
-        $this->walletService->convertPinkToBlue($idol, 300.0, 'idemp_conv_test');
-    }
-
-    public function test_convert_pink_to_blue_endpoint_idempotency_and_409(): void
-    {
-        $idol = User::factory()->create(['is_idol' => true]);
-        $wallet = $this->walletService->getOrCreateWallet($idol);
-        $wallet->forceFill([
-            'pink_balance' => 1000.0,
-            'balance' => 0.0,
-        ])->save();
-
-        $key = 'api_idemp_key_123';
-
-        // 1st request -> 200 OK
-        $r1 = $this->actingAs($idol)->postJson('/api/wallet/convert-pink-to-blue', [
-            'amount' => 150.0,
-            'idempotency_key' => $key,
-        ]);
-        $r1->assertOk();
-        $this->assertEquals(850.0, (float) data_get($r1->json(), 'pink_balance'));
-        $this->assertEquals(150.0, (float) data_get($r1->json(), 'balance'));
-
-        // 2nd request (same key, same amount) -> 200 OK without double charging
-        $r2 = $this->actingAs($idol)->postJson('/api/wallet/convert-pink-to-blue', [
-            'amount' => 150.0,
-            'idempotency_key' => $key,
-        ]);
-        $r2->assertOk();
-        $this->assertEquals(850.0, (float) data_get($r2->json(), 'pink_balance'));
-        $this->assertEquals(150.0, (float) data_get($r2->json(), 'balance'));
-
-        // 3rd request (same key, different amount) -> 409 Conflict
-        $r3 = $this->actingAs($idol)->postJson('/api/wallet/convert-pink-to-blue', [
-            'amount' => 250.0,
-            'idempotency_key' => $key,
-        ]);
-        $r3->assertStatus(409);
-        $this->assertStringContainsString('идемпотентност', mb_strtolower($r3->json('error')));
     }
 
     public function test_wallet_to_array_hides_pink_fields_on_client_and_exposes_on_idol(): void
@@ -434,23 +309,5 @@ class DualCurrencyWalletTest extends TestCase
         $this->assertArrayHasKey('pink_held_balance', $idolArray);
         $this->assertArrayHasKey('pink_total_balance', $idolArray);
         $this->assertEquals(700.0, $idolArray['pink_total_balance']);
-    }
-
-    public function test_64_character_idempotency_key_does_not_overflow(): void
-    {
-        $idol = User::factory()->create(['is_idol' => true]);
-        $wallet = $this->walletService->getOrCreateWallet($idol);
-        $wallet->forceFill([
-            'pink_balance' => 500.0,
-            'balance' => 0.0,
-        ])->save();
-
-        $key64 = str_repeat('k', 64);
-        $result = $this->walletService->convertPinkToBlue($idol, 100.0, $key64);
-
-        $this->assertNotNull($result['pink_transaction']->idempotency_key);
-        $this->assertLessThanOrEqual(64, strlen($result['pink_transaction']->idempotency_key));
-        $this->assertNotNull($result['blue_transaction']->idempotency_key);
-        $this->assertLessThanOrEqual(64, strlen($result['blue_transaction']->idempotency_key));
     }
 }

@@ -744,6 +744,7 @@ function reconcileTransaction(tx) {
                             <!-- Donation details -->
                             <div v-else-if="item.donation" class="text-zinc-400 text-[11px]">
                                 Донат от: <strong class="text-zinc-300">{{ item.donation.donor_name }}</strong>
+                                <span v-if="item.donation.fee_covered_by_donor" class="text-emerald-400 font-medium ml-1.5">(пользователь оплатил комиссию)</span>
                             </div>
 
                             <div class="text-[10px] text-zinc-500 font-mono pt-1 border-t border-zinc-800/60">

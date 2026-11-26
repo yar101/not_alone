@@ -137,7 +137,7 @@ const totalAmountReceived = computed(() => {
                             v-if="donation.fee_covered_by_donor"
                             class="profile-donations__fee-tag profile-donations__fee-tag--covered"
                         >
-                            Комиссия оплачена донатором
+                            Пользователь оплатил комиссию
                         </span>
                         <span
                             v-else-if="donation.platform_fee > 0"

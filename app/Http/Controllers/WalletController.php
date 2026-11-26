@@ -269,11 +269,6 @@ class WalletController extends Controller
                         ->where('reference_type', \App\Models\ContentPack::class);
                 });
             });
-        } elseif ($filter === 'conversions') {
-            $query->whereIn('type', [
-                \App\Enums\WalletTransactionType::PinkToBlueConversion,
-                \App\Enums\WalletTransactionType::BlueFromPinkConversion,
-            ]);
         } elseif ($filter === 'donations') {
             $query->whereIn('type', [
                 \App\Enums\WalletTransactionType::DonationSent,
@@ -398,59 +393,6 @@ class WalletController extends Controller
                 'balance' => (float) $user->wallet->fresh()->balance,
                 'pink_balance' => (float) $tx->balance_after,
                 'available_for_payout' => (float) $user->wallet->fresh()->available_for_payout,
-            ]);
-        } catch (\DomainException $e) {
-            if (str_contains(mb_strtolower($e->getMessage()), 'идемпотентност')) {
-                return response()->json(['error' => $e->getMessage()], 409);
-            }
-
-            return response()->json(['error' => $e->getMessage()], 403);
-        } catch (\App\Exceptions\InsufficientFundsException $e) {
-            return response()->json(['error' => $e->getMessage()], 422);
-        } catch (\InvalidArgumentException $e) {
-            return response()->json(['error' => $e->getMessage()], 422);
-        }
-    }
-
-    public function convertPinkToBlue(Request $request): JsonResponse
-    {
-        $user = $request->user();
-
-        if (! $user->is_idol) {
-            return response()->json(['error' => 'Конвертация доступна только айдолам.'], 403);
-        }
-
-        $data = $request->validate([
-            'amount' => ['required', 'numeric', 'min:1', 'max:1000000', 'regex:/^\d+(\.\d{1,2})?$/'],
-            'idempotency_key' => ['nullable', 'string', 'max:64'],
-        ]);
-
-        $rawKey = $request->header('X-Idempotency-Key') ?? $request->input('idempotency_key');
-        if (is_array($rawKey)) {
-            $rawKey = reset($rawKey);
-        }
-        if ($rawKey !== null && (! is_string($rawKey) || strlen($rawKey) > 64)) {
-            return response()->json([
-                'message' => 'The given data was invalid.',
-                'errors' => ['idempotency_key' => ['Длина ключа идемпотентности не должна превышать 64 символа.']],
-                'error' => 'Длина ключа идемпотентности не должна превышать 64 символа.',
-            ], 422);
-        }
-        $idempotencyKey = $rawKey ? (string) $rawKey : null;
-
-        try {
-            $result = $this->walletService->convertPinkToBlue(
-                user: $user,
-                amount: (float) $data['amount'],
-                idempotencyKey: $idempotencyKey
-            );
-
-            return response()->json([
-                'success' => true,
-                'pink_balance' => $result['pink_balance'],
-                'balance' => $result['balance'],
-                'pink_transaction' => $result['pink_transaction'],
-                'blue_transaction' => $result['blue_transaction'],
             ]);
         } catch (\DomainException $e) {
             if (str_contains(mb_strtolower($e->getMessage()), 'идемпотентност')) {

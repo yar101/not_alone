@@ -10,25 +10,10 @@ defineProps({
 const user = usePage().props.auth.user;
 
 const form = useForm({
-    name: user.name,
     email: user.email,
 });
 
-const NAME_RE = /^\S+$/u;
-const nameError = ref('');
-
-function validateName(value) {
-    if (!value.trim()) return 'Имя обязательно.';
-    if (value.trim().length < 2) return 'Имя слишком короткое.';
-    if (value.trim().length > 255) return 'Имя слишком длинное.';
-    if (!NAME_RE.test(value.trim())) return 'Имя не должно содержать пробелы.';
-    return '';
-}
-
 function submit() {
-    nameError.value = validateName(form.name);
-    if (nameError.value) return;
-    form.name = form.name.trim();
     form.patch(route('settings.update'));
 }
 </script>
@@ -38,24 +23,21 @@ function submit() {
         <div class="card-header">
             <span class="card-label">Информация профиля</span>
             <h2 class="card-title">Имя и Email</h2>
-            <p class="card-desc">Обновите имя и email адрес аккаунта.</p>
+            <p class="card-desc">Обновите email адрес аккаунта.</p>
         </div>
 
         <form @submit.prevent="submit" class="card-form">
             <div class="field">
-                <label for="name" class="field-label">Имя</label>
+                <label for="name" class="field-label">Логин</label>
                 <input
                     id="name"
-                    v-model="form.name"
+                    :value="user.name"
                     type="text"
-                    class="field-input"
-                    :class="{ 'field-input--error': form.errors.name || nameError }"
-                    required
-                    autofocus
-                    autocomplete="name"
-                    @input="nameError = ''"
+                    class="field-input field-input--disabled"
+                    disabled
+                    readonly
                 />
-                <p v-if="nameError || form.errors.name" class="field-error">{{ nameError || form.errors.name }}</p>
+                <p class="field-hint">Логин нельзя изменить после регистрации.</p>
             </div>
 
             <div class="field">
@@ -138,6 +120,17 @@ function submit() {
     box-shadow: 0 0 0 3px rgba(155,110,232,0.08);
 }
 .field-input--error { border-color: rgba(220,60,60,0.5); }
+.field-input:disabled,
+.field-input--disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    background: rgba(255, 255, 255, 0.02);
+}
+.field-hint {
+    font-size: 0.75rem;
+    color: rgba(255, 255, 255, 0.4);
+    margin: 0;
+}
 .field-error { font-size: 0.8rem; color: rgba(220,100,100,0.9); margin: 0; }
 .verify-notice { font-size: 0.85rem; color: rgba(255,255,255,0.5); }
 .verify-link {

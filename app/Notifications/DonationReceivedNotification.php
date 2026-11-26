@@ -26,6 +26,7 @@ class DonationReceivedNotification extends Notification implements ShouldQueue
     public function toDatabase(object $notifiable): array
     {
         $donorName = $this->donation->donor?->name ?? 'Пользователь';
+        $feeNote = $this->donation->fee_covered_by_donor ? ' (пользователь оплатил комиссию)' : '';
 
         return [
             'type' => 'donation_received',
@@ -33,7 +34,8 @@ class DonationReceivedNotification extends Notification implements ShouldQueue
             'donor_id' => $this->donation->donor_id,
             'donor_name' => $donorName,
             'amount' => (float) $this->donation->amount,
-            'message' => "Вы получили донат {$this->donation->amount} от {$donorName}!".($this->donation->message ? " «{$this->donation->message}»" : ''),
+            'fee_covered_by_donor' => (bool) $this->donation->fee_covered_by_donor,
+            'message' => "Вы получили донат {$this->donation->amount} от {$donorName}{$feeNote}!".($this->donation->message ? " «{$this->donation->message}»" : ''),
             'donation_message' => $this->donation->message,
         ];
     }
@@ -51,8 +53,9 @@ class DonationReceivedNotification extends Notification implements ShouldQueue
     protected function webPushBody(): string
     {
         $donorName = $this->donation->donor?->name ?? 'Пользователь';
+        $feeNote = $this->donation->fee_covered_by_donor ? ' (пользователь оплатил комиссию)' : '';
 
-        return "Вы получили донат {$this->donation->amount} от {$donorName}.".($this->donation->message ? " «{$this->donation->message}»" : '');
+        return "Вы получили донат {$this->donation->amount} от {$donorName}{$feeNote}.".($this->donation->message ? " «{$this->donation->message}»" : '');
     }
 
     protected function webPushUrl(): string

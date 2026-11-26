@@ -65,17 +65,6 @@ const form = useForm({
     timezone: props.user.timezone ?? '',
 });
 
-const NAME_RE = /^\p{L}+(\s\p{L}+)?$/u;
-const nameError = ref('');
-
-function validateName(value) {
-    if (!value.trim()) return __('profile.header.err.required');
-    if (value.trim().length < 2) return __('profile.header.err.too_short');
-    if (value.trim().length > 100) return __('profile.header.err.too_long');
-    if (!NAME_RE.test(value.trim())) return __('profile.header.err.invalid');
-    return '';
-}
-
 const TIMEZONES = [
     { value: 'Europe/Kaliningrad', label: 'Калининград UTC+2' },
     { value: 'Europe/Moscow', label: 'Москва UTC+3' },
@@ -134,11 +123,6 @@ const timezoneOptions = computed(() => [
 ]);
 
 function submitEdit() {
-    nameError.value = validateName(form.name);
-    if (nameError.value) return;
-
-    form.name = form.name.trim();
-
     if (bdDay.value && bdMonth.value && bdYear.value) {
         form.birth_date = `${bdYear.value}-${String(bdMonth.value).padStart(2, '0')}-${String(bdDay.value).padStart(2, '0')}`;
     } else {
@@ -241,12 +225,9 @@ function deleteAvatar() {
                 <h3 class="edit-title">{{ __('profile.header.edit') }}</h3>
 
                 <div class="edit-field">
-                    <label class="edit-label">Логин</label>
-                    <input v-model="form.name" class="edit-input" type="text" :placeholder="__('profile.header.name_ph')"
-                        @input="nameError = ''" />
-                    <span v-if="nameError || form.errors.name" class="edit-field-error">
-                        {{ nameError || form.errors.name }}
-                    </span>
+                    <label class="edit-label">{{ __('settings.login_label') }}</label>
+                    <input :value="props.user.name" class="edit-input edit-input--disabled" type="text" disabled readonly />
+                    <span class="edit-field-hint">{{ __('settings.login_cannot_change') }}</span>
                 </div>
 
                 <div class="edit-field">
@@ -625,6 +606,19 @@ function deleteAvatar() {
 
 .edit-input:focus {
     border-color: color-mix(in srgb, var(--color-base-1), transparent 60%);
+}
+
+.edit-input:disabled,
+.edit-input--disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    background: rgba(255, 255, 255, 0.02);
+}
+
+.edit-field-hint {
+    font-size: 0.75rem;
+    color: rgba(255, 255, 255, 0.4);
+    margin-top: 0.2rem;
 }
 
 .edit-field-error {

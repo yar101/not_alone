@@ -191,23 +191,10 @@ test('refund of completed order during 60-min hold returns 100% to customer and 
         ->and((float) $idol->rating)->toBe(40.13); // 50.0 + 0.13 (completed) - 10.0 (refunded)
 });
 
-test('convertPinkToBlue allows idols to convert pink coins to blue coins 1:1 and blocks non-idols', function () {
-    $walletService = app(WalletService::class);
-
-    $client = User::factory()->create(['is_idol' => false]);
-    expect(function () use ($walletService, $client) {
-        $walletService->convertPinkToBlue($client, 100.00);
-    })->toThrow(\DomainException::class);
-
+test('conversion endpoint is disabled and returns 404', function () {
     $idol = User::factory()->create(['is_idol' => true]);
-    $idolWallet = $idol->getOrCreateWallet();
-    $idolWallet->forceFill(['pink_balance' => 500.00, 'balance' => 50.00])->save();
-
-    $result = $walletService->convertPinkToBlue($idol, 200.00, 'conv_test_1');
-
-    $idolWallet->refresh();
-    expect((float) $idolWallet->pink_balance)->toBe(300.00)
-        ->and((float) $idolWallet->balance)->toBe(250.00)
-        ->and($result['pink_balance'])->toBe(300.00)
-        ->and($result['balance'])->toBe(250.00);
+    $response = $this->actingAs($idol)->postJson('/api/wallet/convert-pink-to-blue', [
+        'amount' => 100.00,
+    ]);
+    $response->assertNotFound();
 });

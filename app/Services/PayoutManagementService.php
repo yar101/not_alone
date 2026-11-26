@@ -228,6 +228,7 @@ class PayoutManagementService
                     'donor_name' => $meta['donor_name'] ?? 'Пользователь',
                     'message' => $meta['message'] ?? null,
                     'net_amount' => $amount,
+                    'fee_covered_by_donor' => (bool) ($meta['fee_covered_by_donor'] ?? false),
                 ];
                 $totals['donations'] = (float) bcadd((string) $totals['donations'], (string) $amount, 2);
             }

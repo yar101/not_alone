@@ -291,6 +291,7 @@ onUnmounted(() => {
                             :title="formatTxDescription(tx.description)"
                         >
                             {{ formatTxDescription(tx.description) }}
+                            <span v-if="tx.metadata?.fee_covered_by_donor" style="color: #34d399; font-size: 0.75rem; margin-left: 0.25rem;">(пользователь оплатил комиссию)</span>
                         </span>
                         <!-- Mobile-only compact subtitle with date & non-completed status -->
                         <div class="wallet-tx-mobile-meta">
@@ -498,6 +499,13 @@ onUnmounted(() => {
                             <span>-{{ formatMoney(selectedTx.metadata.fee_amount) }}</span>
                             <CoinIcon :color="selectedTx.currency === 'pink' ? 'pink' : 'blue'" size="xs" />
                         </span>
+                    </div>
+                    <div
+                        v-if="selectedTx.metadata?.fee_covered_by_donor"
+                        class="wallet-tx-detail-row"
+                    >
+                        <span class="wallet-tx-detail-label">Комиссия</span>
+                        <span class="wallet-tx-detail-val" style="color: #34d399;">Пользователь оплатил комиссию</span>
                     </div>
                     <div
                         v-if="selectedTx.metadata?.reason"

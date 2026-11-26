@@ -20,6 +20,21 @@ test('new users can register with valid fields', function () {
     $response->assertRedirect(route('profile', absolute: false));
 });
 
+test('new users can register with numbers and underscores in username', function () {
+    $response = $this->post('/register', [
+        'name' => 'cool_user_123',
+        'gender' => 'female',
+        'birth_date' => now()->subYears(20)->toDateString(),
+        'email' => 'cool_123@example.com',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+    ]);
+
+    $this->assertAuthenticated();
+    $response->assertRedirect(route('profile', absolute: false));
+    $this->assertDatabaseHas('users', ['name' => 'cool_user_123']);
+});
+
 test('registration rejects users under 18 years old', function () {
     $response = $this->post('/register', [
         'name' => 'YoungUser',

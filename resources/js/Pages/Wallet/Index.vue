@@ -104,7 +104,6 @@ const page = usePage();
 const currentWallet = ref({ ...props.wallet });
 const isDepositing = ref(false);
 const isWithdrawing = ref(false);
-const isConverting = ref(false);
 let lastDepositTime = 0;
 
 watch(
@@ -145,7 +144,7 @@ function onWalletUpdated(e) {
             pink_total_balance: e.detail.pink_total_balance !== undefined ? Number(e.detail.pink_total_balance) : currentWallet.value.pink_total_balance,
         };
 
-        if (!isDepositing.value && !isWithdrawing.value && !isConverting.value && Math.abs(diff) > 0.001) {
+        if (!isDepositing.value && !isWithdrawing.value && Math.abs(diff) > 0.001) {
             const isRecentDeposit = (Date.now() - lastDepositTime) < 4000;
             if (!(isRecentDeposit && diff < 0)) {
                 const isPlus = diff > 0;
@@ -158,7 +157,7 @@ function onWalletUpdated(e) {
         }
 
         const isIdolUser = Boolean(props.isIdol || page.props.auth?.user?.is_idol);
-        if (isIdolUser && !isDepositing.value && !isWithdrawing.value && !isConverting.value && Math.abs(pinkDiff) > 0.001) {
+        if (isIdolUser && !isDepositing.value && !isWithdrawing.value && Math.abs(pinkDiff) > 0.001) {
             const isPlus = pinkDiff > 0;
             showWalletToast({
                 type: isPlus ? 'deposit' : 'admin',
@@ -218,77 +217,6 @@ const actionTab = ref('deposit'); // 'deposit' | 'withdraw'
 const availableTipVisible = ref(false);
 const pinkAvailableTipVisible = ref(false);
 const pinkFrozenTipVisible = ref(false);
-
-// ── Idol Conversion Modal State ──────────────────────────────
-const showConvertModal = ref(false);
-const convertAmount = ref('');
-const convertError = ref(null);
-
-function openConvertModal() {
-    convertError.value = null;
-    convertAmount.value = '';
-    showConvertModal.value = true;
-}
-
-function convertPreset(pct) {
-    const max = Number(currentWallet.value.pink_balance || 0);
-    if (max <= 0) {
-        convertAmount.value = 0;
-        return;
-    }
-    if (pct === 100) {
-        convertAmount.value = Number(max.toFixed(2));
-        return;
-    }
-    const val = Math.floor(max * (pct / 100));
-    convertAmount.value = val > 0 ? val : 0;
-}
-
-async function handleConvert() {
-    const amt = Number(convertAmount.value);
-    const max = Number(currentWallet.value.pink_balance || 0);
-    if (!amt || amt < 1) {
-        convertError.value = 'Минимальная сумма обмена — 1';
-        return;
-    }
-    if (amt > max) {
-        convertError.value = 'Сумма превышает доступный баланс';
-        return;
-    }
-
-    isConverting.value = true;
-    convertError.value = null;
-    try {
-        const { data } = await axios.post(route('wallet.convert_pink'), {
-            amount: amt,
-        });
-
-        currentWallet.value.pink_balance = Number(data.pink_balance);
-        currentWallet.value.pink_total_balance = Number(data.pink_balance) + Number(currentWallet.value.pink_held_balance || 0);
-        currentWallet.value.balance = Number(data.balance);
-        currentWallet.value.total_balance = Number(data.balance) + Number(currentWallet.value.held_balance || 0);
-
-        if (page.props.auth?.user?.wallet) {
-            page.props.auth.user.wallet.pink_balance = Number(data.pink_balance);
-            page.props.auth.user.wallet.balance = Number(data.balance);
-        }
-
-        showWalletToast({
-            type: 'deposit',
-            title: 'Обмен выполнен',
-            message: `+${formatMoney(amt)} зачислено`,
-        });
-
-        showConvertModal.value = false;
-        convertAmount.value = '';
-
-        router.reload({ only: ['transactions', 'displayTransactions', 'wallet', 'auth'] });
-    } catch (e) {
-        convertError.value = extractErrorMessage(e, 'Не удалось выполнить обмен');
-    } finally {
-        isConverting.value = false;
-    }
-}
 
 function setView(view) {
     activeView.value = view;
@@ -438,7 +366,6 @@ const historyTabs = computed(() => {
     ];
     if (props.isIdol) {
         tabs.push({ id: 'withdrawal', label: 'Вывод' });
-        tabs.push({ id: 'conversions', label: 'Обмен (1:1)' });
     }
     return tabs;
 });
@@ -687,16 +614,6 @@ function formatMinutes(m) {
                                 <CoinIcon color="pink" size="sm" />
                                 <span>Счёт заработка</span>
                             </div>
-                            <div class="wallet-section-actions">
-                                <button
-                                    type="button"
-                                    class="wallet-pill-btn"
-                                    @click="openConvertModal"
-                                >
-                                    <el-icon><RefreshRight /></el-icon>
-                                    <span>Обменять (1:1)</span>
-                                </button>
-                            </div>
                         </div>
 
                         <div class="wallet-cards-grid">
@@ -712,7 +629,7 @@ function formatMinutes(m) {
                                 <template #content>
                                     <div class="wallet-tip-text">
                                         Заработанные средства за заказы, паки и чаевые.<br>
-                                        Доступны для вывода на карту (комиссия {{ props.withdrawalFeePercent > 0 ? `${props.withdrawalFeePercent}%` : '4%' }}) или обмена 1:1.
+                                        Доступны для вывода на карту (комиссия {{ props.withdrawalFeePercent > 0 ? `${props.withdrawalFeePercent}%` : '4%' }}).
                                     </div>
                                 </template>
                                 <div
@@ -1122,114 +1039,6 @@ function formatMinutes(m) {
                 </div>
             </div>
         </div>
-
-        <!-- Idol Coin Conversion Modal (Pink -> Blue 1:1) -->
-        <SiteModal
-            v-if="isIdol"
-            :show="showConvertModal"
-            variant="pink"
-            compact
-            max-width="440px"
-            no-history
-            @close="showConvertModal = false"
-        >
-            <div class="convert-modal">
-                <div class="convert-modal__header">
-                    <div class="convert-modal__icon">
-                        <CoinIcon color="pink" size="md" />
-                        <el-icon class="convert-arrow"><RefreshRight /></el-icon>
-                        <CoinIcon color="blue" size="md" />
-                    </div>
-                    <h3 class="convert-modal__title">Обмен (1:1)</h3>
-                    <p class="convert-modal__subtitle">
-                        Перевод заработанных средств 1:1 для оплаты услуг на платформе.<br>
-                        Обратный обмен невозможен.
-                    </p>
-                </div>
-
-                <div class="convert-modal__balance-row">
-                    <span class="convert-bal-label">Доступно к обмену:</span>
-                    <div class="convert-bal-val">
-                        <span>{{ formatMoney(currentWallet.pink_balance) }}</span>
-                        <CoinIcon color="pink" size="xs" />
-                    </div>
-                </div>
-
-                <div class="convert-modal__form">
-                    <div class="wallet-preset-chips mb-3">
-                        <button
-                            type="button"
-                            class="wallet-preset-chip"
-                            @click="convertPreset(25)"
-                        >
-                            25%
-                        </button>
-                        <button
-                            type="button"
-                            class="wallet-preset-chip"
-                            @click="convertPreset(50)"
-                        >
-                            50%
-                        </button>
-                        <button
-                            type="button"
-                            class="wallet-preset-chip"
-                            @click="convertPreset(100)"
-                        >
-                            100% (Все)
-                        </button>
-                    </div>
-
-                    <div class="wallet-input-container">
-                        <input
-                            v-model.number="convertAmount"
-                            type="number"
-                            min="1"
-                            :max="currentWallet.pink_balance"
-                            step="1"
-                            class="wallet-glass-input"
-                            placeholder="Количество"
-                            @keydown.enter.prevent="handleConvert"
-                        />
-                        <div class="wallet-input-currency-coin">
-                            <CoinIcon color="pink" size="sm" />
-                        </div>
-                    </div>
-
-                    <div v-if="convertAmount > 0" class="convert-preview">
-                        <span>К зачислению:</span>
-                        <div class="convert-preview-val">
-                            <strong>+{{ formatMoney(convertAmount) }}</strong>
-                            <CoinIcon color="blue" size="xs" />
-                        </div>
-                    </div>
-
-                    <div v-if="convertError" class="convert-error">
-                        <el-icon><CircleCloseFilled /></el-icon>
-                        <span>{{ convertError }}</span>
-                    </div>
-
-                    <div class="convert-modal__actions">
-                        <button
-                            type="button"
-                            class="wallet-primary-btn wallet-primary-btn--convert"
-                            :disabled="isConverting || !convertAmount || convertAmount < 1 || convertAmount > (currentWallet.pink_balance || 0)"
-                            @click="handleConvert"
-                        >
-                            <el-icon v-if="isConverting" class="is-loading"><Loading /></el-icon>
-                            <span>{{ isConverting ? 'Обмен...' : 'Обменять 1:1' }}</span>
-                        </button>
-                        <button
-                            type="button"
-                            class="wallet-secondary-btn"
-                            @click="showConvertModal = false"
-                        >
-                            Отмена
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </SiteModal>
     </AppLayout>
 </template>
 
@@ -2073,111 +1882,6 @@ function formatMinutes(m) {
     align-items: center;
     justify-content: center;
     pointer-events: none;
-}
-
-/* ── Conversion Modal (Pink -> Blue) ──────────────────────── */
-.convert-modal {
-    padding: 0.5rem 0.25rem;
-}
-
-.convert-modal__header {
-    text-align: center;
-    margin-bottom: 1.25rem;
-}
-
-.convert-modal__icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.75rem;
-    margin-bottom: 0.75rem;
-}
-
-.convert-arrow {
-    font-size: 1.1rem;
-    color: rgba(255, 255, 255, 0.6);
-}
-
-.convert-modal__title {
-    font-size: 1.25rem;
-    font-weight: 700;
-    color: #fff;
-    margin: 0 0 0.4rem;
-}
-
-.convert-modal__subtitle {
-    font-size: 0.82rem;
-    line-height: 1.45;
-    color: rgba(255, 255, 255, 0.65);
-    margin: 0;
-}
-
-.convert-modal__balance-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0.65rem 0.95rem;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 8px;
-    margin-bottom: 1rem;
-    font-size: 0.85rem;
-}
-
-.convert-bal-label {
-    color: rgba(255, 255, 255, 0.65);
-}
-
-.convert-bal-val {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    font-weight: 700;
-    color: #f472b6;
-}
-
-.convert-preview {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0.65rem 0.95rem;
-    background: rgba(100, 210, 255, 0.06);
-    border: 1px solid rgba(100, 210, 255, 0.18);
-    border-radius: 8px;
-    margin-top: 0.75rem;
-    font-size: 0.85rem;
-    color: rgba(255, 255, 255, 0.8);
-}
-
-.convert-preview-val {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    font-weight: 700;
-    color: #38bdf8;
-}
-
-.convert-error {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    margin-top: 0.75rem;
-    font-size: 0.8rem;
-    color: #fb7185;
-}
-
-.convert-modal__actions {
-    display: flex;
-    gap: 0.75rem;
-    margin-top: 1.25rem;
-}
-
-.wallet-primary-btn--convert {
-    flex: 1;
-    background: linear-gradient(135deg, #ec4899 0%, #a855f7 100%);
-    border: 1px solid rgba(236, 72, 153, 0.4);
-    color: #ffffff;
-    box-shadow: 0 4px 14px rgba(236, 72, 153, 0.35);
 }
 
 .wallet-secondary-btn {

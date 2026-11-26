@@ -13,7 +13,7 @@ test('profile page is displayed', function () {
 });
 
 test('profile information can be updated', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create(['name' => 'OriginalUser']);
 
     $response = $this
         ->actingAs($user)
@@ -28,9 +28,26 @@ test('profile information can be updated', function () {
 
     $user->refresh();
 
-    $this->assertSame('TestUser', $user->name);
+    // Login cannot be changed
+    $this->assertSame('OriginalUser', $user->name);
     $this->assertSame('test@example.com', $user->email);
     $this->assertNull($user->email_verified_at);
+});
+
+test('profile header update cannot change user name/login', function () {
+    $user = User::factory()->create(['name' => 'FixedLogin', 'gender' => 'male']);
+
+    $response = $this
+        ->actingAs($user)
+        ->patch(route('profile.update.header'), [
+            'name' => 'NewHackedLogin',
+            'gender' => 'female',
+        ]);
+
+    $response->assertRedirect();
+    $user->refresh();
+    $this->assertSame('FixedLogin', $user->name);
+    $this->assertSame('female', $user->gender);
 });
 
 test('email verification status is unchanged when the email address is unchanged', function () {
