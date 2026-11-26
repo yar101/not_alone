@@ -95,6 +95,10 @@
         "dev:tui": [
             "Composer\\Config::disableProcessTimeout",
             "php artisan dev:tui"
+        ],
+        "test:chrome": [
+            "Composer\\Config::disableProcessTimeout",
+            "node scripts/launch-test-browsers.mjs"
         ]
     },
     "extra": {
