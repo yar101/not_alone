@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\WalletTransactionStatus;
+use App\Models\ContentPack;
 use App\Models\Order;
 use App\Models\User;
 use App\Models\WalletTransaction;
@@ -144,5 +145,100 @@ it('hides rows of blocks owned by another page and keeps order_id serialization'
         ->where('displayTransactions.6.id', $rows[1]->id)
         ->where('displayTransactions.6.order_id', $fixture['orders']['three_rows']->id)
         ->where('displayTransactions', fn ($displayRows) => collect($displayRows)->every(fn ($row) => $row['order_id'] !== $straddlingId))
+    );
+});
+
+it('groups content pack sale and fee per buyer across page boundaries without mixing buyers', function () {
+    $idol = User::factory()->create(['is_idol' => true]);
+    $buyerA = User::factory()->create();
+    $buyerB = User::factory()->create();
+    $wallet = app(WalletService::class)->getOrCreateWallet($idol);
+
+    $pack = ContentPack::create([
+        'user_id' => $idol->id,
+        'title' => 'Весенний сет',
+        'price' => 500,
+        'status' => 'published',
+    ]);
+
+    $createPackTx = function (string $type, float $amount, string $key, string $desc) use ($wallet, $idol, $pack) {
+        return WalletTransaction::create([
+            'wallet_id' => $wallet->id,
+            'user_id' => $idol->id,
+            'type' => $type,
+            'currency' => 'pink',
+            'amount' => $amount,
+            'balance_before' => 0,
+            'balance_after' => max(0, $amount),
+            'held_balance_before' => 0,
+            'held_balance_after' => 0,
+            'status' => WalletTransactionStatus::Completed,
+            'reference_type' => ContentPack::class,
+            'reference_id' => $pack->id,
+            'idempotency_key' => $key,
+            'description' => $desc,
+            'metadata' => ['pack_id' => $pack->id],
+        ]);
+    };
+
+    // Older purchase by Buyer B (both rows stay on page 2)
+    $buyerBSale = $createPackTx('pack_sale', 500, "pack_sale_{$buyerB->id}_{$pack->id}", "Продажа контент-пака «{$pack->title}»");
+    $buyerBFee = $createPackTx('platform_fee', -60, "pack_fee_{$buyerB->id}_{$pack->id}", "Комиссия за контент-пак «{$pack->title}»");
+
+    // Straddling purchase by Buyer A: sale lands on page 2, fee lands on page 1
+    $buyerASale = $createPackTx('pack_sale', 500, "pack_sale_{$buyerA->id}_{$pack->id}", "Продажа контент-пака «{$pack->title}»");
+
+    for ($i = 0; $i < 19; $i++) {
+        WalletTransaction::create([
+            'wallet_id' => $wallet->id,
+            'user_id' => $idol->id,
+            'type' => 'deposit',
+            'currency' => 'blue',
+            'amount' => 10,
+            'balance_before' => 0,
+            'balance_after' => 10,
+            'held_balance_before' => 0,
+            'held_balance_after' => 0,
+            'status' => WalletTransactionStatus::Completed,
+            'idempotency_key' => 'filler_'.$i.'_'.uniqid('', true),
+            'description' => 'Пополнение',
+        ]);
+    }
+
+    $buyerAFee = $createPackTx('platform_fee', -60, "pack_fee_{$buyerA->id}_{$pack->id}", "Комиссия за контент-пак «{$pack->title}»");
+
+    $expectedGroupA = "pack:{$pack->id}:buyer:{$buyerA->id}";
+    $expectedGroupB = "pack:{$pack->id}:buyer:{$buyerB->id}";
+
+    $firstPage = $this->actingAs($idol)->get('/wallet?tab=history&filter=all');
+
+    $nextUrl = null;
+    $firstPage->assertInertia(function (Assert $page) use ($buyerAFee, $buyerASale, $pack, $expectedGroupA, &$nextUrl) {
+        $page->component('Wallet/Index')
+            ->has('transactions.data', 20)
+            // 20 window rows + Buyer A's older pack_sale pulled from page 2 (Buyer B's rows stay on page 2)
+            ->has('displayTransactions', 21)
+            ->where('displayTransactions.0.id', $buyerAFee->id)
+            ->where('displayTransactions.0.pack_id', $pack->id)
+            ->where('displayTransactions.0.pack_title', 'Весенний сет')
+            ->where('displayTransactions.0.pack_group_key', $expectedGroupA)
+            ->where('displayTransactions.20.id', $buyerASale->id)
+            ->where('displayTransactions.20.pack_id', $pack->id)
+            ->where('displayTransactions.20.pack_group_key', $expectedGroupA);
+
+        $nextUrl = $page->toArray()['props']['transactions']['next_page_url'];
+    });
+
+    expect($nextUrl)->not->toBeNull();
+
+    $secondPage = $this->actingAs($idol)->get($nextUrl);
+    $secondPage->assertInertia(fn (Assert $page) => $page
+        ->has('transactions.data', 3)
+        // Buyer A's sale was pulled to page 1; only Buyer B's 2 rows remain
+        ->has('displayTransactions', 2)
+        ->where('displayTransactions.0.id', $buyerBFee->id)
+        ->where('displayTransactions.0.pack_group_key', $expectedGroupB)
+        ->where('displayTransactions.1.id', $buyerBSale->id)
+        ->where('displayTransactions.1.pack_group_key', $expectedGroupB)
     );
 });

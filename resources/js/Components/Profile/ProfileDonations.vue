@@ -3,6 +3,9 @@ import { ref, computed, watch, onMounted } from 'vue';
 import axios from 'axios';
 import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import UserAvatar from '@/Components/UserAvatar.vue';
+import { useTranslations } from '@/composables/useTranslations';
+
+const { __ } = useTranslations();
 
 const props = defineProps({
     donations: {
@@ -137,7 +140,7 @@ const totalAmountReceived = computed(() => {
                             v-if="donation.fee_covered_by_donor"
                             class="profile-donations__fee-tag profile-donations__fee-tag--covered"
                         >
-                            Пользователь оплатил комиссию
+                            {{ __('donation.fee_covered_by_donor') }}
                         </span>
                         <span
                             v-else-if="donation.platform_fee > 0"

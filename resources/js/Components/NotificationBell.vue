@@ -317,6 +317,7 @@ function getNotificationTitle(item) {
             order_cancelled: __('notification.type.order_cancelled'),
             order_paid: __('notification.type.order_paid'),
             order_completed: __('notification.type.order_completed'),
+            order_dispute_resolved: __('notification.type.order_dispute_resolved'),
         }[item.type] ?? __('notification.type.order_created');
     }
 
@@ -468,7 +469,7 @@ function getNotificationMessage(item) {
     if (type === 'donation_received') {
         params.name = data.donor_name || 'Пользователь';
         params.amount = formatMoney(data.amount || 0);
-        const feeNote = data.fee_covered_by_donor ? ' (пользователь оплатил комиссию)' : '';
+        const feeNote = data.fee_covered_by_donor ? ` (${__('donation.fee_covered_by_donor').toLowerCase()})` : '';
         params.comment = (data.donation_message ? ` «${data.donation_message}»` : '') + feeNote;
     }
 
@@ -568,6 +569,9 @@ function itemIconComponent(item) {
         return Present;
     }
     if (item._cat === 'order') {
+        if (item.type === 'order_dispute_resolved') {
+            return item.data?.decision === 'approved' ? CircleCheckFilled : CircleCloseFilled;
+        }
         return {
             order_created: DocumentAdd,
             order_accepted: CircleCheckFilled,
@@ -620,6 +624,9 @@ function itemIconClass(item) {
         if (item.type === 'order_cancelled') return 'icon--danger';
         if (item.type === 'order_paid') return 'icon--paid';
         if (item.type === 'order_created') return 'icon--paid';
+        if (item.type === 'order_dispute_resolved') {
+            return item.data?.decision === 'approved' ? 'icon--success' : 'icon--warning';
+        }
         return 'icon--default';
     }
     if (item._cat === 'service' || item._cat === 'message') {
@@ -675,6 +682,11 @@ function orderMessage(item) {
         return __(key, { name: item.data?.customer_name });
     }
     if (item.type === 'order_completed') return __('notification.msg.order_completed');
+    if (item.type === 'order_dispute_resolved') {
+        return __('notification.msg.order_dispute_resolved', {
+            order_id: item.order_id || item.data?.order_id,
+        });
+    }
     return '';
 }
 

@@ -111,3 +111,37 @@ test('donation_received notification is categorized as donation in combined list
     expect($items[0]['type'])->toBe('donation_received');
     expect($items[0]['_cat'])->toBe('donation');
 });
+
+test('order_dispute_resolved notification is categorized as order and returned by orders endpoint', function () {
+    Event::fake();
+
+    $user = User::factory()->create();
+
+    $user->notifications()->create([
+        'id' => (string) \Illuminate\Support\Str::uuid(),
+        'type' => \App\Notifications\OrderDisputeResolvedNotification::class,
+        'data' => [
+            'type' => 'order_dispute_resolved',
+            'order_id' => 42,
+            'decision' => 'approved',
+            'note' => null,
+        ],
+        'created_at' => now(),
+    ]);
+
+    $combined = $this->actingAs($user)->getJson(route('notifications.combined'));
+    $combined->assertOk();
+
+    $combinedItems = $combined->json('items');
+    expect($combinedItems)->toHaveCount(1);
+    expect($combinedItems[0]['type'])->toBe('order_dispute_resolved');
+    expect($combinedItems[0]['_cat'])->toBe('order');
+
+    $orders = $this->actingAs($user)->getJson(route('notifications.orders'));
+    $orders->assertOk();
+
+    $orderItems = $orders->json('items');
+    expect($orderItems)->toHaveCount(1);
+    expect($orderItems[0]['type'])->toBe('order_dispute_resolved');
+    expect($orderItems[0]['order_id'])->toBe(42);
+});

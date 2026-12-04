@@ -118,7 +118,7 @@ function getTxExplanation(tx) {
     return '';
 }
 
-// ── Order Block Grouping ─────────────────────────────────────
+// ── Order & Content-Pack Block Grouping ──────────────────────
 function getTxOrderId(tx) {
     const fromReference = Number(tx?.order_id ?? 0);
     if (fromReference > 0) return fromReference;
@@ -130,6 +130,39 @@ function getTxOrderId(tx) {
     if (fromDescription) return Number(fromDescription[1]);
 
     return null;
+}
+
+function getTxPackInfo(tx) {
+    const fromReference = Number(tx?.pack_id ?? 0);
+    const fromMetadata = Number(tx?.metadata?.pack_id ?? 0);
+    const packId = fromReference > 0 ? fromReference : (fromMetadata > 0 ? fromMetadata : null);
+
+    if (!packId) return null;
+
+    const titleFromProp = typeof tx?.pack_title === 'string' && tx.pack_title.trim() ? tx.pack_title.trim() : null;
+    const titleMatch = /«([^»]+)»/.exec(tx?.description || '');
+    const title = titleFromProp || (titleMatch ? titleMatch[1] : null);
+
+    return {
+        key: tx?.pack_group_key || `pack-${packId}`,
+        kind: 'pack',
+        entityId: packId,
+        title,
+    };
+}
+
+function getTxGroup(tx) {
+    const orderId = getTxOrderId(tx);
+    if (orderId !== null) {
+        return {
+            key: `order-${orderId}`,
+            kind: 'order',
+            entityId: orderId,
+            title: null,
+        };
+    }
+
+    return getTxPackInfo(tx);
 }
 
 function pluralize(n, forms) {
@@ -147,38 +180,51 @@ function formatShortDate(value) {
 }
 
 const groupedTransactions = computed(() => {
-    const orders = new Map();
+    const groups = new Map();
     const singleTxs = [];
 
     for (const tx of props.transactions) {
-        const orderId = getTxOrderId(tx);
-        if (orderId === null) {
+        const group = getTxGroup(tx);
+        if (!group) {
             singleTxs.push(tx);
             continue;
         }
-        if (!orders.has(orderId)) orders.set(orderId, []);
-        orders.get(orderId).push(tx);
+        if (!groups.has(group.key)) {
+            groups.set(group.key, {
+                kind: group.kind,
+                entityId: group.entityId,
+                title: group.title,
+                txs: [],
+            });
+        }
+        const entry = groups.get(group.key);
+        if (!entry.title && group.title) {
+            entry.title = group.title;
+        }
+        entry.txs.push(tx);
     }
 
     const blocks = [];
-    for (const [orderId, txs] of orders) {
-        const sorted = [...txs].sort((a, b) => a.id - b.id);
+    for (const [key, entry] of groups) {
+        const sorted = [...entry.txs].sort((a, b) => a.id - b.id);
         blocks.push({
-            key: `order-${orderId}`,
-            orderId,
+            key,
+            kind: entry.kind,
+            entityId: entry.entityId,
+            title: entry.title,
             sortId: sorted[sorted.length - 1].id,
             txs: sorted,
         });
     }
     for (const tx of singleTxs) {
-        blocks.push({ key: `tx-${tx.id}`, orderId: null, sortId: tx.id, txs: [tx] });
+        blocks.push({ key: `tx-${tx.id}`, kind: null, entityId: null, title: null, sortId: tx.id, txs: [tx] });
     }
 
     return blocks.sort((a, b) => b.sortId - a.sortId);
 });
 
 function isBlockGroup(block) {
-    return block.orderId !== null && block.txs.length >= 2;
+    return block.entityId !== null && block.txs.length >= 2;
 }
 
 function getBlockTag(block) {
@@ -187,7 +233,14 @@ function getBlockTag(block) {
     const firstDate = formatShortDate(Math.min(...times));
     const lastDate = formatShortDate(Math.max(...times));
     const period = firstDate === lastDate ? firstDate : `${firstDate} – ${lastDate}`;
-    return `Заказ #${block.orderId} · ${count} ${pluralize(count, ['операция', 'операции', 'операций'])} · ${period}`;
+    const opsLabel = `${count} ${pluralize(count, ['операция', 'операции', 'операций'])}`;
+
+    if (block.kind === 'pack') {
+        const titlePart = block.title ? ` «${block.title}»` : '';
+        return `Пак #${block.entityId}${titlePart} · ${opsLabel} · ${period}`;
+    }
+
+    return `Заказ #${block.entityId} · ${opsLabel} · ${period}`;
 }
 
 function formatSignedAmount(tx) {

@@ -59,7 +59,6 @@ onUnmounted(() => {
 });
 
 const form = useForm({
-    name: props.user.name ?? '',
     gender: props.user.gender ?? '',
     birth_date: props.user.birth_date ?? '',
     timezone: props.user.timezone ?? '',
@@ -225,9 +224,9 @@ function deleteAvatar() {
                 <h3 class="edit-title">{{ __('profile.header.edit') }}</h3>
 
                 <div class="edit-field">
-                    <label class="edit-label">{{ __('settings.login_label') }}</label>
-                    <input :value="props.user.name" class="edit-input edit-input--disabled" type="text" disabled readonly />
-                    <span class="edit-field-hint">{{ __('settings.login_cannot_change') }}</span>
+                    <label for="profile-header-login" class="edit-label">{{ __('settings.login_label') }}</label>
+                    <input id="profile-header-login" :value="props.user.name" class="edit-input edit-input--disabled" type="text" disabled readonly aria-describedby="profile-header-login-hint" />
+                    <span id="profile-header-login-hint" class="edit-field-hint">{{ __('settings.login_cannot_change') }}</span>
                 </div>
 
                 <div class="edit-field">

@@ -15,7 +15,14 @@ trait NotificationTypes
         'donation_received',
     ];
 
-    protected array $ORDER_TYPES = ['order_created', 'order_accepted', 'order_cancelled', 'order_paid', 'order_completed'];
+    protected array $ORDER_TYPES = [
+        'order_created',
+        'order_accepted',
+        'order_cancelled',
+        'order_paid',
+        'order_completed',
+        'order_dispute_resolved',
+    ];
 
     protected array $MESSAGE_TYPES = ['new_message'];
 
@@ -49,6 +56,7 @@ trait NotificationTypes
         'order_cancelled' => \App\Notifications\OrderCancelledNotification::class,
         'order_paid' => \App\Notifications\OrderPaidNotification::class,
         'order_completed' => \App\Notifications\OrderCompletedNotification::class,
+        'order_dispute_resolved' => \App\Notifications\OrderDisputeResolvedNotification::class,
         'new_message' => \App\Notifications\NewMessageNotification::class,
         'new_post' => \App\Notifications\NewPostNotification::class,
         'new_service' => \App\Notifications\NewServiceNotification::class,

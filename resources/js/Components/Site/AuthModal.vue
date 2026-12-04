@@ -336,8 +336,11 @@ function submitRegister() {
                             class="auth-form"
                         >
                             <div class="auth-field">
-                                <label class="auth-field-label">Логин</label>
+                                <label for="register-name" class="auth-field-label">{{
+                                    __("auth.login")
+                                }}</label>
                                 <input
+                                    id="register-name"
                                     v-model="registerForm.name"
                                     type="text"
                                     class="auth-input"
@@ -345,11 +348,17 @@ function submitRegister() {
                                         'auth-input--error':
                                             registerForm.errors.name,
                                     }"
-                                    autocomplete="name"
+                                    autocomplete="username"
+                                    autocorrect="off"
+                                    autocapitalize="none"
+                                    spellcheck="false"
+                                    :aria-invalid="Boolean(registerForm.errors.name)"
+                                    :aria-describedby="registerForm.errors.name ? 'register-name-error' : undefined"
                                     :placeholder="__('auth.name.placeholder')"
                                 />
                                 <Transition name="err-fade">
                                     <p
+                                        id="register-name-error"
                                         v-show="registerForm.errors.name"
                                         class="auth-error"
                                     >

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Contracts\MandarinGatewayInterface;
 use App\Models\CoinPack;
 use App\Models\CoinPackPurchase;
+use App\Models\ContentPack;
 use App\Models\Order;
 use App\Models\PlatformSetting;
 use App\Models\Wallet;
@@ -41,8 +42,9 @@ class WalletController extends Controller
             ->appends(array_merge($request->query(), ['tab' => 'history']));
 
         $display = $this->resolveDisplayPage($page->getCollection(), $wallet, $filter, $currency);
+        $packTitles = $this->loadPackTitles(collect($display)->merge($page->getCollection()));
 
-        $transactions = $page->through(fn ($tx) => $this->serializeTx($tx));
+        $transactions = $page->through(fn ($tx) => $this->serializeTx($tx, $packTitles));
 
         $walletData = [
             'balance' => (float) $wallet->balance,
@@ -78,7 +80,7 @@ class WalletController extends Controller
         return Inertia::render('Wallet/Index', [
             'wallet' => $walletData,
             'transactions' => $transactions,
-            'displayTransactions' => collect($display)->map(fn ($tx) => $this->serializeTx($tx))->values()->all(),
+            'displayTransactions' => collect($display)->map(fn ($tx) => $this->serializeTx($tx, $packTitles))->values()->all(),
             'activeFilter' => $filter,
             'canDeposit' => app()->environment('local', 'testing') || (config('services.payments.mock_purchases', false) && ! app()->environment('production')),
             'isIdol' => (bool) $user->is_idol,
@@ -97,9 +99,10 @@ class WalletController extends Controller
     }
 
     /**
-     * Rows to render for the current page: order blocks are shown whole, on the page
-     * whose window contains the block's newest transaction; other rows of the same
-     * block are hidden elsewhere. Cursor links stay bound to the raw page window.
+     * Rows to render for the current page: order and content-pack purchase blocks
+     * are shown whole, on the page whose window contains the block's newest
+     * transaction; other rows of the same block are hidden elsewhere. Cursor links
+     * stay bound to the raw page window.
      *
      * @param  \Illuminate\Support\Collection<int, WalletTransaction>  $pageModels
      * @return array<int, WalletTransaction>
@@ -110,31 +113,52 @@ class WalletController extends Controller
         $pageOrderIds = $pageModels
             ->where('reference_type', Order::class)
             ->pluck('reference_id')
+            ->filter()
+            ->unique()
+            ->values();
+        $pagePackIds = $pageModels
+            ->where('reference_type', ContentPack::class)
+            ->pluck('reference_id')
+            ->filter()
             ->unique()
             ->values();
 
-        if ($pageOrderIds->isEmpty()) {
+        if ($pageOrderIds->isEmpty() && $pagePackIds->isEmpty()) {
             return $pageModels->all();
         }
 
         $membersQuery = WalletTransaction::where('wallet_id', $wallet->id)
-            ->where('reference_type', Order::class)
-            ->whereIn('reference_id', $pageOrderIds->all());
+            ->where(function ($q) use ($pageOrderIds, $pagePackIds) {
+                if ($pageOrderIds->isNotEmpty()) {
+                    $q->orWhere(function ($sub) use ($pageOrderIds) {
+                        $sub->where('reference_type', Order::class)
+                            ->whereIn('reference_id', $pageOrderIds->all());
+                    });
+                }
+                if ($pagePackIds->isNotEmpty()) {
+                    $q->orWhere(function ($sub) use ($pagePackIds) {
+                        $sub->where('reference_type', ContentPack::class)
+                            ->whereIn('reference_id', $pagePackIds->all());
+                    });
+                }
+            });
         $this->applyTransactionFilters($membersQuery, $filter, $currency);
         $members = $membersQuery->orderByDesc('id')->get();
 
-        $groups = $members->groupBy('reference_id');
+        $groups = $members->groupBy(fn (WalletTransaction $tx) => $this->resolveTxGroupKey($tx) ?? '');
+        $groups->forget('');
+
         $ownGroupIds = [];
-        foreach ($groups as $referenceId => $txs) {
+        foreach ($groups as $groupKey => $txs) {
             if ($pageIds->contains($txs->max('id'))) {
-                $ownGroupIds[(string) $referenceId] = $txs->pluck('id')->all();
+                $ownGroupIds[(string) $groupKey] = $txs->pluck('id')->all();
             }
         }
 
         $display = [];
         foreach ($pageModels as $tx) {
-            $groupKey = (string) $tx->reference_id;
-            if ($tx->reference_type === Order::class && isset($groups[$groupKey]) && ! isset($ownGroupIds[$groupKey])) {
+            $groupKey = $this->resolveTxGroupKey($tx);
+            if ($groupKey !== null && isset($groups[$groupKey]) && ! isset($ownGroupIds[$groupKey])) {
                 continue;
             }
             $display[$tx->id] = $tx;
@@ -153,8 +177,72 @@ class WalletController extends Controller
         return array_values($display);
     }
 
-    private function serializeTx(WalletTransaction $tx): array
+    /**
+     * Build a grouping key so order transactions stay grouped by order and
+     * content-pack transactions stay grouped per purchase (pack + buyer).
+     */
+    private function resolveTxGroupKey(WalletTransaction $tx): ?string
     {
+        if ($tx->reference_type === Order::class && $tx->reference_id) {
+            return "order:{$tx->reference_id}";
+        }
+
+        if ($tx->reference_type === ContentPack::class && $tx->reference_id) {
+            if (is_string($tx->idempotency_key)
+                && preg_match('/^pack_(?:purchase|sale|fee)_(\d+)_(\d+)$/', $tx->idempotency_key, $m)) {
+                return "pack:{$m[2]}:buyer:{$m[1]}";
+            }
+
+            return "pack:{$tx->reference_id}";
+        }
+
+        return null;
+    }
+
+    /**
+     * Preload content pack titles (including soft-deleted packs) to avoid N+1 queries.
+     *
+     * @param  \Illuminate\Support\Collection<int, WalletTransaction>  $transactions
+     * @return array<int, string>
+     */
+    private function loadPackTitles(Collection $transactions): array
+    {
+        $packIds = $transactions
+            ->where('reference_type', ContentPack::class)
+            ->pluck('reference_id')
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($packIds->isEmpty()) {
+            return [];
+        }
+
+        return ContentPack::withTrashed()
+            ->whereIn('id', $packIds->all())
+            ->pluck('title', 'id')
+            ->all();
+    }
+
+    private function extractPackTitleFromDescription(?string $description): ?string
+    {
+        if (! $description) {
+            return null;
+        }
+
+        if (preg_match('/«([^»]+)»/u', $description, $m)) {
+            return $m[1];
+        }
+
+        return null;
+    }
+
+    private function serializeTx(WalletTransaction $tx, array $packTitles = []): array
+    {
+        $packId = $tx->reference_type === ContentPack::class && $tx->reference_id
+            ? (int) $tx->reference_id
+            : null;
+
         return [
             'id' => $tx->id,
             'type' => $tx->type->value,
@@ -171,6 +259,9 @@ class WalletController extends Controller
             'metadata' => $tx->metadata,
             'created_at' => $tx->created_at->toISOString(),
             'order_id' => $tx->reference_type === Order::class ? (int) $tx->reference_id : null,
+            'pack_id' => $packId,
+            'pack_title' => $packId ? ($packTitles[$packId] ?? $this->extractPackTitleFromDescription($tx->description)) : null,
+            'pack_group_key' => $packId ? $this->resolveTxGroupKey($tx) : null,
         ];
     }
 
@@ -183,11 +274,12 @@ class WalletController extends Controller
         $query = WalletTransaction::where('wallet_id', $wallet->id);
         $this->applyTransactionFilters($query, $filter, $request->query('currency'));
 
-        $transactions = $query
+        $rows = $query
             ->latest('id')
             ->limit(20)
-            ->get()
-            ->map(fn ($tx) => $this->serializeTx($tx));
+            ->get();
+        $packTitles = $this->loadPackTitles($rows);
+        $transactions = $rows->map(fn ($tx) => $this->serializeTx($tx, $packTitles));
 
         $walletData = [
             'balance' => (float) $wallet->balance,

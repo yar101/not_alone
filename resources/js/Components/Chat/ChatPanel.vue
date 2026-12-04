@@ -3800,42 +3800,6 @@ function formatDate(iso) {
                                     "
                                     class="chat-input-inner"
                                 >
-                                    <input
-                                        v-if="isSupport"
-                                        type="file"
-                                        ref="fileInput"
-                                        accept="image/*"
-                                        style="display: none"
-                                        @change="onFileChange"
-                                    />
-                                    <button
-                                        v-if="isSupport"
-                                        class="chat-attach-btn"
-                                        :disabled="
-                                            isChatClosed ||
-                                            otherDisallowsIdolMessages ||
-                                            uploading ||
-                                            (!!activeBlock?.active &&
-                                                !activeBlock?.i_am_blocker)
-                                        "
-                                        @click="fileInput.click()"
-                                        :title="__('chat.attach')"
-                                    >
-                                        <svg
-                                            width="16"
-                                            height="16"
-                                            viewBox="0 0 24 24"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            stroke-width="2"
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                        >
-                                            <path
-                                                d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"
-                                            />
-                                        </svg>
-                                    </button>
                                     <div class="chat-input-box">
                                         <textarea
                                             v-model="newMessage"
@@ -3852,45 +3816,89 @@ function formatDate(iso) {
                                             @keydown.enter="handleEnter"
                                             @input="onInput"
                                         />
-                                        <button
-                                        class="chat-send"
-                                        :disabled="
-                                            !newMessage.trim() ||
-                                            sending ||
-                                            isChatClosed ||
-                                            otherDisallowsIdolMessages ||
-                                            (!!activeBlock?.active &&
-                                                !activeBlock?.i_am_blocker)
-                                        "
-                                        @mousedown.prevent
-                                        @click="sendMessage"
-                                    >
-                                        <template v-if="sending">
-                                            <span class="order-btn-spinner" />
-                                        </template>
-                                        <template v-else>
-                                            <svg
-                                                width="22"
-                                                height="22"
-                                                viewBox="0 0 24 24"
-                                                fill="none"
-                                                stroke="currentColor"
-                                                stroke-width="2"
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
+                                        <div class="chat-input-actions">
+                                            <input
+                                                v-if="isSupport"
+                                                type="file"
+                                                ref="fileInput"
+                                                accept="image/*"
+                                                style="display: none"
+                                                @change="onFileChange"
+                                            />
+                                            <button
+                                                v-if="isSupport"
+                                                type="button"
+                                                class="chat-attach-btn"
+                                                :disabled="
+                                                    isChatClosed ||
+                                                    otherDisallowsIdolMessages ||
+                                                    uploading ||
+                                                    (!!activeBlock?.active &&
+                                                        !activeBlock?.i_am_blocker)
+                                                "
+                                                @click="fileInput.click()"
+                                                :title="__('chat.attach')"
+                                                :aria-label="__('chat.attach')"
                                             >
-                                                <line
-                                                    x1="22"
-                                                    y1="2"
-                                                    x2="11"
-                                                    y2="13"
-                                                />
-                                                <polygon
-                                                    points="22 2 15 22 11 13 2 9 22 2"
-                                                />
-                                            </svg>
-                                        </template>
-                                    </button>
+                                                <svg
+                                                    width="18"
+                                                    height="18"
+                                                    viewBox="0 0 24 24"
+                                                    fill="none"
+                                                    stroke="currentColor"
+                                                    stroke-width="2"
+                                                    stroke-linecap="round"
+                                                    stroke-linejoin="round"
+                                                    aria-hidden="true"
+                                                >
+                                                    <path
+                                                        d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"
+                                                    />
+                                                </svg>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                class="chat-send"
+                                                :aria-label="__('chat.send')"
+                                                :disabled="
+                                                    !newMessage.trim() ||
+                                                    sending ||
+                                                    isChatClosed ||
+                                                    otherDisallowsIdolMessages ||
+                                                    (!!activeBlock?.active &&
+                                                        !activeBlock?.i_am_blocker)
+                                                "
+                                                @mousedown.prevent
+                                                @click="sendMessage"
+                                            >
+                                                <template v-if="sending">
+                                                    <span class="order-btn-spinner" />
+                                                </template>
+                                                <template v-else>
+                                                    <svg
+                                                        width="22"
+                                                        height="22"
+                                                        viewBox="0 0 24 24"
+                                                        fill="none"
+                                                        stroke="currentColor"
+                                                        stroke-width="2"
+                                                        stroke-linecap="round"
+                                                        stroke-linejoin="round"
+                                                        aria-hidden="true"
+                                                    >
+                                                        <line
+                                                            x1="22"
+                                                            y1="2"
+                                                            x2="11"
+                                                            y2="13"
+                                                        />
+                                                        <polygon
+                                                            points="22 2 15 22 11 13 2 9 22 2"
+                                                        />
+                                                    </svg>
+                                                </template>
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -5193,10 +5201,11 @@ function formatDate(iso) {
 .chat-input {
     width: 100%;
     flex: 1;
+    min-width: 0;
     box-sizing: border-box;
     background: transparent;
     border: none;
-    padding: 0.5rem 3.5rem 0.5rem 0.75rem;
+    padding: 0.5rem 0.5rem 0.5rem 0.75rem;
     color: rgba(255, 255, 255, 0.95);
     font-size: 0.95rem;
     resize: none;
@@ -5204,6 +5213,13 @@ function formatDate(iso) {
     outline: none;
     font-family: inherit;
     display: block;
+}
+
+.chat-input-actions {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.35rem;
+    flex-shrink: 0;
 }
 
 .chat-input:focus {
@@ -7813,28 +7829,40 @@ function formatDate(iso) {
 
 /* ── Attach button ────────────────────────────────────── */
 .chat-attach-btn {
-    position: absolute;
-    right: 1.5rem;
-    bottom: 2.35rem;
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
+    flex-shrink: 0;
+    width: 38px;
+    height: 44px;
     background: transparent;
-    border: none;
-    border-radius: 4px;
-    color: rgba(255, 255, 255, 0.28);
+    border: 1px solid transparent;
+    border-radius: 12px;
+    color: rgba(255, 255, 255, 0.45);
     cursor: pointer;
     transition:
         color 0.15s,
-        background 0.15s;
-    z-index: 1;
+        background 0.15s,
+        border-color 0.15s;
 }
 
-.chat-attach-btn:hover:not(:disabled) {
-    color: rgba(255, 178, 239, 0.8);
+@media (pointer: coarse) {
+    .chat-attach-btn {
+        width: 44px;
+    }
+}
+
+.chat-attach-btn:hover:not(:disabled),
+.chat-attach-btn:focus-visible:not(:disabled) {
+    color: rgba(255, 178, 239, 0.9);
     background: rgba(255, 178, 239, 0.12);
+    border-color: rgba(255, 178, 239, 0.25);
+}
+
+.chat-attach-btn:focus-visible,
+.chat-send:focus-visible {
+    outline: 2px solid rgba(255, 178, 239, 0.8);
+    outline-offset: 2px;
 }
 
 .chat-attach-btn:disabled {

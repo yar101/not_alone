@@ -633,8 +633,14 @@ function isCredit(tx) {
                                     {{ tx.status_label }}
                                 </AdminBadge>
                             </td>
-                            <td class="py-3 px-4 max-w-[180px] truncate text-admin-muted" :title="tx.description">
-                                {{ tx.description || '—' }}
+                            <td class="py-3 px-4 max-w-[220px] text-admin-muted" :title="tx.description">
+                                <div class="truncate">{{ tx.description || '—' }}</div>
+                                <div
+                                    v-if="tx.metadata?.fee_covered_by_donor"
+                                    class="text-[11px] font-medium text-emerald-400 mt-0.5"
+                                >
+                                    Пользователь оплатил комиссию
+                                </div>
                             </td>
                             <td class="py-3 px-4 font-mono text-[11px] text-admin-muted whitespace-nowrap">
                                 {{ tx.created_at }}
@@ -756,6 +762,13 @@ function isCredit(tx) {
                 <div class="p-4 rounded-xl border border-zinc-800 bg-zinc-950/60 space-y-2">
                     <div class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">Назначение платежа</div>
                     <p class="text-zinc-200 leading-relaxed">{{ selectedTx.description || '—' }}</p>
+
+                    <div v-if="selectedTx.metadata?.fee_covered_by_donor" class="pt-2 border-t border-zinc-800 flex items-center justify-between">
+                        <span class="text-zinc-400">Комиссия доната:</span>
+                        <span class="text-emerald-400 font-medium">
+                            Пользователь оплатил комиссию
+                        </span>
+                    </div>
 
                     <div v-if="selectedTx.reference_type" class="pt-2 border-t border-zinc-800 flex items-center justify-between">
                         <span class="text-zinc-400">Связанный объект:</span>
