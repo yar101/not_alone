@@ -12,7 +12,7 @@ import { useForm, router, usePage } from "@inertiajs/vue3";
 import { ElTooltip, ElMessage, ElCheckbox, ElIcon, ElSwitch } from "element-plus";
 import { InfoFilled, Present } from "@element-plus/icons-vue";
 import axios from "axios";
-import { formatMoney } from '@/Utils/money';
+import { formatDisplayMoney } from '@/Utils/money';
 import AppSelect from "@/Components/AppSelect.vue";
 import CreateButton from "@/Components/CreateButton.vue";
 import SiteModal from "@/Components/Site/SiteModal.vue";
@@ -546,7 +546,7 @@ const pricePreview = computed(() => {
         (u) => u.id === form.time_unit_id,
     );
     if (!unit) return null;
-    return `${formatMoney(form.price)} / ${localUnitName(unit)}`;
+    return `${formatDisplayMoney(form.price)} / ${localUnitName(unit)}`;
 });
 
 // ── #4 Draft ─────────────────────────────────────────────────
@@ -1144,13 +1144,13 @@ watch(selectedCategory, (cat) => {
                                             <span class="svc-card__amount">0</span><CoinIcon color="blue" size="xs" /><span class="svc-card__sep">/</span><span class="svc-card__unit">{{ localUnitName(item.time_unit) }}</span>
                                         </div>
                                         <div class="svc-card__old-price inline-flex items-center gap-1">
-                                            <span>{{ formatMoney(item.price) }}</span>
+                                            <span>{{ formatDisplayMoney(item.price) }}</span>
                                             <CoinIcon color="blue" size="xs" />
                                         </div>
                                     </template>
                                     <template v-else>
                                         <div class="svc-card__price-main inline-flex items-center gap-1">
-                                            <span class="svc-card__amount">{{ formatMoney(item.price) }}</span>
+                                            <span class="svc-card__amount">{{ formatDisplayMoney(item.price) }}</span>
                                             <CoinIcon color="blue" size="xs" />
                                             <span class="svc-card__sep">/</span>
                                             <span class="svc-card__unit">{{ localUnitName(item.time_unit) }}</span>

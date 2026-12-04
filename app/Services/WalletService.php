@@ -48,8 +48,8 @@ class WalletService
         ?float $customPlatformFeePercent = null,
         ?float $customWithdrawalFeePercent = null
     ): array {
-        $pPercent = $customPlatformFeePercent ?? (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 10.0));
-        $wPercent = $customWithdrawalFeePercent ?? (float) PlatformSetting::get('withdrawal_fee_percent', config('services.payments.withdrawal_fee_percent', 4.0));
+        $pPercent = $customPlatformFeePercent ?? (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 12.0));
+        $wPercent = $customWithdrawalFeePercent ?? (float) PlatformSetting::get('withdrawal_fee_percent', config('services.payments.withdrawal_fee_percent', 0.0));
 
         if ($pPercent < 0 || $pPercent >= 100) {
             throw new \InvalidArgumentException('Процент комиссии платформы должен быть в диапазоне от 0 до 99.99.');
@@ -1646,5 +1646,21 @@ class WalletService
         }
 
         return round((float) bcdiv(bcmul((string) $amount, (string) $feePercent, 4), '100', 4), 2, PHP_ROUND_HALF_UP);
+    }
+
+    /**
+     * Округление суммы до полных рублей по правилам КУДиР / ст. 52 НК РФ:
+     * менее 50 копеек отбрасываются, 50 копеек и более округляются вверх.
+     */
+    public function roundToWholeRuble(float|string $amount): int
+    {
+        $normalized = number_format((float) $amount, 2, '.', '');
+        $isNegative = str_starts_with($normalized, '-');
+        $abs = ltrim($normalized, '-');
+        [$rubles, $kopecks] = explode('.', $abs);
+
+        $result = (int) $rubles + ((int) $kopecks >= 50 ? 1 : 0);
+
+        return $isNegative ? -$result : $result;
     }
 }

@@ -2,7 +2,7 @@
 import { ref, computed, watch, inject, onMounted, onUnmounted } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
-import { formatMoney } from '@/Utils/money';
+import { formatDisplayMoney, formatMoney, roundHalfUp } from '@/Utils/money';
 import { useTranslations } from '@/composables/useTranslations';
 import { useModalHistory } from '@/composables/useModalHistory';
 import { Picture, Briefcase } from '@element-plus/icons-vue';
@@ -53,11 +53,11 @@ const servicesTotal = computed(() =>
 );
 
 const customerServiceFee = computed(() =>
-    servicesTotal.value > 0 ? Math.round(servicesTotal.value * (feePercent.value / 100) * 100) / 100 : 0
+    servicesTotal.value > 0 ? roundHalfUp(servicesTotal.value * (feePercent.value / 100), 2) : 0
 );
 
 const servicesTotalWithFee = computed(() =>
-    Math.round((servicesTotal.value + customerServiceFee.value) * 100) / 100
+    roundHalfUp(servicesTotal.value + customerServiceFee.value, 2)
 );
 
 const contentTotal = computed(() =>

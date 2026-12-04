@@ -573,6 +573,16 @@ onUnmounted(() => {
                             <el-icon :size="18" class="shrink-0"><Money /></el-icon>
                             <span v-if="!isRail" class="truncate">Выплаты</span>
                         </Link>
+
+                        <!-- КУДиР (УСН) -->
+                        <Link
+                            :href="route('admin.kudir.index')"
+                            :class="linkClass(route().current('admin.kudir.*'))"
+                            :title="isRail ? 'КУДиР (УСН)' : undefined"
+                        >
+                            <el-icon :size="18" class="shrink-0"><Document /></el-icon>
+                            <span v-if="!isRail" class="truncate">КУДиР (УСН)</span>
+                        </Link>
                     </div>
                 </div>
 

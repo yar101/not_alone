@@ -19,6 +19,7 @@ use App\Http\Controllers\Admin\ImpersonationController;
 use App\Http\Controllers\Admin\InterestCategoryController;
 use App\Http\Controllers\Admin\InterestController;
 use App\Http\Controllers\Admin\InterestSuggestionController;
+use App\Http\Controllers\Admin\KudirController;
 use App\Http\Controllers\Admin\MessageController;
 use App\Http\Controllers\Admin\NewsController;
 use App\Http\Controllers\Admin\OrderController;
@@ -334,6 +335,14 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('/orders', [ExportController::class, 'orders'])->name('orders');
             Route::get('/transactions', [ExportController::class, 'transactions'])->name('transactions');
             Route::get('/logs', [ExportController::class, 'logs'])->name('logs');
+            Route::get('/kudir', [ExportController::class, 'kudir'])->name('kudir');
+        });
+
+        // КУДиР (УСН 6%)
+        Route::prefix('kudir')->name('kudir.')->group(function () {
+            Route::get('/', [KudirController::class, 'index'])->name('index');
+            Route::post('/contributions', [KudirController::class, 'storeContribution'])->name('contributions.store');
+            Route::delete('/contributions/{contribution}', [KudirController::class, 'destroyContribution'])->name('contributions.destroy');
         });
     });
 });

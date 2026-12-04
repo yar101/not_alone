@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import { useTranslations } from '@/composables/useTranslations';
+import { formatDisplayMoney, roundHalfUp } from '@/Utils/money';
 
 const props = defineProps({
     price: {
@@ -22,26 +23,19 @@ const effectiveFeePercent = computed(() => {
     if (props.feePercent !== null && props.feePercent !== undefined) {
         return Number(props.feePercent);
     }
-    return Number(page.props.platform_fee_percent ?? 10);
+    return Number(page.props.platform_fee_percent ?? 12);
 });
 
 const payout = computed(() => {
     const val = Number(props.price);
     if (!val || val <= 0 || isNaN(val)) return 0;
-    // Matches backend calculation in WalletService:
-    // $platformFee = round($serviceAmount * ($feePercent / 100), 2);
-    // $netPayout = round($serviceAmount - $platformFee, 2);
-    const fee = Math.round(val * effectiveFeePercent.value) / 100;
-    return Math.max(0, Math.round((val - fee) * 100) / 100);
+    const fee = roundHalfUp((val * effectiveFeePercent.value) / 100, 2);
+    return Math.max(0, roundHalfUp(val - fee, 2));
 });
 
 const formattedPayout = computed(() => {
     if (!payout.value) return '';
-    const hasDecimals = payout.value % 1 !== 0;
-    return payout.value.toLocaleString('ru-RU', {
-        minimumFractionDigits: hasDecimals ? 2 : 0,
-        maximumFractionDigits: hasDecimals ? 2 : 0,
-    });
+    return formatDisplayMoney(payout.value);
 });
 </script>
 

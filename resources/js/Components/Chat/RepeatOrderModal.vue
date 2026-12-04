@@ -2,7 +2,7 @@
 import { ref, computed } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import axios from 'axios';
-import { formatMoney } from '@/Utils/money';
+import { formatMoney, roundHalfUp } from '@/Utils/money';
 import SiteModal from '@/Components/Site/SiteModal.vue';
 import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import { useTranslations } from '@/composables/useTranslations';
@@ -29,8 +29,8 @@ const unavailableItems = computed(() =>
 const total = computed(() =>
     availableItems.value.reduce((s, i) => s + (i.service.price ?? 0) * (i.quantity ?? 1), 0)
 );
-const customerServiceFee = computed(() => Math.round(total.value * (feePercent.value / 100) * 100) / 100);
-const totalWithFee = computed(() => Math.round((total.value + customerServiceFee.value) * 100) / 100);
+const customerServiceFee = computed(() => roundHalfUp(total.value * (feePercent.value / 100), 2));
+const totalWithFee = computed(() => roundHalfUp(total.value + customerServiceFee.value, 2));
 const canSubmit = computed(() => availableItems.value.length > 0 && !submitting.value);
 
 async function submit() {

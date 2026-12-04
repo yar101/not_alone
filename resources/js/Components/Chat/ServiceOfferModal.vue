@@ -3,7 +3,7 @@ import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue';
 import axios from 'axios';
 import { ElNotification } from 'element-plus';
 import { extractErrorMessage } from '@/Utils/error';
-import { formatMoney } from '@/Utils/money';
+import { formatDisplayMoney } from '@/Utils/money';
 import SiteModal from '@/Components/Site/SiteModal.vue';
 import AppCheckbox from '@/Components/AppCheckbox.vue';
 import CoinIcon from '@/Components/Common/CoinIcon.vue';
@@ -121,7 +121,7 @@ function close() {
 }
 
 function fmtPrice(p) {
-    return formatMoney(p ?? 0);
+    return formatDisplayMoney(p ?? 0);
 }
 
 const isMobile = ref(typeof window !== 'undefined' && window.innerWidth <= 768);

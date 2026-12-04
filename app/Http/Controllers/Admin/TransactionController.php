@@ -11,13 +11,13 @@ use App\Models\PlatformSetting;
 use App\Models\User;
 use App\Models\WalletTransaction;
 use App\Notifications\WalletAdjustmentNotification;
+use App\Services\KudirReportService;
 use App\Services\WalletService;
 use App\Traits\SafeBroadcast;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -26,8 +26,11 @@ class TransactionController extends Controller
     use SafeBroadcast;
 
     public function __construct(
-        protected WalletService $walletService
-    ) {}
+        protected WalletService $walletService,
+        protected ?KudirReportService $kudirService = null
+    ) {
+        $this->kudirService = $this->kudirService ?? app(KudirReportService::class);
+    }
 
     public function index(Request $request): Response
     {
@@ -145,28 +148,8 @@ class TransactionController extends Controller
             'donation_fee' => (int) ($rawTypeCounts[WalletTransactionType::DonationFee->value] ?? 0),
         ];
 
-        $donationFeeSum = (float) \App\Models\Donation::sum('platform_fee');
-
-        $platformFeeSum = (float) WalletTransaction::where('type', WalletTransactionType::PlatformFee)
-            ->where('status', WalletTransactionStatus::Completed)
-            ->whereRaw("(metadata->>'refunded') is null")
-            ->sum(DB::raw('abs(amount)'));
-
-        $customerServiceFeeSum = (float) WalletTransaction::where('type', WalletTransactionType::CustomerServiceFee)
-            ->where('status', WalletTransactionStatus::Completed)
-            ->sum(DB::raw('abs(amount)'));
-
-        $depositFeeSum = (float) WalletTransaction::where('type', WalletTransactionType::Deposit)
-            ->where('status', WalletTransactionStatus::Completed)
-            ->whereNotNull('metadata->fee_amount')
-            ->sum(DB::raw("cast(metadata->>'fee_amount' as numeric)"));
-
-        $withdrawalFeeSum = (float) WalletTransaction::where('type', WalletTransactionType::Withdrawal)
-            ->where('status', WalletTransactionStatus::Completed)
-            ->whereNotNull('metadata->fee_amount')
-            ->sum(DB::raw("cast(metadata->>'fee_amount' as numeric)"));
-
-        $totalFees = round($platformFeeSum + $customerServiceFeeSum + $depositFeeSum + $withdrawalFeeSum + $donationFeeSum, 2);
+        $revenueSummary = $this->kudirService->getPlatformRevenueSummary();
+        $totalFees = $revenueSummary['total'];
 
         // Global KPI Stats
         $kpi = [
@@ -212,9 +195,9 @@ class TransactionController extends Controller
             'kpi' => $kpi,
             'selectedUser' => $selectedUser,
             'fees' => [
-                'deposit_fee_percent' => (float) PlatformSetting::get('deposit_fee_percent', config('services.payments.deposit_fee_percent', 4.0)),
-                'withdrawal_fee_percent' => (float) PlatformSetting::get('withdrawal_fee_percent', config('services.payments.withdrawal_fee_percent', 4.0)),
-                'platform_fee_percent' => (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 10.0)),
+                'deposit_fee_percent' => (float) PlatformSetting::get('deposit_fee_percent', config('services.payments.deposit_fee_percent', 0.0)),
+                'withdrawal_fee_percent' => (float) PlatformSetting::get('withdrawal_fee_percent', config('services.payments.withdrawal_fee_percent', 0.0)),
+                'platform_fee_percent' => (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 12.0)),
             ],
             'types' => array_map(fn (WalletTransactionType $t) => [
                 'value' => $t->value,

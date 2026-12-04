@@ -3,15 +3,24 @@
 namespace App\Services;
 
 use App\Enums\OrderStatus;
+use App\Enums\WalletTransactionStatus;
+use App\Enums\WalletTransactionType;
 use App\Models\AgentReport;
 use App\Models\Order;
 use App\Models\User;
+use App\Models\WalletTransaction;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
 class AgentReportService
 {
+    public function __construct(
+        protected ?WalletService $walletService = null
+    ) {
+        $this->walletService = $this->walletService ?? app(WalletService::class);
+    }
+
     /**
      * Generate monthly agent report for an idol for a specific month.
      * Pursuant to Art. 1008 of the Civil Code of the Russian Federation (ст. 1008 ГК РФ).
@@ -50,10 +59,29 @@ class AgentReportService
         $netPayoutAmount = 0.00;
         $breakdown = [];
 
+        $defaultPlatformFeePercent = (float) config('services.payments.platform_fee_percent', 12.0);
+        $defaultCustomerFeePercent = (float) config('services.payments.order_customer_service_fee_percent', 5.0);
+
         foreach ($orders as $order) {
             $orderTotal = (float) $order->total_price;
-            $platformFee = (float) bcdiv((string) bcmul((string) $orderTotal, '12.0', 4), '100', 2);
-            $custFee = (float) ($order->customer_service_fee ?? bcdiv((string) bcmul((string) $orderTotal, '5.0', 4), '100', 2));
+
+            // Берём фактическую комиссию из завершённой/проведённой транзакции заказа, чтобы отчёт агента
+            // на 100% совпадал с леджером; иначе считаем через roundFee() (PHP_ROUND_HALF_UP).
+            $feeTx = WalletTransaction::where('reference_type', Order::class)
+                ->where('reference_id', $order->id)
+                ->where('type', WalletTransactionType::PlatformFee)
+                ->where('status', '!=', WalletTransactionStatus::Cancelled)
+                ->latest('id')
+                ->first();
+
+            $platformFee = $feeTx
+                ? abs((float) $feeTx->amount)
+                : $this->walletService->roundFee($orderTotal, $defaultPlatformFeePercent);
+
+            $custFee = $order->customer_service_fee !== null
+                ? (float) $order->customer_service_fee
+                : $this->walletService->roundFee($orderTotal, $defaultCustomerFeePercent);
+
             $net = (float) bcsub((string) $orderTotal, (string) $platformFee, 2);
 
             $grossSales = (float) bcadd((string) $grossSales, (string) $orderTotal, 2);

@@ -16,24 +16,25 @@ use App\Models\OrderDispute;
 use App\Models\ServiceChangeRequest;
 use App\Models\User;
 use App\Models\WalletTransaction;
+use App\Services\KudirReportService;
 use Inertia\Inertia;
 
 class DashboardController extends Controller
 {
-    public function index()
+    public function index(KudirReportService $kudirService)
     {
         $walletStats = WalletTransaction::where('status', 'completed')
             ->selectRaw("
-                COALESCE(SUM(CASE WHEN type = 'platform_fee' THEN ABS(amount) ELSE 0 END), 0) as platform_fee_total,
                 COALESCE(SUM(CASE WHEN type IN ('order_payout', 'pack_sale') THEN amount ELSE 0 END), 0) as turnover_total,
                 COALESCE(SUM(CASE WHEN type = 'deposit' THEN amount ELSE 0 END), 0) as deposits_total
             ")
             ->first();
 
-        $donationIncome = (float) Donation::sum('platform_fee');
+        $revenue = $kudirService->getPlatformRevenueSummary();
+        $donationIncome = $revenue['donation_fee'];
         $donationTurnover = (float) Donation::sum('amount_charged');
 
-        $platformFeeTotal = (float) ($walletStats->platform_fee_total ?? 0) + $donationIncome;
+        $platformFeeTotal = $revenue['total'];
         $turnoverTotal = (float) ($walletStats->turnover_total ?? 0) + (float) Donation::sum('amount');
         $depositsTotal = (float) ($walletStats->deposits_total ?? 0);
 

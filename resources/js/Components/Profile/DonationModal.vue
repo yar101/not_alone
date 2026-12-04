@@ -5,6 +5,7 @@ import axios from 'axios';
 import SiteModal from '@/Components/Site/SiteModal.vue';
 import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import UserAvatar from '@/Components/UserAvatar.vue';
+import { roundHalfUp } from '@/Utils/money';
 import { ElNotification, ElIcon } from 'element-plus';
 import { Check, Present } from '@element-plus/icons-vue';
 
@@ -39,8 +40,8 @@ const userBalance = computed(() => {
     return Number(user.value?.wallet?.balance ?? user.value?.balance ?? 0);
 });
 
-const platformFeePercent = computed(() => Number(page.props.platform_fee_percent ?? props.feePercent ?? 10));
-const withdrawalFeePercent = computed(() => Number(page.props.withdrawal_fee_percent ?? 4));
+const platformFeePercent = computed(() => Number(page.props.platform_fee_percent ?? props.feePercent ?? 12));
+const withdrawalFeePercent = computed(() => Number(page.props.withdrawal_fee_percent ?? 0));
 
 // Calculate charged amount using Option A
 const amountCharged = computed(() => {
@@ -52,7 +53,7 @@ const amountCharged = computed(() => {
     const factor = pFactor * wFactor;
     if (factor <= 0) return val;
 
-    return Number((val / factor).toFixed(2));
+    return roundHalfUp(val / factor, 2);
 });
 
 const hasSufficientBalance = computed(() => {

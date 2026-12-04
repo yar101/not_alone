@@ -12,7 +12,7 @@ import { usePage, router, Link } from "@inertiajs/vue3";
 import UserAvatar from "@/Components/UserAvatar.vue";
 import SiteModal from "@/Components/Site/SiteModal.vue";
 import axios from "axios";
-import { formatMoney } from '@/Utils/money';
+import { formatMoney, roundHalfUp } from '@/Utils/money';
 import { ElNotification } from "element-plus";
 import { Check, Lock } from "@element-plus/icons-vue";
 import ServiceOfferModal from "@/Components/Chat/ServiceOfferModal.vue";
@@ -115,11 +115,11 @@ const confirmOfferServicesSum = computed(() =>
 );
 const confirmOfferFee = computed(() =>
     confirmOfferServicesSum.value > 0
-        ? Math.round(confirmOfferServicesSum.value * (feePercent.value / 100) * 100) / 100
+        ? roundHalfUp(confirmOfferServicesSum.value * (feePercent.value / 100), 2)
         : 0
 );
 const confirmOfferTotal = computed(() =>
-    Math.round((confirmOfferServicesSum.value + confirmOfferFee.value) * 100) / 100
+    roundHalfUp(confirmOfferServicesSum.value + confirmOfferFee.value, 2)
 );
 
 // ── Orders tab ────────────────────────────────────────────
@@ -295,8 +295,8 @@ const myConfirmation = computed(() => {
 const payModal = ref(false);
 const orderFeeCovered = ref(false);
 
-const platformFeePercent = computed(() => Number(page.props.platform_fee_percent ?? 10));
-const withdrawalFeePercent = computed(() => Number(page.props.withdrawal_fee_percent ?? 4));
+const platformFeePercent = computed(() => Number(page.props.platform_fee_percent ?? 12));
+const withdrawalFeePercent = computed(() => Number(page.props.withdrawal_fee_percent ?? 0));
 
 const orderNominalPrice = computed(() => {
     return Number(activeOrderData.value?.service_price ?? 0);
@@ -315,15 +315,15 @@ const orderAmountWithCoverage = computed(() => {
     const factor = pFactor * wFactor;
     if (factor <= 0) return val;
 
-    return Math.round((val / factor) * 100) / 100;
+    return roundHalfUp(val / factor, 2);
 });
 
 const orderIdolFeeCoveredAmount = computed(() => {
-    return Math.max(0, Math.round((orderAmountWithCoverage.value - orderNominalPrice.value) * 100) / 100);
+    return Math.max(0, roundHalfUp(orderAmountWithCoverage.value - orderNominalPrice.value, 2));
 });
 
 const orderTotalToPay = computed(() => {
-    return Math.round((orderAmountWithCoverage.value + orderCustomerFee.value) * 100) / 100;
+    return roundHalfUp(orderAmountWithCoverage.value + orderCustomerFee.value, 2);
 });
 
 const currentUserBalance = computed(() => {
@@ -1647,7 +1647,7 @@ function getSystemMessageFee(msg) {
     }
     const services = msg?.metadata?.services ?? [];
     const sum = services.reduce((acc, s) => acc + (s.price ?? 0) * (s.quantity ?? 1), 0);
-    return sum > 0 ? Math.round(sum * (feePercent.value / 100) * 100) / 100 : 0;
+    return sum > 0 ? roundHalfUp(sum * (feePercent.value / 100), 2) : 0;
 }
 
 function getSystemMessageTotal(msg) {
@@ -1657,7 +1657,7 @@ function getSystemMessageTotal(msg) {
     const services = msg?.metadata?.services ?? [];
     const sum = services.reduce((acc, s) => acc + (s.price ?? 0) * (s.quantity ?? 1), 0);
     const fee = getSystemMessageFee(msg);
-    return Math.round((sum + fee) * 100) / 100;
+    return roundHalfUp(sum + fee, 2);
 }
 
 function formatTime(iso) {

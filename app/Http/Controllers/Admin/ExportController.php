@@ -8,6 +8,8 @@ use App\Models\IdolApplication;
 use App\Models\Order;
 use App\Models\User;
 use App\Models\WalletTransaction;
+use App\Services\KudirReportService;
+use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ExportController extends Controller
@@ -165,6 +167,76 @@ class ExportController extends Controller
         }, 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="admin_logs.csv"',
+        ]);
+    }
+
+    public function kudir(Request $request, KudirReportService $kudirService): StreamedResponse
+    {
+        $year = (int) $request->integer('year', now()->year);
+        if ($year < 2020 || $year > now()->year + 1) {
+            $year = now()->year;
+        }
+
+        $report = $kudirService->buildYearlyReport($year);
+
+        return response()->stream(function () use ($report, $year) {
+            $handle = fopen('php://output', 'w');
+            fwrite($handle, "\xEF\xBB\xBF");
+
+            // Блок 1: Итоги нарастающим итогом (УСН Доходы 6%, ИП без сотрудников)
+            fputcsv($handle, [
+                "КУДиР (УСН 6%, ИП без сотрудников) — Итоги за {$year} год",
+            ], ';');
+            fputcsv($handle, [
+                'Отчётный период',
+                'Диапазон дат',
+                'Операций',
+                'Доходы точные (₽, коп.)',
+                'Доходы для КУДиР (полные ₽)',
+                'Взносы точные (₽, коп.)',
+                'Взносы для КУДиР (полные ₽)',
+                'Исчисленный налог 6% (₽)',
+                'Уменьшение на взносы (₽)',
+                'Налог нарастающим итогом (₽)',
+                'К доплате за период (₽)',
+            ], ';');
+
+            foreach ($report['periods'] as $p) {
+                fputcsv($handle, array_map([$this, 'sanitizeCsvCell'], [
+                    $p['label'],
+                    $p['period_range'],
+                    $p['entries_count'],
+                    number_format((float) $p['income_exact'], 2, '.', ''),
+                    $p['income_rounded'],
+                    number_format((float) $p['contributions_exact'], 2, '.', ''),
+                    $p['contributions_rounded'],
+                    $p['tax_calculated'],
+                    $p['tax_deduction'],
+                    $p['tax_payable_cumulative'],
+                    $p['advance_to_pay'],
+                ]), ';');
+            }
+
+            fputcsv($handle, [], ';');
+            fputcsv($handle, ['Раздел I. Доходы платформы (первичные операции с копейками)'], ';');
+            fputcsv($handle, ['№ п/п', 'Дата', 'Квартал', 'Номер документа', 'Источник', 'Содержание операции', 'Доход (₽)'], ';');
+
+            foreach ($report['entries'] as $entry) {
+                fputcsv($handle, array_map([$this, 'sanitizeCsvCell'], [
+                    $entry['row_number'],
+                    $entry['date_formatted'],
+                    $entry['quarter'],
+                    $entry['document_number'],
+                    $entry['source_type'],
+                    $entry['description'],
+                    number_format((float) $entry['amount'], 2, '.', ''),
+                ]), ';');
+            }
+
+            fclose($handle);
+        }, 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename=\"kudir_{$year}.csv\"",
         ]);
     }
 
