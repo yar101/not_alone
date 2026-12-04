@@ -364,6 +364,7 @@ function getNotificationTitle(item) {
         new_message: data.sender_id ? __('notification.type.new_message') : __('notification.type.support_message'),
         chat_status: __('notification.type.chat_status'),
         donation_received: __('notification.type.donation_received'),
+        idol_payout_released: __('notification.type.idol_payout_released'),
     }[type] ?? __('notification.type.default');
 }
 
@@ -471,6 +472,10 @@ function getNotificationMessage(item) {
         params.amount = formatMoney(data.amount || 0);
         const feeNote = data.fee_covered_by_donor ? ` (${__('donation.fee_covered_by_donor').toLowerCase()})` : '';
         params.comment = (data.donation_message ? ` «${data.donation_message}»` : '') + feeNote;
+    }
+
+    if (type === 'idol_payout_released') {
+        params.amount = formatMoney(data.amount || 0);
     }
 
     const msg = __(`notification.msg.${type}`, params);
@@ -610,6 +615,7 @@ function itemIconComponent(item) {
             new_review: StarFilled,
             new_message: ChatDotRound,
             wallet_adjustment: Coin,
+            idol_payout_released: Coin,
         }[item.type] ?? Bell;
     }
     return Bell;
@@ -633,6 +639,7 @@ function itemIconClass(item) {
         if (item.type === 'wallet_adjustment') {
             return item.data?.is_credit ? 'icon--deposit' : 'icon--withdraw';
         }
+        if (item.type === 'idol_payout_released') return 'icon--deposit';
         if (item.type === 'admin_broadcast') return 'icon--broadcast';
         if (
             item.type === 'idol_approved' ||

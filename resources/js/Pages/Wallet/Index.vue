@@ -7,10 +7,11 @@ import AppSelect from '@/Components/AppSelect.vue';
 import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import CoinStack from '@/Components/Common/CoinStack.vue';
 import TransactionLedger from '@/Components/Wallet/TransactionLedger.vue';
+import HoldDetailsModal from '@/Components/Wallet/HoldDetailsModal.vue';
 import axios from 'axios';
 import { extractErrorMessage } from '@/Utils/error';
 import { formatMoney } from '@/Utils/money';
-import { ElNotification, ElTooltip, ElIcon } from 'element-plus';
+import { ElNotification, ElIcon } from 'element-plus';
 import {
     Wallet,
     WalletFilled,
@@ -19,7 +20,7 @@ import {
     Plus,
     Upload,
     TopRight,
-    InfoFilled,
+    ArrowRight,
     Tickets,
     Loading,
     Check,
@@ -158,6 +159,9 @@ function onWalletUpdated(e) {
         }
 
         const isIdolUser = Boolean(props.isIdol || page.props.auth?.user?.is_idol);
+        if (isIdolUser && e.detail.pink_held_balance !== undefined) {
+            holdRefreshKey.value += 1;
+        }
         if (isIdolUser && !isDepositing.value && !isWithdrawing.value && Math.abs(pinkDiff) > 0.001) {
             const isPlus = pinkDiff > 0;
             showWalletToast({
@@ -215,9 +219,16 @@ const getInitialView = () => {
 
 const activeView = ref(getInitialView()); // 'overview' | 'history'
 const actionTab = ref('deposit'); // 'deposit' | 'withdraw'
-const availableTipVisible = ref(false);
-const pinkAvailableTipVisible = ref(false);
-const pinkFrozenTipVisible = ref(false);
+const showHoldModal = ref(false);
+const holdRefreshKey = ref(0);
+
+function refreshWalletState() {
+    router.reload({
+        only: ['wallet', 'transactions', 'displayTransactions', 'auth'],
+        preserveScroll: true,
+        preserveState: true,
+    });
+}
 
 function setView(view) {
     activeView.value = view;
@@ -560,17 +571,6 @@ function formatInteger(val) {
         maximumFractionDigits: 0,
     });
 }
-
-function formatMinutes(m) {
-    if (!m) return '60 минут';
-    const n = Math.abs(Math.round(m));
-    const mod10 = n % 10;
-    const mod100 = n % 100;
-    if (mod100 >= 11 && mod100 <= 19) return `${n} минут`;
-    if (mod10 === 1) return `${n} минуту`;
-    if (mod10 >= 2 && mod10 <= 4) return `${n} минуты`;
-    return `${n} минут`;
-}
 </script>
 
 <template>
@@ -627,89 +627,55 @@ function formatMinutes(m) {
 
                         <div class="wallet-cards-grid">
                             <!-- Idol Pink Card 1: Available -->
-                            <el-tooltip
-                                v-model:visible="pinkAvailableTipVisible"
-                                placement="top"
-                                effect="dark"
-                                popper-class="wallet-dark-tooltip"
-                                trigger="click"
-                                :hide-after="0"
+                            <div
+                                class="wcard wcard--pink-available"
+                                aria-label="Карточка: Заработанный баланс"
                             >
-                                <template #content>
-                                    <div class="wallet-tip-text">
-                                        Заработанные средства за заказы, паки и чаевые.<br>
-                                        Доступны для вывода на карту (комиссия {{ props.withdrawalFeePercent > 0 ? `${props.withdrawalFeePercent}%` : '4%' }}).
-                                    </div>
-                                </template>
-                                <div
-                                    class="wcard wcard--pink-available"
-                                    :class="{ 'wcard--active': pinkAvailableTipVisible }"
-                                    tabindex="0"
-                                    role="button"
-                                    aria-label="Карточка: Заработанный баланс"
-                                >
-                                    <div class="wcard__watermark wcard__watermark--pink">
-                                        <i class="fa-solid fa-coins"></i>
-                                    </div>
-                                    <div class="wcard__top">
-                                        <div class="wcard__badge wcard__badge--pink">
-                                            <el-icon class="wcard__badge-icon"><WalletFilled /></el-icon>
-                                            Заработано
-                                        </div>
-                                        <div class="wcard__info-trigger" aria-hidden="true">
-                                            <el-icon><InfoFilled /></el-icon>
-                                        </div>
-                                    </div>
-                                    <div class="wcard__amount-row">
-                                        <span class="wcard__amount wcard__amount--pink">
-                                            {{ formatMoney(currentWallet.pink_balance) }}
-                                        </span>
-                                        <CoinIcon color="pink" size="sm" />
+                                <div class="wcard__watermark wcard__watermark--pink">
+                                    <i class="fa-solid fa-coins"></i>
+                                </div>
+                                <div class="wcard__top">
+                                    <div class="wcard__badge wcard__badge--pink">
+                                        <el-icon class="wcard__badge-icon"><WalletFilled /></el-icon>
+                                        Заработано
                                     </div>
                                 </div>
-                            </el-tooltip>
+                                <div class="wcard__amount-row">
+                                    <span class="wcard__amount wcard__amount--pink">
+                                        {{ formatMoney(currentWallet.pink_balance) }}
+                                    </span>
+                                    <CoinIcon color="pink" size="sm" />
+                                </div>
+                            </div>
 
                             <!-- Idol Pink Card 2: Frozen / Held -->
-                            <el-tooltip
-                                v-model:visible="pinkFrozenTipVisible"
-                                placement="top"
-                                effect="dark"
-                                popper-class="wallet-dark-tooltip"
-                                trigger="click"
-                                :hide-after="0"
+                            <button
+                                type="button"
+                                class="wcard wcard--pink-frozen wcard--button"
+                                :class="{ 'wcard--active': showHoldModal }"
+                                aria-label="Карточка: В холде — открыть список заказов"
+                                @click="showHoldModal = true"
                             >
-                                <template #content>
-                                    <div class="wallet-tip-text">
-                                        Оплата за завершённый заказ резервируется на {{ formatMinutes(holdMinutes) }}, после чего поступает на доступный баланс.
-                                    </div>
-                                </template>
-                                <div
-                                    class="wcard wcard--pink-frozen"
-                                    :class="{ 'wcard--active': pinkFrozenTipVisible }"
-                                    tabindex="0"
-                                    role="button"
-                                    aria-label="Карточка: Замороженный баланс"
-                                >
-                                    <div class="wcard__watermark wcard__watermark--orange">
-                                        <i class="fa-solid fa-clock"></i>
-                                    </div>
-                                    <div class="wcard__top">
-                                        <div class="wcard__badge wcard__badge--orange">
-                                            <el-icon class="wcard__badge-icon"><Lock /></el-icon>
-                                            В холде ({{ formatMinutes(holdMinutes) }})
-                                        </div>
-                                        <div class="wcard__info-trigger" aria-hidden="true">
-                                            <el-icon><InfoFilled /></el-icon>
-                                        </div>
-                                    </div>
-                                    <div class="wcard__amount-row">
-                                        <span class="wcard__amount wcard__amount--orange">
-                                            {{ formatMoney(currentWallet.pink_held_balance) }}
-                                        </span>
-                                        <CoinIcon color="pink" size="sm" />
-                                    </div>
+                                <div class="wcard__watermark wcard__watermark--orange">
+                                    <i class="fa-solid fa-clock"></i>
                                 </div>
-                            </el-tooltip>
+                                <div class="wcard__top">
+                                    <div class="wcard__badge wcard__badge--orange">
+                                        <el-icon class="wcard__badge-icon"><Lock /></el-icon>
+                                        В холде
+                                    </div>
+                                    <span class="wcard__details-cta" aria-hidden="true">
+                                        <span>Детали</span>
+                                        <el-icon class="wcard__details-cta-icon"><ArrowRight /></el-icon>
+                                    </span>
+                                </div>
+                                <div class="wcard__amount-row">
+                                    <span class="wcard__amount wcard__amount--orange">
+                                        {{ formatMoney(currentWallet.pink_held_balance) }}
+                                    </span>
+                                    <CoinIcon color="pink" size="sm" />
+                                </div>
+                            </button>
                         </div>
                     </template>
 
@@ -723,46 +689,26 @@ function formatMinutes(m) {
 
                     <div class="wallet-cards-grid">
                         <!-- Card 1: Available Blue -->
-                        <el-tooltip
-                            v-model:visible="availableTipVisible"
-                            placement="top"
-                            effect="dark"
-                            popper-class="wallet-dark-tooltip"
-                            trigger="click"
-                            :hide-after="0"
+                        <div
+                            class="wcard wcard--available"
+                            aria-label="Карточка: Доступный баланс"
                         >
-                            <template #content>
-                                <div class="wallet-tip-text">
-                                    <span>Свободные средства.<br>Доступны для оплаты услуг<br>и покупки контент-паков.</span>
-                                </div>
-                            </template>
-                            <div
-                                class="wcard wcard--available"
-                                :class="{ 'wcard--active': availableTipVisible }"
-                                tabindex="0"
-                                role="button"
-                                aria-label="Карточка: Доступный баланс"
-                            >
-                                <div class="wcard__watermark wcard__watermark--emerald">
-                                    <i class="fa-solid fa-wallet"></i>
-                                </div>
-                                <div class="wcard__top">
-                                    <div class="wcard__badge wcard__badge--emerald">
-                                        <el-icon class="wcard__badge-icon"><WalletFilled /></el-icon>
-                                        Доступно
-                                    </div>
-                                    <div class="wcard__info-trigger" aria-hidden="true">
-                                        <el-icon><InfoFilled /></el-icon>
-                                    </div>
-                                </div>
-                                <div class="wcard__amount-row">
-                                    <span class="wcard__amount wcard__amount--emerald">
-                                        {{ formatMoney(currentWallet.balance) }}
-                                    </span>
-                                    <CoinIcon color="blue" size="sm" />
+                            <div class="wcard__watermark wcard__watermark--blue">
+                                <i class="fa-solid fa-wallet"></i>
+                            </div>
+                            <div class="wcard__top">
+                                <div class="wcard__badge wcard__badge--blue">
+                                    <el-icon class="wcard__badge-icon"><WalletFilled /></el-icon>
+                                    Доступно
                                 </div>
                             </div>
-                        </el-tooltip>
+                            <div class="wcard__amount-row">
+                                <span class="wcard__amount wcard__amount--blue">
+                                    {{ formatMoney(currentWallet.balance) }}
+                                </span>
+                                <CoinIcon color="blue" size="sm" />
+                            </div>
+                        </div>
                     </div>
 
                     <!-- Deactivated Wallet Warning Banner -->
@@ -775,7 +721,10 @@ function formatMinutes(m) {
                     </div>
 
                     <!-- Financial Actions Panel (Deposit / Withdraw) -->
-                    <div class="wallet-action-box">
+                    <div
+                        class="wallet-action-box"
+                        :class="isIdol && actionTab === 'withdraw' ? 'wallet-action-box--withdraw' : 'wallet-action-box--deposit'"
+                    >
                         <!-- Idol Role Selector (Deposit / Withdraw) -->
                         <div v-if="isIdol" class="wallet-role-tabs">
                             <button
@@ -859,15 +808,17 @@ function formatMinutes(m) {
                         <div v-else-if="isIdol && actionTab === 'withdraw'" class="wallet-withdraw-section">
                             <!-- Gate: Self-Employed Not Verified -->
                             <div v-if="taxStatus !== 'self_employed' || !isPayoutReady" class="wallet-onboarding-callout mb-4">
-                                <div class="flex items-start gap-3">
-                                    <el-icon class="text-amber-400 text-2xl mt-0.5"><WarningFilled /></el-icon>
-                                    <div class="flex-1">
-                                        <h4 class="font-bold text-slate-100 text-sm">Подключение выплат самозанятого (422-ФЗ)</h4>
-                                        <p class="text-xs text-slate-400 mt-1 leading-relaxed">
-                                            Вывод средств доступен только плательщикам НПД со статусом «Мой налог» и привязанными реквизитами СБП.
+                                <div class="wallet-onboarding-callout__inner">
+                                    <div class="wallet-onboarding-callout__icon">
+                                        <el-icon><WarningFilled /></el-icon>
+                                    </div>
+                                    <div class="wallet-onboarding-callout__body">
+                                        <h4 class="wallet-onboarding-callout__title">Подключите самозанятость для вывода</h4>
+                                        <p class="wallet-onboarding-callout__text">
+                                            Мы переводим заработок по СБП самозанятым авторам. Подтвердите статус в «Мой налог» и добавьте реквизиты, чтобы открыть вывод.
                                         </p>
-                                        <div class="mt-3">
-                                            <Link href="/profile/idol-onboarding" class="wallet-pill-btn inline-flex items-center gap-1.5 text-xs py-1.5 px-3">
+                                        <div class="wallet-onboarding-callout__actions">
+                                            <Link href="/profile/idol-onboarding" class="wallet-onboarding-btn">
                                                 <span>Подключить самозанятого</span>
                                                 <el-icon><TopRight /></el-icon>
                                             </Link>
@@ -1032,6 +983,16 @@ function formatMinutes(m) {
                 </div>
             </div>
         </div>
+
+        <HoldDetailsModal
+            v-if="isIdol"
+            :show="showHoldModal"
+            :pink-held-balance="Number(currentWallet.pink_held_balance || 0)"
+            :hold-minutes="holdMinutes"
+            :refresh-key="holdRefreshKey"
+            @close="showHoldModal = false"
+            @refresh-wallet="refreshWalletState"
+        />
     </AppLayout>
 </template>
 
@@ -1169,16 +1130,60 @@ function formatMinutes(m) {
     padding: 1.3rem 1.45rem;
     box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
     overflow: hidden;
-    cursor: pointer;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
     transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
+.wcard--button {
+    width: 100%;
+    text-align: left;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+
+.wcard--button:focus-visible {
+    outline: 2px solid rgba(251, 146, 60, 0.85);
+    outline-offset: 2px;
+}
+
+.wcard__details-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem 0.65rem;
+    border-radius: 8px;
+    background: rgba(251, 146, 60, 0.14);
+    border: 1px solid rgba(251, 146, 60, 0.34);
+    color: #fdba74;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+
+.wcard__details-cta-icon {
+    font-size: 0.72rem;
+    transition: transform 0.2s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .wcard--pink-frozen:hover .wcard__details-cta {
+        background: rgba(251, 146, 60, 0.22);
+        border-color: rgba(251, 146, 60, 0.55);
+        color: #ffffff;
+    }
+
+    .wcard--pink-frozen:hover .wcard__details-cta-icon {
+        transform: translateX(2px);
+    }
+}
+
 .wcard--available {
-    background: radial-gradient(circle at 95% 90%, rgba(76, 222, 143, 0.09) 0%, transparent 60%),
-                linear-gradient(135deg, rgba(16, 12, 28, 0.78) 0%, rgba(10, 7, 18, 0.88) 100%);
-    border: 1px solid rgba(76, 222, 143, 0.22);
+    background: radial-gradient(circle at 95% 90%, rgba(56, 189, 248, 0.12) 0%, transparent 60%),
+                linear-gradient(135deg, rgba(12, 18, 32, 0.78) 0%, rgba(7, 11, 20, 0.88) 100%);
+    border: 1px solid rgba(56, 189, 248, 0.26);
 }
 
 .wcard--pink-available {
@@ -1195,8 +1200,8 @@ function formatMinutes(m) {
 
 @media (hover: hover) and (pointer: fine) {
     .wcard--available:hover {
-        border-color: rgba(76, 222, 143, 0.4);
-        box-shadow: 0 10px 36px rgba(0, 0, 0, 0.5), 0 0 24px rgba(76, 222, 143, 0.12);
+        border-color: rgba(56, 189, 248, 0.48);
+        box-shadow: 0 10px 36px rgba(0, 0, 0, 0.5), 0 0 24px rgba(56, 189, 248, 0.16);
     }
 
     .wcard--pink-available:hover {
@@ -1211,8 +1216,8 @@ function formatMinutes(m) {
 }
 
 .wcard--available.wcard--active {
-    border-color: rgba(76, 222, 143, 0.45);
-    box-shadow: 0 10px 36px rgba(0, 0, 0, 0.5), 0 0 24px rgba(76, 222, 143, 0.16);
+    border-color: rgba(56, 189, 248, 0.52);
+    box-shadow: 0 10px 36px rgba(0, 0, 0, 0.5), 0 0 24px rgba(56, 189, 248, 0.2);
 }
 
 .wcard--pink-available.wcard--active {
@@ -1244,8 +1249,8 @@ function formatMinutes(m) {
     z-index: 0;
 }
 
-.wcard__watermark--emerald {
-    color: rgba(76, 222, 143, 0.07);
+.wcard__watermark--blue {
+    color: rgba(56, 189, 248, 0.08);
 }
 
 .wcard__watermark--pink {
@@ -1262,10 +1267,10 @@ function formatMinutes(m) {
     transform: rotate(-4deg) scale(1.15);
 }
 
-.wcard--available:hover .wcard__watermark--emerald,
-.wcard--available:active .wcard__watermark--emerald,
-.wcard--available.wcard--active .wcard__watermark--emerald {
-    color: rgba(76, 222, 143, 0.13);
+.wcard--available:hover .wcard__watermark--blue,
+.wcard--available:active .wcard__watermark--blue,
+.wcard--available.wcard--active .wcard__watermark--blue {
+    color: rgba(56, 189, 248, 0.14);
 }
 
 .wcard--pink-available:hover .wcard__watermark--pink,
@@ -1302,8 +1307,8 @@ function formatMinutes(m) {
     border: none;
 }
 
-.wcard__badge--emerald {
-    color: #4cde8f;
+.wcard__badge--blue {
+    color: #38bdf8;
 }
 
 .wcard__badge--pink {
@@ -1329,48 +1334,6 @@ function formatMinutes(m) {
     transform: scale(1.22) rotate(12deg);
 }
 
-.wcard__info-trigger {
-    background: transparent;
-    border: none;
-    padding: 0;
-    outline: none;
-    color: rgba(220, 220, 255, 0.4);
-    font-size: 1.18rem;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    -webkit-tap-highlight-color: transparent;
-    transform-origin: center center;
-    transition: color 0.2s ease, background 0.2s ease;
-}
-
-.wcard__info-trigger .el-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    transform-origin: center center;
-    transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.wcard:hover .wcard__info-trigger,
-.wcard:active .wcard__info-trigger,
-.wcard.wcard--active .wcard__info-trigger,
-.wcard__info-trigger:hover {
-    color: rgba(255, 255, 255, 0.95);
-    background: rgba(255, 255, 255, 0.08);
-}
-
-.wcard:hover .wcard__info-trigger .el-icon,
-.wcard:active .wcard__info-trigger .el-icon,
-.wcard.wcard--active .wcard__info-trigger .el-icon,
-.wcard__info-trigger:hover .el-icon {
-    transform: scale(1.2) rotate(15deg);
-}
-
 .wcard__amount-row {
     position: relative;
     z-index: 1;
@@ -1389,8 +1352,9 @@ function formatMinutes(m) {
     letter-spacing: -0.02em;
 }
 
-.wcard__amount--emerald {
-    color: #4cde8f;
+.wcard__amount--blue {
+    color: #38bdf8;
+    text-shadow: 0 0 20px rgba(56, 189, 248, 0.3);
 }
 
 .wcard__amount--pink {
@@ -1462,11 +1426,16 @@ function formatMinutes(m) {
     background: rgba(14, 10, 24, 0.7);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
-    border: 1px solid rgba(255, 178, 239, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.22);
     border-radius: 12px;
     padding: 1.35rem 1.5rem;
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08);
     overflow: hidden;
+    transition: border-color 0.2s ease;
+}
+
+.wallet-action-box--withdraw {
+    border-color: rgba(244, 114, 182, 0.24);
 }
 
 .wallet-action-box::before {
@@ -1476,8 +1445,13 @@ function formatMinutes(m) {
     left: 0;
     right: 0;
     height: 1px;
-    background: linear-gradient(90deg, transparent 0%, rgba(100, 210, 255, 0.4) 50%, transparent 100%);
+    background: linear-gradient(90deg, transparent 0%, rgba(100, 210, 255, 0.45) 50%, transparent 100%);
     pointer-events: none;
+    transition: background 0.2s ease;
+}
+
+.wallet-action-box--withdraw::before {
+    background: linear-gradient(90deg, transparent 0%, rgba(244, 114, 182, 0.45) 50%, transparent 100%);
 }
 
 /* Idol subtabs */
@@ -1514,17 +1488,17 @@ function formatMinutes(m) {
 }
 
 .wallet-role-tab--active-deposit {
-    background: rgba(255, 178, 239, 0.18);
-    border: 1px solid rgba(255, 178, 239, 0.35);
-    color: var(--color-base-1);
-    box-shadow: 0 1px 6px rgba(255, 178, 239, 0.15);
+    background: rgba(56, 189, 248, 0.16);
+    border: 1px solid rgba(56, 189, 248, 0.38);
+    color: #7dd3fc;
+    box-shadow: 0 1px 6px rgba(56, 189, 248, 0.16);
 }
 
 .wallet-role-tab--active-withdraw {
-    background: rgba(100, 210, 255, 0.18);
-    border: 1px solid rgba(100, 210, 255, 0.35);
-    color: var(--color-base-2, #64d2ff);
-    box-shadow: 0 1px 6px rgba(100, 210, 255, 0.15);
+    background: rgba(244, 114, 182, 0.18);
+    border: 1px solid rgba(244, 114, 182, 0.38);
+    color: #f9a8d4;
+    box-shadow: 0 1px 6px rgba(244, 114, 182, 0.16);
 }
 
 .wallet-action-header {
@@ -1602,8 +1576,8 @@ function formatMinutes(m) {
 }
 
 .coin-pack-card--starter.coin-pack-card--active {
-    background: rgba(255, 178, 239, 0.08);
-    border-color: #ffb2ef;
+    background: rgba(56, 189, 248, 0.1);
+    border-color: #64d2ff;
 }
 
 /* Starter pack ribbon badge in the corner */
@@ -1611,8 +1585,8 @@ function formatMinutes(m) {
     position: absolute;
     top: 0;
     right: 0;
-    background: #ffb2ef;
-    color: #120c1d;
+    background: #64d2ff;
+    color: #0b1322;
     font-size: 0.65rem;
     font-weight: 800;
     line-height: 1;
@@ -1857,33 +1831,33 @@ function formatMinutes(m) {
 }
 
 .wallet-primary-btn--deposit {
-    background: linear-gradient(135deg, rgba(255, 178, 239, 0.15) 0%, rgba(244, 114, 182, 0.08) 100%);
-    border: 1px solid rgba(255, 178, 239, 0.35);
-    color: var(--color-base-1);
+    background: linear-gradient(135deg, rgba(100, 210, 255, 0.16) 0%, rgba(56, 189, 248, 0.09) 100%);
+    border: 1px solid rgba(100, 210, 255, 0.38);
+    color: #7dd3fc;
     font-weight: 700;
     letter-spacing: 0.04em;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 
 .wallet-primary-btn--deposit:hover:not(:disabled) {
-    background: linear-gradient(135deg, rgba(255, 178, 239, 0.22) 0%, rgba(244, 114, 182, 0.12) 100%);
-    border-color: rgba(255, 178, 239, 0.55);
+    background: linear-gradient(135deg, rgba(100, 210, 255, 0.24) 0%, rgba(56, 189, 248, 0.14) 100%);
+    border-color: rgba(100, 210, 255, 0.58);
     color: #ffffff;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
 .wallet-primary-btn--withdraw {
-    background: linear-gradient(135deg, rgba(100, 210, 255, 0.15) 0%, rgba(56, 189, 248, 0.08) 100%);
-    border: 1px solid rgba(100, 210, 255, 0.35);
-    color: var(--color-base-2, #64d2ff);
+    background: linear-gradient(135deg, rgba(255, 178, 239, 0.16) 0%, rgba(244, 114, 182, 0.09) 100%);
+    border: 1px solid rgba(255, 178, 239, 0.38);
+    color: var(--color-base-1, #ffb2ef);
     font-weight: 700;
     letter-spacing: 0.04em;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 
 .wallet-primary-btn--withdraw:hover:not(:disabled) {
-    background: linear-gradient(135deg, rgba(100, 210, 255, 0.22) 0%, rgba(56, 189, 248, 0.12) 100%);
-    border-color: rgba(100, 210, 255, 0.55);
+    background: linear-gradient(135deg, rgba(255, 178, 239, 0.24) 0%, rgba(244, 114, 182, 0.14) 100%);
+    border-color: rgba(255, 178, 239, 0.58);
     color: #ffffff;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
@@ -1930,7 +1904,7 @@ function formatMinutes(m) {
 }
 
 .wallet-fee-info__highlight--withdraw {
-    color: #fbbf24;
+    color: #f472b6;
 }
 
 /* ── VIEW 2: History Ledger ───────────────────────────────── */
@@ -2294,10 +2268,86 @@ function formatMinutes(m) {
 }
 
 .wallet-onboarding-callout {
-    background: rgba(30, 27, 46, 0.7);
-    border: 1px solid rgba(251, 191, 36, 0.3);
+    position: relative;
+    overflow: hidden;
+    background: radial-gradient(circle at 95% 90%, rgba(251, 191, 36, 0.1) 0%, transparent 60%),
+                linear-gradient(135deg, rgba(24, 14, 24, 0.82) 0%, rgba(14, 8, 18, 0.9) 100%);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(251, 191, 36, 0.28);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.06);
     border-radius: 12px;
-    padding: 1rem 1.15rem;
+    padding: 1.1rem 1.25rem;
+}
+
+.wallet-onboarding-callout__inner {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.9rem;
+}
+
+.wallet-onboarding-callout__icon {
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+    background: rgba(251, 191, 36, 0.12);
+    border: 1px solid rgba(251, 191, 36, 0.28);
+    color: #fbbf24;
+}
+
+.wallet-onboarding-callout__body {
+    flex: 1;
+    min-width: 0;
+}
+
+.wallet-onboarding-callout__title {
+    margin: 0;
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: rgba(245, 245, 255, 0.96);
+    line-height: 1.3;
+}
+
+.wallet-onboarding-callout__text {
+    margin: 0.3rem 0 0 0;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: rgba(220, 220, 255, 0.68);
+}
+
+.wallet-onboarding-callout__actions {
+    margin-top: 0.85rem;
+}
+
+.wallet-onboarding-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.5rem 0.95rem;
+    font-size: 0.82rem;
+    font-weight: 700;
+    border-radius: 8px;
+    background: rgba(244, 114, 182, 0.14);
+    border: 1px solid rgba(244, 114, 182, 0.34);
+    color: #f9a8d4;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.wallet-onboarding-btn:hover {
+    background: rgba(244, 114, 182, 0.24);
+    border-color: rgba(244, 114, 182, 0.52);
+    color: #ffffff;
+}
+
+.wallet-onboarding-btn:focus-visible {
+    outline: 2px solid rgba(244, 114, 182, 0.9);
+    outline-offset: 2px;
 }
 
 .wallet-sbp-badge {

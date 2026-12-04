@@ -3,6 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Contracts\MandarinGatewayInterface;
+use App\Enums\OrderStatus;
+use App\Enums\WalletTransactionStatus;
+use App\Enums\WalletTransactionType;
 use App\Models\CoinPack;
 use App\Models\CoinPackPurchase;
 use App\Models\ContentPack;
@@ -625,5 +628,117 @@ class WalletController extends Controller
         } catch (\InvalidArgumentException $e) {
             return response()->json(['error' => $e->getMessage()], 422);
         }
+    }
+
+    public function holds(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if (! $user->is_idol) {
+            return response()->json(['error' => 'Доступно только айдолам.'], 403);
+        }
+
+        $wallet = $this->walletService->getOrCreateWallet($user);
+        $windowMinutes = max(1, (int) PlatformSetting::get('order_dispute_window_minutes', 60));
+
+        $orderTxs = WalletTransaction::where('wallet_id', $wallet->id)
+            ->where('currency', 'pink')
+            ->where('type', WalletTransactionType::OrderPayout)
+            ->where('status', WalletTransactionStatus::Pending)
+            ->orderBy('id')
+            ->get();
+
+        $orderIds = $orderTxs
+            ->where('reference_type', Order::class)
+            ->pluck('reference_id')
+            ->filter()
+            ->unique()
+            ->values();
+
+        $ordersById = $orderIds->isNotEmpty()
+            ? Order::with(['customer:id,name', 'items.service:id,name'])
+                ->whereIn('id', $orderIds->all())
+                ->get()
+                ->keyBy('id')
+            : collect();
+
+        $orderItems = $orderTxs->map(function (WalletTransaction $tx) use ($ordersById, $windowMinutes) {
+            $meta = $tx->metadata ?? [];
+            $orderId = $tx->reference_type === Order::class && $tx->reference_id
+                ? (int) $tx->reference_id
+                : (int) ($meta['order_id'] ?? 0);
+
+            /** @var Order|null $order */
+            $order = $orderId > 0 ? $ordersById->get($orderId) : null;
+
+            $grossAmount = (float) ($meta['gross_amount'] ?? abs((float) $tx->amount));
+            $feeAmount = (float) ($meta['fee_amount'] ?? 0.0);
+            $netPayout = (float) ($meta['net_payout'] ?? bcsub((string) $grossAmount, (string) $feeAmount, 2));
+
+            $holdEndsAt = null;
+            if ($order?->completed_at) {
+                $holdEndsAt = $order->completed_at->copy()->addMinutes($windowMinutes)->toISOString();
+            } elseif (! empty($meta['held_until'])) {
+                $holdEndsAt = $meta['held_until'];
+            }
+
+            $services = $order
+                ? $order->items->map(function ($item) {
+                    $name = $item->service?->name;
+                    if (! $name) {
+                        return null;
+                    }
+                    $qty = (int) ($item->quantity ?? 1);
+
+                    return $qty > 1 ? "{$name} × {$qty}" : $name;
+                })->filter()->values()->all()
+                : [];
+
+            $isDisputed = $order?->status === OrderStatus::Disputed;
+
+            return [
+                'id' => $orderId > 0 ? $orderId : $tx->id,
+                'tx_id' => $tx->id,
+                'customer_name' => $order?->customer?->name ?? 'Клиент',
+                'services' => $services,
+                'net_payout' => $netPayout,
+                'gross_amount' => $grossAmount,
+                'fee_amount' => $feeAmount,
+                'fee_percent' => (float) ($meta['fee_percent'] ?? 0.0),
+                'is_disputed' => $isDisputed,
+                'status_label' => $order?->status?->label() ?? 'В холде',
+                'completed_at' => $order?->completed_at?->toISOString(),
+                'hold_ends_at' => $holdEndsAt,
+                'conversation_id' => $order?->conversation_id,
+            ];
+        })->sortBy(function (array $item) {
+            if ($item['is_disputed']) {
+                return '9999-12-31T23:59:59Z';
+            }
+
+            return $item['hold_ends_at'] ?? '9999-12-30T23:59:59Z';
+        })->values()->all();
+
+        $withdrawalTxs = WalletTransaction::where('wallet_id', $wallet->id)
+            ->where('currency', 'pink')
+            ->where('type', WalletTransactionType::Withdrawal)
+            ->where('status', WalletTransactionStatus::PendingBank)
+            ->orderByDesc('id')
+            ->get();
+
+        $withdrawalItems = $withdrawalTxs->map(fn (WalletTransaction $tx) => [
+            'tx_id' => $tx->id,
+            'amount' => abs((float) $tx->amount),
+            'description' => $tx->description ?? 'Выплата по СБП',
+            'created_at' => $tx->created_at->toISOString(),
+        ])->values()->all();
+
+        return response()->json([
+            'pink_held_balance' => (float) $wallet->pink_held_balance,
+            'hold_minutes' => $windowMinutes,
+            'server_now' => now()->toISOString(),
+            'orders' => $orderItems,
+            'withdrawals' => $withdrawalItems,
+        ]);
     }
 }
