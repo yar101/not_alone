@@ -6,6 +6,7 @@ use App\Enums\WalletTransactionType;
 use App\Models\ChargebackClaim;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\PlatformSetting;
 use App\Models\Service;
 use App\Models\ServiceCategory;
 use App\Models\User;
@@ -224,6 +225,7 @@ test('weekly payouts command respects chargeback claims and threshold', function
 });
 
 test('monthly agent reports command generates Art. 1008 Civil Code report for idol', function () {
+    PlatformSetting::set('platform_fee_percent', 12.0);
     $idol = User::factory()->create(['is_idol' => true]);
     $customer = User::factory()->create(['is_idol' => false]);
 

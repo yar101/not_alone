@@ -9,6 +9,7 @@ use App\Exceptions\InsufficientFundsException;
 use App\Models\ContentPack;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\PlatformSetting;
 use App\Models\Service;
 use App\Models\ServiceCategory;
 use App\Models\ServiceTimeUnit;
@@ -28,6 +29,10 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     Queue::fake();
     Cache::flush();
+    PlatformSetting::set('deposit_fee_percent', '4.0');
+    PlatformSetting::set('withdrawal_fee_percent', '4.0');
+    PlatformSetting::set('platform_fee_percent', '10.0');
+    PlatformSetting::set('order_customer_service_fee_percent', '5.0');
 });
 
 it('creates a wallet for a user on demand with initial zero balance', function () {
@@ -84,6 +89,8 @@ it('holds funds in escrow when balance is sufficient and moves balance to held_b
         'customer_id' => $customer->id,
         'idol_id' => $idol->id,
         'status' => OrderStatus::Accepted,
+        'customer_service_fee_percent' => 5.0,
+        'customer_service_fee' => 100.00,
     ]);
 
     $tx = $service->hold($customer, 1200.00, $order, "Холд по заказу #{$order->id}");
@@ -111,6 +118,8 @@ it('throws InsufficientFundsException when holding more than available balance',
         'customer_id' => $customer->id,
         'idol_id' => $idol->id,
         'status' => OrderStatus::Accepted,
+        'customer_service_fee_percent' => 5.0,
+        'customer_service_fee' => 100.00,
     ]);
 
     expect(fn () => $service->hold($customer, 500.00, $order))
@@ -218,6 +227,8 @@ it('integrates escrow lifecycle into OrderService pay, cancel, and complete tran
         'customer_id' => $customer->id,
         'idol_id' => $idol->id,
         'status' => OrderStatus::Accepted,
+        'customer_service_fee_percent' => 5.0,
+        'customer_service_fee' => 100.00,
     ]);
     OrderItem::create(['order_id' => $order->id, 'service_id' => $srv->id, 'price' => 1000, 'quantity' => 2]);
 
@@ -531,6 +542,8 @@ it('normalizes money amounts to two decimals at wallet service entry', function 
         'customer_id' => $customer->id,
         'idol_id' => $idol->id,
         'status' => OrderStatus::Accepted,
+        'customer_service_fee_percent' => 5.0,
+        'customer_service_fee' => 100.00,
     ]);
 
     // 100.005 -> 100.01 в холд

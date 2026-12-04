@@ -154,9 +154,8 @@ test('updating platform settings creates an admin audit log', function () {
         'content_pack_price_max' => 5000,
         'moderate_new_packs' => true,
         'moderate_existing_packs' => false,
-        'deposit_fee_percent' => 3.5,
-        'withdrawal_fee_percent' => 2.5,
         'platform_fee_percent' => 12.0,
+        'order_customer_service_fee_percent' => 0.0,
         'rating_deltas' => [
             'review_5star' => 1.0,
             'review_4star' => 0.5,
@@ -217,7 +216,7 @@ test('user show endpoint returns wallet, transactions, admin logs and orders', f
     $response->assertInertia(fn (Assert $page) => $page
         ->component('Admin/Users/Show')
         ->has('user.wallet')
-        ->where('user.wallet.balance', 480)
+        ->where('user.wallet.balance', 500)
         ->has('user.transactions', 1)
         ->has('user.admin_logs', 1)
         ->where('user.admin_logs.0.action', 'cooldown_update')

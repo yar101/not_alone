@@ -213,4 +213,40 @@ class CustomerServiceFeeAndRefundTest extends TestCase
                 ->where('customer_service_fee_percent', fn ($v) => (float) $v === 5.0)
             );
     }
+
+    public function test_order_created_with_zero_customer_fee_keeps_zero_fee_even_after_setting_increases(): void
+    {
+        PlatformSetting::set('order_customer_service_fee_percent', 0.0);
+        $customer = User::factory()->create();
+        $idol = User::factory()->create(['is_idol' => true]);
+        $category = ServiceCategory::create(['name' => ['ru' => 'Тест', 'en' => 'Test']]);
+        $unit = ServiceTimeUnit::create(['name' => ['ru' => 'час', 'en' => 'hour']]);
+        $service = Service::create([
+            'user_id' => $idol->id,
+            'category_id' => $category->id,
+            'time_unit_id' => $unit->id,
+            'name' => 'Тестовая услуга',
+            'price' => 1000.00,
+            'is_active' => true,
+            'status' => 'approved',
+        ]);
+        $this->walletService->deposit($customer, 1000.00);
+
+        [$order] = $this->orderService->createOrder($customer, $idol, [['id' => $service->id, 'quantity' => 1]]);
+        expect((float) $order->customer_service_fee_percent)->toBe(0.0);
+        expect((float) $order->customer_service_fee)->toBe(0.0);
+
+        // Admin raises customer service fee after order creation
+        PlatformSetting::set('order_customer_service_fee_percent', 5.0);
+
+        $this->orderService->accept($order, $idol);
+        $this->orderService->pay($order, $customer);
+
+        $order->refresh();
+        expect((float) $order->customer_service_fee_percent)->toBe(0.0);
+        expect((float) $order->customer_service_fee)->toBe(0.0);
+        // Only 1000.00 (service price) was held, no 5% fee charged
+        expect((float) $customer->wallet->fresh()->balance)->toBe(0.0);
+        expect((float) $customer->wallet->fresh()->held_balance)->toBe(1000.0);
+    }
 }

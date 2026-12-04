@@ -48,7 +48,7 @@ class WalletService
         ?float $customPlatformFeePercent = null,
         ?float $customWithdrawalFeePercent = null
     ): array {
-        $pPercent = $customPlatformFeePercent ?? (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 12.0));
+        $pPercent = $customPlatformFeePercent ?? (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 5.0));
         $wPercent = $customWithdrawalFeePercent ?? (float) PlatformSetting::get('withdrawal_fee_percent', config('services.payments.withdrawal_fee_percent', 0.0));
 
         if ($pPercent < 0 || $pPercent >= 100) {
@@ -142,7 +142,7 @@ class WalletService
                 }
 
                 $feePercent = $applyFee
-                    ? (float) PlatformSetting::get('deposit_fee_percent', config('services.payments.deposit_fee_percent', 4.0))
+                    ? (float) PlatformSetting::get('deposit_fee_percent', config('services.payments.deposit_fee_percent', 0.0))
                     : 0.0;
                 $feeAmount = $this->roundFee($amount, $feePercent);
                 $netAmount = (float) bcsub((string) $amount, (string) $feeAmount, 2);
@@ -571,7 +571,7 @@ class WalletService
             // фактически `pink_held` получает net; строка `PlatformFee` (−fee) замыкает цепочку, её `held_balance_after`
             // равно фактическому состоянию кошелька. Строки нельзя читать поодиночке — только цепочкой по
             // `idempotency_key` `order_payout_*` + `platform_fee_*`.
-            $feePercent = $platformFeePercent ?? (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 10.0));
+            $feePercent = $platformFeePercent ?? (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 5.0));
             $feeAmount = $this->roundFee($heldAmount, $feePercent);
             $netPayout = (float) bcsub((string) $heldAmount, (string) $feeAmount, 2);
 

@@ -198,7 +198,7 @@ it('prevents double purchase of content packs and enforces transaction locking',
     expect(fn () => $walletService->purchaseContentPack($buyer, $pack, 10.0))
         ->toThrow(\DomainException::class, 'Контент-пак уже приобретён.');
 
-    // Buyer balance: 960 (from deposit) - 200 = 760
-    expect((float) $buyer->wallet->fresh()->balance)->toBe(760.00);
+    // Buyer balance: 1000 (from deposit) - 200 = 800
+    expect((float) $buyer->wallet->fresh()->balance)->toBe(800.00);
     expect(ContentPackPurchase::where('content_pack_id', $pack->id)->count())->toBe(1);
 });

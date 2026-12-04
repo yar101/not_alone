@@ -56,6 +56,8 @@ function makeWalletFilterOrder(float $orderAmount = 1000.00, float $customerBala
         'customer_id' => $customer->id,
         'idol_id' => $idol->id,
         'status' => OrderStatus::Accepted,
+        'customer_service_fee_percent' => 5.0,
+        'customer_service_fee' => round($orderAmount * 0.05, 2),
     ]);
 
     OrderItem::create([

@@ -23,10 +23,8 @@ class PlatformSettingsController extends Controller
                 'content_pack_price_max' => (int) PlatformSetting::get('content_pack_price_max', 10000),
                 'moderate_new_packs' => (bool) (int) PlatformSetting::get('moderate_new_packs', 1),
                 'moderate_existing_packs' => (bool) (int) PlatformSetting::get('moderate_existing_packs', 0),
-                'deposit_fee_percent' => (float) PlatformSetting::get('deposit_fee_percent', config('services.payments.deposit_fee_percent', 4.0)),
-                'withdrawal_fee_percent' => (float) PlatformSetting::get('withdrawal_fee_percent', config('services.payments.withdrawal_fee_percent', 4.0)),
-                'platform_fee_percent' => (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 10.0)),
-                'order_customer_service_fee_percent' => (float) PlatformSetting::get('order_customer_service_fee_percent', 5.0),
+                'platform_fee_percent' => (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 5.0)),
+                'order_customer_service_fee_percent' => (float) PlatformSetting::get('order_customer_service_fee_percent', config('services.payments.order_customer_service_fee_percent', 0.0)),
                 'donation_min_amount' => (int) PlatformSetting::get('donation_min_amount', 1),
                 'donation_max_amount' => (int) PlatformSetting::get('donation_max_amount', 15000),
                 'donation_daily_limit' => (int) PlatformSetting::get('donation_daily_limit', 10),
@@ -61,10 +59,8 @@ class PlatformSettingsController extends Controller
             'content_pack_price_max' => ['required', 'integer', 'gt:content_pack_price_min'],
             'moderate_new_packs' => ['required', 'boolean'],
             'moderate_existing_packs' => ['required', 'boolean'],
-            'deposit_fee_percent' => ['required', 'numeric', 'min:0', 'max:50'],
-            'withdrawal_fee_percent' => ['required', 'numeric', 'min:0', 'max:50'],
             'platform_fee_percent' => ['required', 'numeric', 'min:0', 'max:50'],
-            'order_customer_service_fee_percent' => ['sometimes', 'numeric', 'min:0', 'max:50'],
+            'order_customer_service_fee_percent' => ['required', 'numeric', 'min:0', 'max:50'],
             'donation_min_amount' => ['sometimes', 'numeric', 'min:1'],
             'donation_max_amount' => ['sometimes', 'numeric', 'gte:donation_min_amount'],
             'donation_daily_limit' => ['sometimes', 'integer', 'min:1', 'max:1000'],
@@ -87,12 +83,8 @@ class PlatformSettingsController extends Controller
         PlatformSetting::set('content_pack_price_max', $data['content_pack_price_max']);
         PlatformSetting::set('moderate_new_packs', $data['moderate_new_packs'] ? '1' : '0');
         PlatformSetting::set('moderate_existing_packs', $data['moderate_existing_packs'] ? '1' : '0');
-        PlatformSetting::set('deposit_fee_percent', $data['deposit_fee_percent']);
-        PlatformSetting::set('withdrawal_fee_percent', $data['withdrawal_fee_percent']);
         PlatformSetting::set('platform_fee_percent', $data['platform_fee_percent']);
-        if (isset($data['order_customer_service_fee_percent'])) {
-            PlatformSetting::set('order_customer_service_fee_percent', $data['order_customer_service_fee_percent']);
-        }
+        PlatformSetting::set('order_customer_service_fee_percent', $data['order_customer_service_fee_percent']);
         if (isset($data['donation_min_amount'])) {
             PlatformSetting::set('donation_min_amount', $data['donation_min_amount']);
         }

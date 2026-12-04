@@ -37,8 +37,8 @@ return [
 
     'payments' => [
         'mock_purchases' => (bool) env('PAYMENTS_MOCK_PURCHASES', false),
-        'platform_fee_percent' => (float) env('PLATFORM_FEE_PERCENT', 12.0),
-        'order_customer_service_fee_percent' => (float) env('ORDER_CUSTOMER_SERVICE_FEE_PERCENT', 5.0),
+        'platform_fee_percent' => (float) env('PLATFORM_FEE_PERCENT', 5.0),
+        'order_customer_service_fee_percent' => (float) env('ORDER_CUSTOMER_SERVICE_FEE_PERCENT', 0.0),
         'deposit_fee_percent' => (float) env('DEPOSIT_FEE_PERCENT', 0.0),
         'withdrawal_fee_percent' => (float) env('WITHDRAWAL_FEE_PERCENT', 0.0),
     ],

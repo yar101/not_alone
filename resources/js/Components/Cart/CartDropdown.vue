@@ -119,8 +119,8 @@ async function createOrder() {
 // Content tab state
 const purchasing = ref(false);
 const contentError = ref('');
-const platformFeePercent = computed(() => Number(page.props.platform_fee_percent ?? 10));
-const withdrawalFeePercent = computed(() => Number(page.props.withdrawal_fee_percent ?? 4));
+const platformFeePercent = computed(() => Number(page.props.platform_fee_percent ?? 5));
+const withdrawalFeePercent = computed(() => Number(page.props.withdrawal_fee_percent ?? 0));
 
 const contentFeeCovered = ref(false);
 

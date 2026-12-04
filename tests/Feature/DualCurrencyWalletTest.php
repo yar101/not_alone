@@ -68,7 +68,7 @@ class DualCurrencyWalletTest extends TestCase
         $tx = $this->walletService->deposit($client, 1000.0, 'Test Deposit');
 
         $wallet->refresh();
-        $this->assertEquals(960.0, (float) $wallet->balance); // 4% deposit fee
+        $this->assertEquals(1000.0, (float) $wallet->balance); // 0% deposit fee
         $this->assertEquals(0.0, (float) $wallet->pink_balance);
         $this->assertEquals('blue', $tx->currency);
     }

@@ -27,10 +27,8 @@ const form = useForm({
     content_pack_price_max:    props.settings.content_pack_price_max ?? 50000,
     moderate_new_packs:        Boolean(props.settings.moderate_new_packs),
     moderate_existing_packs:   Boolean(props.settings.moderate_existing_packs),
-    deposit_fee_percent:       props.settings.deposit_fee_percent ?? 0,
-    withdrawal_fee_percent:    props.settings.withdrawal_fee_percent ?? 0,
-    platform_fee_percent:      props.settings.platform_fee_percent ?? 12,
-    order_customer_service_fee_percent: props.settings.order_customer_service_fee_percent ?? 5,
+    platform_fee_percent:      props.settings.platform_fee_percent ?? 5,
+    order_customer_service_fee_percent: props.settings.order_customer_service_fee_percent ?? 0,
     donation_min_amount:       props.settings.donation_min_amount ?? 1,
     donation_max_amount:       props.settings.donation_max_amount ?? 15000,
     donation_daily_limit:      props.settings.donation_daily_limit ?? 10,
@@ -279,58 +277,16 @@ function createPack() {
                             <span class="w-2 h-2 rounded-full bg-violet-500"></span>
                             Тарифная сетка и Сервисные сборы
                         </h3>
-                        <p class="text-xs text-zinc-400 mt-0.5">В соответствии со ст. 860.1 ГК РФ (номинальный счёт) и фискализацией 54-ФЗ</p>
+                        <p class="text-xs text-zinc-400 mt-0.5">В соответствии со ст. 860.1 ГК РФ (номинальный счёт) и фискализацией 54-ФЗ. Ввод (пополнение) и вывод по СБП для участников всегда 0% (за счёт платформы).</p>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <!-- Deposit fee -->
-                        <div class="p-4 rounded-lg bg-zinc-950/40 border border-zinc-800/80">
-                            <div class="flex items-start justify-between">
-                                <div>
-                                    <label class="block text-xs font-semibold text-zinc-200">Комиссия на ввод средств (пополнение), %</label>
-                                    <p class="text-[11px] text-zinc-400 mt-1">Процент, удерживаемый при покупке синих монет (по регламенту 0% — эквайринг покрывает платформа)</p>
-                                </div>
-                                <span class="text-xs font-mono font-bold text-violet-400">{{ form.deposit_fee_percent }}%</span>
-                            </div>
-                            <div class="mt-3">
-                                <AdminInput
-                                    v-model.number="form.deposit_fee_percent"
-                                    type="number"
-                                    step="0.1"
-                                    min="0"
-                                    max="50"
-                                    :error="form.errors.deposit_fee_percent"
-                                />
-                            </div>
-                        </div>
-
-                        <!-- Withdrawal fee -->
-                        <div class="p-4 rounded-lg bg-zinc-950/40 border border-zinc-800/80">
-                            <div class="flex items-start justify-between">
-                                <div>
-                                    <label class="block text-xs font-semibold text-zinc-200">Комиссия на вывод средств, %</label>
-                                    <p class="text-[11px] text-zinc-400 mt-1">Процент, удерживаемый при выплате айдолу по СБП (по регламенту 0% — комиссия за счёт платформы)</p>
-                                </div>
-                                <span class="text-xs font-mono font-bold text-violet-400">{{ form.withdrawal_fee_percent }}%</span>
-                            </div>
-                            <div class="mt-3">
-                                <AdminInput
-                                    v-model.number="form.withdrawal_fee_percent"
-                                    type="number"
-                                    step="0.1"
-                                    min="0"
-                                    max="50"
-                                    :error="form.errors.withdrawal_fee_percent"
-                                />
-                            </div>
-                        </div>
-
                         <!-- Platform fee -->
                         <div class="p-4 rounded-lg bg-zinc-950/40 border border-zinc-800/80">
                             <div class="flex items-start justify-between">
                                 <div>
                                     <label class="block text-xs font-semibold text-zinc-200">Комиссия платформы со сделок айдола, %</label>
-                                    <p class="text-[11px] text-zinc-400 mt-1">Удерживается при закрытии заказа или продаже контент-пака (стандарт: 12%)</p>
+                                    <p class="text-[11px] text-zinc-400 mt-1">Удерживается при закрытии заказа, донате или продаже контент-пака (стартовая ставка: 5%)</p>
                                 </div>
                                 <span class="text-xs font-mono font-bold text-violet-400">{{ form.platform_fee_percent }}%</span>
                             </div>
@@ -351,7 +307,7 @@ function createPack() {
                             <div class="flex items-start justify-between">
                                 <div>
                                     <label class="block text-xs font-semibold text-zinc-200">Сервисный сбор с покупателя, %</label>
-                                    <p class="text-[11px] text-zinc-400 mt-1">Взимается с клиента поверх стоимости услуг, фискализируется отдельным чеком 54-ФЗ (стандарт: 5%)</p>
+                                    <p class="text-[11px] text-zinc-400 mt-1">Взимается с клиента поверх стоимости услуг; при ставке &gt; 0% фискализируется отдельным чеком 54-ФЗ (стартовая ставка: 0%)</p>
                                 </div>
                                 <span class="text-xs font-mono font-bold text-violet-400">{{ form.order_customer_service_fee_percent }}%</span>
                             </div>

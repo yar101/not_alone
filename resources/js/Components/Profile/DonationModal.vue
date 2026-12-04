@@ -40,7 +40,7 @@ const userBalance = computed(() => {
     return Number(user.value?.wallet?.balance ?? user.value?.balance ?? 0);
 });
 
-const platformFeePercent = computed(() => Number(page.props.platform_fee_percent ?? props.feePercent ?? 12));
+const platformFeePercent = computed(() => Number(page.props.platform_fee_percent ?? props.feePercent ?? 5));
 const withdrawalFeePercent = computed(() => Number(page.props.withdrawal_fee_percent ?? 0));
 
 // Calculate charged amount using Option A

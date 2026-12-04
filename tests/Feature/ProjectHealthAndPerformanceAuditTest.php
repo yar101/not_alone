@@ -74,8 +74,8 @@ test('payments mock_purchases works in local or testing environments', function 
     ]);
 
     $response->assertOk();
-    // 1500 - 4% deposit fee = 1440.00
-    expect((float) $wallet->fresh()->balance)->toBe(1440.00);
+    // 1500 - 0% deposit fee = 1500.00
+    expect((float) $wallet->fresh()->balance)->toBe(1500.00);
 });
 
 test('service and content pack change request show and decide handle empty or null changed_fields without errors', function () {

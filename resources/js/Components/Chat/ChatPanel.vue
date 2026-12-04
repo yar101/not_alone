@@ -295,7 +295,7 @@ const myConfirmation = computed(() => {
 const payModal = ref(false);
 const orderFeeCovered = ref(false);
 
-const platformFeePercent = computed(() => Number(page.props.platform_fee_percent ?? 12));
+const platformFeePercent = computed(() => Number(page.props.platform_fee_percent ?? 5));
 const withdrawalFeePercent = computed(() => Number(page.props.withdrawal_fee_percent ?? 0));
 
 const orderNominalPrice = computed(() => {

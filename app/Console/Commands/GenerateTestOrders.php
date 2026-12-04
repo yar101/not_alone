@@ -72,7 +72,7 @@ class GenerateTestOrders extends Command
         $this->line("Услуга: {$service->name} ({$service->price} ₽)");
         $this->line("Создаю {$count} заказов со статусом «{$status->label()}»…");
 
-        $feePercent = (float) \App\Models\PlatformSetting::get('order_customer_service_fee_percent', 5.0);
+        $feePercent = (float) \App\Models\PlatformSetting::get('order_customer_service_fee_percent', config('services.payments.order_customer_service_fee_percent', 0.0));
         $servicePrice = (float) ($service->price ?? 500.00);
         $customerServiceFee = round($servicePrice * ($feePercent / 100), 2);
 

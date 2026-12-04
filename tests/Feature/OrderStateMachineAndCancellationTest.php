@@ -8,6 +8,7 @@ use App\Enums\WalletTransactionType;
 use App\Models\Admin;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\PlatformSetting;
 use App\Models\Service;
 use App\Models\ServiceCategory;
 use App\Models\ServiceTimeUnit;
@@ -32,6 +33,8 @@ class OrderStateMachineAndCancellationTest extends TestCase
     {
         parent::setUp();
         config(['services.payments.mock_purchases' => false]);
+        PlatformSetting::set('order_customer_service_fee_percent', 5.0);
+        PlatformSetting::set('platform_fee_percent', 12.0);
 
         $this->orderService = app(OrderService::class);
         $this->walletService = app(WalletService::class);
@@ -67,6 +70,8 @@ class OrderStateMachineAndCancellationTest extends TestCase
             'customer_id' => $customer->id,
             'idol_id' => $idol->id,
             'status' => OrderStatus::Accepted,
+            'customer_service_fee_percent' => 5.0,
+            'customer_service_fee' => round($price * 0.05, 2),
         ]);
 
         OrderItem::create([

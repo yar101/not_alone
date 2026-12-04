@@ -52,6 +52,8 @@ test('order flow: hold with fee, completed into pink hold, and auto-closure into
         'customer_id' => $customer->id,
         'idol_id' => $idol->id,
         'status' => OrderStatus::Pending,
+        'customer_service_fee_percent' => 5.0,
+        'customer_service_fee' => 50.00,
     ]);
 
     OrderItem::create([

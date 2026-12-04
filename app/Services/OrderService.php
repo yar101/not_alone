@@ -118,7 +118,7 @@ class OrderService
 
             // Calculate customer service fee immediately upon order creation
             $servicePrice = (float) $order->items()->sum(DB::raw('COALESCE(price, 0) * COALESCE(quantity, 1)'));
-            $feePercent = (float) PlatformSetting::get('order_customer_service_fee_percent', 5.0);
+            $feePercent = (float) PlatformSetting::get('order_customer_service_fee_percent', config('services.payments.order_customer_service_fee_percent', 0.0));
             $serviceFee = $servicePrice > 0 ? $this->walletService->roundFee($servicePrice, $feePercent) : 0.00;
             $totalPrice = (float) bcadd((string) $servicePrice, (string) $serviceFee, 2);
 
@@ -235,8 +235,12 @@ class OrderService
 
             // Calculate service fee and hold funds in escrow
             $servicePrice = (float) $lockedOrder->total_price;
-            $feePercent = (float) ($lockedOrder->customer_service_fee_percent > 0 ? $lockedOrder->customer_service_fee_percent : PlatformSetting::get('order_customer_service_fee_percent', 5.0));
-            $serviceFee = (float) ($lockedOrder->customer_service_fee > 0 ? $lockedOrder->customer_service_fee : ($servicePrice > 0 ? $this->walletService->roundFee($servicePrice, $feePercent) : 0.00));
+            $feePercent = (float) ($lockedOrder->customer_service_fee_percent !== null
+                ? $lockedOrder->customer_service_fee_percent
+                : PlatformSetting::get('order_customer_service_fee_percent', config('services.payments.order_customer_service_fee_percent', 0.0)));
+            $serviceFee = (float) ($lockedOrder->customer_service_fee !== null
+                ? $lockedOrder->customer_service_fee
+                : ($servicePrice > 0 ? $this->walletService->roundFee($servicePrice, $feePercent) : 0.00));
 
             $idolFeeCovered = 0.00;
             if ($servicePrice > 0 && ($feeCoveredPlatform || $feeCoveredWithdrawal)) {
@@ -488,7 +492,9 @@ class OrderService
 
                 return $price * ($item->quantity ?? 1);
             });
-            $feePercent = (float) ($lockedOrder->customer_service_fee_percent ?: PlatformSetting::get('order_customer_service_fee_percent', 5.0));
+            $feePercent = (float) ($lockedOrder->customer_service_fee_percent !== null
+                ? $lockedOrder->customer_service_fee_percent
+                : PlatformSetting::get('order_customer_service_fee_percent', config('services.payments.order_customer_service_fee_percent', 0.0)));
             $serviceFee = $servicePrice > 0 ? $this->walletService->roundFee($servicePrice, $feePercent) : 0.00;
             $totalPrice = (float) bcadd((string) $servicePrice, (string) $serviceFee, 2);
 
@@ -562,8 +568,12 @@ class OrderService
                         if (! $hasActiveHold) {
                             // Тот же расчёт, что и в pay(): 100% стоимости услуг в холд + невозвратный сервисный сбор клиента.
                             $servicePrice = (float) $lockedOrder->total_price;
-                            $feePercent = (float) ($lockedOrder->customer_service_fee_percent > 0 ? $lockedOrder->customer_service_fee_percent : PlatformSetting::get('order_customer_service_fee_percent', 5.0));
-                            $serviceFee = (float) ($lockedOrder->customer_service_fee > 0 ? $lockedOrder->customer_service_fee : ($servicePrice > 0 ? $this->walletService->roundFee($servicePrice, $feePercent) : 0.00));
+                            $feePercent = (float) ($lockedOrder->customer_service_fee_percent !== null
+                                ? $lockedOrder->customer_service_fee_percent
+                                : PlatformSetting::get('order_customer_service_fee_percent', config('services.payments.order_customer_service_fee_percent', 0.0)));
+                            $serviceFee = (float) ($lockedOrder->customer_service_fee !== null
+                                ? $lockedOrder->customer_service_fee
+                                : ($servicePrice > 0 ? $this->walletService->roundFee($servicePrice, $feePercent) : 0.00));
 
                             $idolFeeCovered = (float) ($lockedOrder->idol_fee_covered ?? 0.00);
                             if ($servicePrice > 0 && $idolFeeCovered <= 0 && ($lockedOrder->fee_covered_platform || $lockedOrder->fee_covered_withdrawal)) {

@@ -7,6 +7,7 @@ use App\Enums\WalletTransactionStatus;
 use App\Enums\WalletTransactionType;
 use App\Models\AgentReport;
 use App\Models\Order;
+use App\Models\PlatformSetting;
 use App\Models\User;
 use App\Models\WalletTransaction;
 use Carbon\Carbon;
@@ -59,8 +60,8 @@ class AgentReportService
         $netPayoutAmount = 0.00;
         $breakdown = [];
 
-        $defaultPlatformFeePercent = (float) config('services.payments.platform_fee_percent', 12.0);
-        $defaultCustomerFeePercent = (float) config('services.payments.order_customer_service_fee_percent', 5.0);
+        $defaultPlatformFeePercent = (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 5.0));
+        $defaultCustomerFeePercent = (float) PlatformSetting::get('order_customer_service_fee_percent', config('services.payments.order_customer_service_fee_percent', 0.0));
 
         foreach ($orders as $order) {
             $orderTotal = (float) $order->total_price;
