@@ -5,10 +5,8 @@ import { User, UserFilled, Search, Picture, Star, Brush } from '@element-plus/ic
 import AvatarUploader from '@/Components/AvatarUploader.vue';
 import IdolBadge from '@/Components/IdolBadge.vue';
 import HelpModal from '@/Components/Site/HelpModal.vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import { useTranslations } from '@/composables/useTranslations';
 import { useModalHistory } from '@/composables/useModalHistory';
-import { formatMoney } from '@/Utils/money';
 
 const props = defineProps({
     modelValue: { type: Boolean, default: false },
@@ -19,23 +17,6 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue']);
 
 const page = usePage();
-const liveBalance = ref(null);
-const userBalance = computed(() => liveBalance.value ?? Number(props.user?.wallet?.balance ?? 0));
-
-watch(
-    () => props.user?.wallet?.balance,
-    (newVal) => {
-        if (newVal != null) {
-            liveBalance.value = Number(newVal);
-        }
-    }
-);
-
-function onWalletUpdated(e) {
-    if (e.detail?.balance != null) {
-        liveBalance.value = Number(e.detail.balance);
-    }
-}
 
 const isOpen = computed({
     get: () => props.modelValue,
@@ -76,14 +57,12 @@ watch(() => props.modelValue, (val) => {
 function onKey(e) { if (e.key === 'Escape') close(); }
 onMounted(() => {
     document.addEventListener('keydown', onKey);
-    window.addEventListener('notalone:wallet-updated', onWalletUpdated);
     if (props.modelValue) {
         document.documentElement.classList.add('chat-scroll-locked');
     }
 });
 onUnmounted(() => {
     document.removeEventListener('keydown', onKey);
-    window.removeEventListener('notalone:wallet-updated', onWalletUpdated);
     document.documentElement.classList.remove('chat-scroll-locked');
 });
 
@@ -193,13 +172,7 @@ function ageLabel(n) { return `${n} ${transChoice('search.age.years', n)}`; }
                         <div class="usb-feature-card__icon-wrap usb-feature-card__icon-wrap--violet">
                             <i class="fa-solid fa-coins"></i>
                         </div>
-                        <div class="usb-feature-card__content">
-                            <span class="usb-feature-card__label">{{ __('nav.wallet') }}</span>
-                            <span class="usb-feature-card__balance inline-flex items-center gap-1">
-                                <span>{{ formatMoney(userBalance) }}</span>
-                                <CoinIcon color="blue" size="xs" />
-                            </span>
-                        </div>
+                        <span class="usb-feature-card__label">{{ __('nav.wallet') }}</span>
                     </Link>
 
                     <Link :href="route('orders.index')" class="usb-feature-card usb-feature-card--emerald" @click="closeForNav">
@@ -671,15 +644,6 @@ function ageLabel(n) { return `${n} ${transChoice('search.age.years', n)}`; }
 }
 
 /* Text */
-.usb-feature-card__content {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    gap: 0.1rem;
-    position: relative;
-    z-index: 1;
-}
-
 .usb-feature-card__label {
     font-size: 0.85rem;
     font-weight: 500;
@@ -693,17 +657,6 @@ function ageLabel(n) { return `${n} ${transChoice('search.age.years', n)}`; }
 
 .usb-feature-card:hover .usb-feature-card__label {
     color: #fff;
-}
-
-.usb-feature-card__balance {
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: #34d399;
-    font-family: var(--font-receipt, monospace);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 /* ── Transitions ──────────────────────────────────────────── */

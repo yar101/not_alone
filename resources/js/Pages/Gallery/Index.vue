@@ -498,8 +498,17 @@ function selectPack(pack) {
         <main class="gallery-main">
             <div class="gallery-content">
 
+            <!-- Centered loader -->
+            <div v-if="loading && !photos.length" class="gallery-loader" role="status" aria-live="polite">
+                <div class="gallery-loader__dots">
+                    <span class="gallery-loader__dot" />
+                    <span class="gallery-loader__dot" />
+                    <span class="gallery-loader__dot" />
+                </div>
+            </div>
+
             <!-- Empty state -->
-            <div v-if="!loading && !photos.length && !hasMore" class="gallery-empty">
+            <div v-else-if="!loading && !photos.length && !hasMore" class="gallery-empty">
                 <svg class="gallery-empty__icon" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/>
                     <polyline points="21 15 16 10 5 21"/>
@@ -535,21 +544,17 @@ function selectPack(pack) {
                         <span class="gallery-photo__overlay-title">{{ photo.pack_title }}</span>
                     </div>
                 </div>
-
-                <!-- Skeleton cards while loading -->
-                <template v-if="loading">
-                    <div
-                        v-for="n in 24"
-                        :key="`sk-${n}`"
-                        class="gallery-photo gallery-photo--skeleton"
-                    >
-                        <div class="gallery-photo__shimmer" />
-                    </div>
-                </template>
             </div>
 
-            <!-- Load more -->
-            <div v-if="hasMore && !loading" class="gallery-load-more">
+            <!-- Load more / pagination loader -->
+            <div v-if="loading && photos.length" class="gallery-loader gallery-loader--more" role="status" aria-live="polite">
+                <div class="gallery-loader__dots gallery-loader__dots--inline">
+                    <span class="gallery-loader__dot" />
+                    <span class="gallery-loader__dot" />
+                    <span class="gallery-loader__dot" />
+                </div>
+            </div>
+            <div v-else-if="hasMore && !loading" class="gallery-load-more">
                 <button class="gallery-load-more__btn" @click="loadPhotos">
                     {{ __('gallery.load_more') }}
                 </button>
@@ -908,6 +913,14 @@ function selectPack(pack) {
     flex: 1;
     min-width: 0;
     padding: 1rem;
+    display: flex;
+    flex-direction: column;
+}
+
+.gallery-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
 }
 
 /* ── Toolbar ─────────────────────────────────────────────── */
@@ -1026,7 +1039,69 @@ function selectPack(pack) {
 .gallery-empty__title { font-size: 1.05rem; font-weight: 500; color: rgba(255,255,255,0.45); margin: 0 0 0.5rem; }
 .gallery-empty__sub   { font-size: 0.88rem; color: rgba(255,255,255,0.25); margin: 0; }
 
-/* ── Loading (small spinner for sidebar packs only) ──────── */
+/* ── Loading ─────────────────────────────────────────────── */
+.gallery-loader {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 240px;
+}
+
+.gallery-loader--more {
+    flex: 0 0 auto;
+    min-height: auto;
+    padding: 1.75rem 1rem;
+}
+
+.gallery-loader__dots {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 1.35rem 2.25rem;
+    background: rgba(255, 178, 239, 0.05);
+    border: 1px solid rgba(255, 178, 239, 0.12);
+    border-radius: 20px;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+}
+
+.gallery-loader__dots--inline {
+    padding: 0.75rem 1.5rem;
+    border-radius: 14px;
+}
+
+.gallery-loader__dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--color-base-1);
+    box-shadow: 0 0 10px var(--color-base-1);
+    animation: gallery-dot-pulse 1.4s infinite ease-in-out both;
+}
+
+.gallery-loader__dot:nth-child(2) {
+    animation-delay: 0.2s;
+    background: var(--color-base-2);
+    box-shadow: 0 0 10px var(--color-base-2);
+}
+
+.gallery-loader__dot:nth-child(3) {
+    animation-delay: 0.4s;
+}
+
+@keyframes gallery-dot-pulse {
+    0%, 80%, 100% {
+        transform: scale(0.6);
+        opacity: 0.4;
+    }
+    40% {
+        transform: scale(1.1);
+        opacity: 1;
+    }
+}
+
 .gallery-loading {
     display: flex;
     justify-content: center;
@@ -1041,11 +1116,6 @@ function selectPack(pack) {
     animation: spin 0.7s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
-
-.gallery-photo--skeleton {
-    cursor: default;
-    pointer-events: none;
-}
 
 .gallery-load-more {
     display: flex;
