@@ -240,9 +240,6 @@ async function handlePurchase() {
                     <el-icon v-if="isSubmitting" class="is-loading mr-1.5"><Loading /></el-icon>
                     <span>{{ isSubmitting ? 'Оформление...' : `Оплатить ${formatInteger(selectedPack?.coins || 0)} ₽ (СБП / Карта)` }}</span>
                 </button>
-                <div class="suggest-modal__fee-note text-center text-xs text-slate-400 mt-2">
-                    0% комиссия эквайринга • Чек 54-ФЗ онлайн
-                </div>
             </div>
         </div>
     </SiteModal>

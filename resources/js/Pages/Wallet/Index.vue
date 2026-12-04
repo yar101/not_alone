@@ -5,6 +5,7 @@ import AppLayout from '@/Layouts/AppLayout.vue';
 import SiteModal from '@/Components/Site/SiteModal.vue';
 import AppSelect from '@/Components/AppSelect.vue';
 import CoinIcon from '@/Components/Common/CoinIcon.vue';
+import CoinStack from '@/Components/Common/CoinStack.vue';
 import TransactionLedger from '@/Components/Wallet/TransactionLedger.vue';
 import axios from 'axios';
 import { extractErrorMessage } from '@/Utils/error';
@@ -298,6 +299,14 @@ const selectedPack = computed(() => {
     if (!displayPacks.value.length) return null;
     return displayPacks.value.find(p => p.id === selectedPackId.value) || displayPacks.value[0];
 });
+
+const getPackCoinCount = (coins) => {
+    const amount = Number(coins) || 0;
+    if (amount >= 1000) return 4;
+    if (amount >= 700) return 3;
+    if (amount >= 500) return 2;
+    return 1;
+};
 
 watch(
     () => displayPacks.value,
@@ -809,21 +818,7 @@ function formatMinutes(m) {
 
                                     <!-- Centered Coin Icon with Quantity Gradation -->
                                     <div class="coin-pack-card__icon-wrap">
-                                        <!-- 1000+ coins: Triple stack -->
-                                        <div v-if="Number(pack.coins) >= 1000" class="coin-stack coin-stack--triple">
-                                            <CoinIcon color="blue" size="md" class="coin-stack__coin coin-stack__coin--1" />
-                                            <CoinIcon color="blue" size="md" class="coin-stack__coin coin-stack__coin--2" />
-                                            <CoinIcon color="blue" size="md" class="coin-stack__coin coin-stack__coin--3" />
-                                        </div>
-                                        <!-- 500-999 coins: Double coins -->
-                                        <div v-else-if="Number(pack.coins) >= 500" class="coin-stack coin-stack--double">
-                                            <CoinIcon color="blue" size="md" class="coin-stack__coin coin-stack__coin--back" />
-                                            <CoinIcon color="blue" size="md" class="coin-stack__coin coin-stack__coin--front" />
-                                        </div>
-                                        <!-- 1-499 coins: Single coin -->
-                                        <div v-else class="coin-stack coin-stack--single">
-                                            <CoinIcon color="blue" size="md" />
-                                        </div>
+                                        <CoinStack :count="getPackCoinCount(pack.coins)" color="blue" size="md" />
                                     </div>
 
                                     <!-- Bold Coins Amount (No rubles, no word 'монет') -->
@@ -843,11 +838,9 @@ function formatMinutes(m) {
                                 <div class="wallet-deposit-summary">
                                     <span class="wallet-deposit-summary__label">К зачислению:</span>
                                     <div class="wallet-deposit-summary__value">
-                                        <span class="wallet-deposit-summary__amount">{{ formatInteger(selectedPack?.coins || 0) }} 🪙 ({{ formatInteger(selectedPack?.coins || 0) }} ₽)</span>
+                                        <span class="wallet-deposit-summary__amount">{{ formatInteger(selectedPack?.coins || 0) }}</span>
                                         <CoinIcon color="blue" size="sm" />
-                                    </div>
-                                    <div class="text-[11px] text-slate-400 mt-0.5">
-                                        0% комиссия эквайринга • Чек 54-ФЗ
+                                        <span class="wallet-deposit-summary__amount">(₽)</span>
                                     </div>
                                 </div>
                                 <button
@@ -1635,69 +1628,6 @@ function formatMinutes(m) {
     justify-content: center;
     height: 32px;
     margin-bottom: 0.55rem;
-}
-
-/* Coin stack gradation */
-.coin-stack {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    height: 28px;
-}
-
-.coin-stack--single {
-    width: 24px;
-}
-
-.coin-stack--double {
-    width: 34px;
-}
-
-.coin-stack--double .coin-stack__coin--back {
-    position: absolute;
-    left: 0;
-    top: 2px;
-    opacity: 0.82;
-    transform: scale(0.9);
-}
-
-.coin-stack--double .coin-stack__coin--front {
-    position: absolute;
-    right: 0;
-    top: 0;
-    z-index: 2;
-    filter: drop-shadow(-2px 2px 3px rgba(0, 0, 0, 0.45));
-}
-
-.coin-stack--triple {
-    width: 42px;
-}
-
-.coin-stack--triple .coin-stack__coin--1 {
-    position: absolute;
-    left: 0;
-    top: 3px;
-    opacity: 0.75;
-    transform: scale(0.85);
-}
-
-.coin-stack--triple .coin-stack__coin--2 {
-    position: absolute;
-    left: 9px;
-    top: 1px;
-    z-index: 1;
-    opacity: 0.9;
-    transform: scale(0.92);
-    filter: drop-shadow(-1px 1px 2px rgba(0, 0, 0, 0.35));
-}
-
-.coin-stack--triple .coin-stack__coin--3 {
-    position: absolute;
-    right: 0;
-    top: 0;
-    z-index: 2;
-    filter: drop-shadow(-2px 2px 4px rgba(0, 0, 0, 0.45));
 }
 
 .coin-pack-card__amount {
