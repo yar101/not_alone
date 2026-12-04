@@ -13,15 +13,12 @@ import LocaleLoader from "@/Components/LocaleLoader.vue";
 import PwaUpdateModal from "@/Components/PwaUpdateModal.vue";
 import StrikeAlertModal from "@/Components/Site/StrikeAlertModal.vue";
 import ImpersonateBanner from "@/Components/ImpersonateBanner.vue";
-import CoinIcon from "@/Components/Common/CoinIcon.vue";
 import { useTranslations } from "@/composables/useTranslations";
-import { formatMoney } from "@/Utils/money";
 
 const { __ } = useTranslations();
 
 const page = usePage();
 const user = computed(() => page.props.auth.user);
-const userBalance = computed(() => Number(user.value?.wallet?.balance ?? 0));
 const initials = computed(
     () => user.value?.name?.charAt(0).toUpperCase() ?? "?",
 );
@@ -380,16 +377,6 @@ onUnmounted(() => {
 
                         <div class="user-chip__info">
                             <span class="user-name" :title="user.name">{{ user.name }}</span>
-
-                            <Link
-                                :href="route('wallet.show')"
-                                class="user-chip__balance inline-flex items-center gap-1"
-                                :title="__('nav.wallet')"
-                                @click.stop
-                            >
-                                <span>{{ formatMoney(userBalance) }}</span>
-                                <CoinIcon color="blue" size="xs" />
-                            </Link>
                         </div>
                     </div>
                 </template>
@@ -539,22 +526,6 @@ onUnmounted(() => {
     min-width: 0;
 }
 
-.user-chip__balance {
-    font-size: 0.74rem;
-    font-weight: 600;
-    font-family: var(--font-receipt, monospace);
-    font-variant-numeric: tabular-nums;
-    color: #34d399;
-    text-decoration: none;
-    line-height: 1.15;
-    border-bottom: 1px dashed rgba(52, 211, 153, 0.45);
-    padding-bottom: 1px;
-    display: inline-block;
-    letter-spacing: 0.01em;
-    cursor: pointer;
-    transition: color 0.18s ease, border-color 0.18s ease;
-}
-
 .user-avatar-wrap {
     position: relative;
     display: flex;
@@ -579,10 +550,6 @@ onUnmounted(() => {
     }
     .user-chip:hover .user-name {
         color: rgba(255, 255, 255, 0.95);
-    }
-    .user-chip__balance:hover {
-        color: #6ee7b7;
-        border-bottom-color: #6ee7b7;
     }
 }
 
@@ -730,9 +697,6 @@ onUnmounted(() => {
     .user-name {
         max-width: 90px;
         font-size: 0.82rem;
-    }
-    .user-chip__balance {
-        font-size: 0.68rem;
     }
     .user-avatar {
         width: 38px;
