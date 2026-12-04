@@ -1457,7 +1457,7 @@ body.driver-active {
     display: none;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 768px) {
     .cd-back {
         display: none;
     }
@@ -2061,12 +2061,15 @@ body.driver-active {
         width: 240px;
     }
 }
-@media (max-width: 600px) {
+@media (max-width: 768px) {
     .profile-tabs {
-        gap: 0.25rem;
+        flex-wrap: wrap;
+        overflow-x: visible;
+        gap: 0.35rem;
     }
     .tab-btn {
-        flex: 1;
+        flex: 1 1 30%;
+        min-width: 0;
         flex-direction: column;
         gap: 0.2rem;
         padding: 0.5rem 0.25rem;
@@ -2077,9 +2080,11 @@ body.driver-active {
     .tab-icon {
         font-size: 1.25rem;
     }
-}
-
-@media (max-width: 768px) {
+    .tab-label {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
     .profile-page {
         height: auto;
         overflow: visible;
