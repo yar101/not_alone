@@ -14,23 +14,45 @@ const props = defineProps({
         type: Number,
         default: null,
     },
+    withdrawalFeePercent: {
+        type: Number,
+        default: null,
+    },
 });
 
 const page = usePage();
 const { __ } = useTranslations();
 
 const effectiveFeePercent = computed(() => {
-    if (props.feePercent !== null && props.feePercent !== undefined) {
-        return Number(props.feePercent);
-    }
-    return Number(page.props.platform_fee_percent ?? 12);
+    const raw =
+        props.feePercent !== null && props.feePercent !== undefined
+            ? props.feePercent
+            : page.props.platform_fee_percent;
+    if (raw === null || raw === undefined || raw === '') return null;
+    const num = Number(raw);
+    return Number.isFinite(num) ? num : null;
+});
+
+const effectiveWithdrawalFeePercent = computed(() => {
+    const raw =
+        props.withdrawalFeePercent !== null && props.withdrawalFeePercent !== undefined
+            ? props.withdrawalFeePercent
+            : page.props.withdrawal_fee_percent;
+    if (raw === null || raw === undefined || raw === '') return null;
+    const num = Number(raw);
+    return Number.isFinite(num) ? num : null;
 });
 
 const payout = computed(() => {
     const val = Number(props.price);
-    if (!val || val <= 0 || isNaN(val)) return 0;
-    const fee = roundHalfUp((val * effectiveFeePercent.value) / 100, 2);
-    return Math.max(0, roundHalfUp(val - fee, 2));
+    if (!val || val <= 0 || Number.isNaN(val)) return 0;
+    if (effectiveFeePercent.value === null || effectiveWithdrawalFeePercent.value === null) {
+        return 0;
+    }
+    const platformFee = roundHalfUp((val * effectiveFeePercent.value) / 100, 2);
+    const afterPlatform = Math.max(0, roundHalfUp(val - platformFee, 2));
+    const withdrawalFee = roundHalfUp((afterPlatform * effectiveWithdrawalFeePercent.value) / 100, 2);
+    return Math.max(0, roundHalfUp(afterPlatform - withdrawalFee, 2));
 });
 
 const formattedPayout = computed(() => {
@@ -45,6 +67,7 @@ const formattedPayout = computed(() => {
         <span class="idol-payout-hint__value inline-flex items-center gap-1">
             <span class="idol-payout-hint__num">{{ formattedPayout }}</span>
             <CoinIcon color="pink" size="xs" />
+            <span class="idol-payout-hint__rub">₽</span>
         </span>
         <span class="idol-payout-hint__suffix">{{ __('common.payout_hint_suffix') }}</span>
     </div>
