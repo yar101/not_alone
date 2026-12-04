@@ -187,12 +187,14 @@ function ageLabel(n) { return `${n} ${transChoice('search.age.years', n)}`; }
                         <span class="usb-feature-card__label">{{ __('nav.orders') }}</span>
                     </Link>
 
+                    <!-- Временно скрыто
                     <Link :href="route('profile.customization')" class="usb-feature-card usb-feature-card--blue usb-feature-card--full" @click="closeForNav">
                         <div class="usb-feature-card__icon-wrap usb-feature-card__icon-wrap--blue">
                             <el-icon size="20"><Brush /></el-icon>
                         </div>
                         <span class="usb-feature-card__label">Кастомизация</span>
                     </Link>
+                    -->
                 </div>
 
                 <!-- Footer -->

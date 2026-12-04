@@ -5,7 +5,7 @@ use App\Http\Controllers\AvatarFrameController;
 use App\Http\Controllers\ContentPackController;
 use App\Http\Controllers\ContentPackPurchaseController;
 use App\Http\Controllers\ConversationController;
-use App\Http\Controllers\CustomizationController;
+// use App\Http\Controllers\CustomizationController;
 use App\Http\Controllers\DonationController;
 use App\Http\Controllers\FollowController;
 use App\Http\Controllers\GalleryController;
@@ -102,7 +102,7 @@ Route::middleware(['auth', 'not_banned'])->group(function () {
         Route::patch('/settings', [ProfileController::class, 'update'])->name('settings.update');
         Route::patch('/profile/settings/disallow-idol-messages', [UserProfileController::class, 'toggleDisallowIdolMessages'])->name('profile.settings.disallow-idol-messages');
         Route::delete('/settings', [ProfileController::class, 'destroy'])->name('settings.destroy');
-        Route::get('/profile/customization', [CustomizationController::class, 'index'])->name('profile.customization');
+        // Route::get('/profile/customization', [CustomizationController::class, 'index'])->name('profile.customization');
 
         // Idol application & quiz
         Route::get('/idol/apply', [IdolApplicationController::class, 'show'])->name('idol.apply');
