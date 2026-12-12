@@ -188,11 +188,13 @@ function formatDate(iso) {
         </div>
 
         <!-- Filter Toolbar -->
-        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div class="w-full sm:w-80">
+                <label for="content-packs-search" class="block text-[11px] font-semibold uppercase text-zinc-400 mb-1">Поиск</label>
                 <AdminInput
+                    id="content-packs-search"
                     :model-value="filterSearch"
-                    placeholder="Поиск по названию или айдолу..."
+                    placeholder="Название пака или айдол..."
                     size="md"
                     @update:model-value="onSearchInput"
                 >
@@ -224,6 +226,7 @@ function formatDate(iso) {
                         <input
                             type="checkbox"
                             :checked="allSelected"
+                            aria-label="Выбрать все контент-паки"
                             class="w-4 h-4 rounded border-zinc-700 bg-zinc-900 text-violet-600 focus:ring-violet-500"
                             @change="toggleSelectAll($event.target.checked)"
                         />
@@ -250,6 +253,7 @@ function formatDate(iso) {
                     <input
                         type="checkbox"
                         :checked="selectedIds.has(pack.id)"
+                        :aria-label="`Выбрать контент-пак ${pack.title || '#' + pack.id}`"
                         class="w-4 h-4 rounded border-zinc-700 bg-zinc-900 text-violet-600 focus:ring-violet-500"
                         @change="toggleRow(pack.id)"
                     />

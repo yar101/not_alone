@@ -271,7 +271,11 @@ onUnmounted(() => window.removeEventListener('keydown', handleLbKey));
                                     + {{ p }}
                                 </button>
                             </div>
+                            <label :for="`pack-cr-remark-${field}`" class="block text-[11px] font-semibold text-amber-400">
+                                Комментарий айдолу по этому полю:
+                            </label>
                             <input
+                                :id="`pack-cr-remark-${field}`"
                                 v-model="comments[field]"
                                 type="text"
                                 class="w-full bg-zinc-950 border border-amber-900/60 rounded-lg p-2 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none"
@@ -355,9 +359,10 @@ onUnmounted(() => window.removeEventListener('keydown', handleLbKey));
             subtitle="Изменения будут аннулированы, айдол получит уведомление"
             @close="showReject = false"
         >
-            <div class="space-y-3">
-                <label class="text-xs font-semibold text-zinc-300">Причина отклонения:</label>
+            <div class="space-y-2">
+                <label for="pack-cr-reject-comment" class="block text-xs font-semibold text-zinc-300">Причина отклонения:</label>
                 <textarea
+                    id="pack-cr-reject-comment"
                     v-model="rejectComment"
                     rows="3"
                     class="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-3 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-rose-500"

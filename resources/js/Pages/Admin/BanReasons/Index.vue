@@ -117,19 +117,31 @@ function addBanReason() {
                 <!-- Add Form -->
                 <form @submit.prevent="addChatReason" class="space-y-2 text-xs">
                     <div class="grid grid-cols-2 gap-2">
-                        <input
-                            v-model="newChatLabelRu"
-                            type="text"
-                            placeholder="Причина (RU) *"
-                            required
-                            class="h-8 px-2.5 rounded-lg border border-zinc-800 bg-zinc-950 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500"
-                        />
-                        <input
-                            v-model="newChatLabelEn"
-                            type="text"
-                            placeholder="Причина (EN)"
-                            class="h-8 px-2.5 rounded-lg border border-zinc-800 bg-zinc-950 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500"
-                        />
+                        <div>
+                            <label for="new-chat-reason-ru" class="block text-[11px] font-medium text-zinc-400 mb-1">
+                                Причина (RU) <span class="text-rose-400">*</span>
+                            </label>
+                            <input
+                                id="new-chat-reason-ru"
+                                v-model="newChatLabelRu"
+                                type="text"
+                                placeholder="Например: Спам или реклама"
+                                required
+                                class="w-full h-8 px-2.5 rounded-lg border border-zinc-800 bg-zinc-950 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500"
+                            />
+                        </div>
+                        <div>
+                            <label for="new-chat-reason-en" class="block text-[11px] font-medium text-zinc-400 mb-1">
+                                Причина (EN)
+                            </label>
+                            <input
+                                id="new-chat-reason-en"
+                                v-model="newChatLabelEn"
+                                type="text"
+                                placeholder="Например: Spam or ads"
+                                class="w-full h-8 px-2.5 rounded-lg border border-zinc-800 bg-zinc-950 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500"
+                            />
+                        </div>
                     </div>
                     <AdminButton variant="outline" size="sm" type="submit" class="w-full">
                         <el-icon class="mr-1"><Plus /></el-icon>
@@ -169,12 +181,15 @@ function addBanReason() {
                             <input
                                 v-model="editingLabelRu"
                                 type="text"
+                                placeholder="RU *"
+                                aria-label="Причина блокировки (RU)"
                                 class="flex-1 h-7 px-2 rounded border border-zinc-700 bg-zinc-900 text-xs text-white"
                             />
                             <input
                                 v-model="editingLabelEn"
                                 type="text"
                                 placeholder="EN"
+                                aria-label="Причина блокировки (EN)"
                                 class="w-24 h-7 px-2 rounded border border-zinc-700 bg-zinc-900 text-xs text-white"
                             />
                             <button type="button" class="text-emerald-400 hover:text-emerald-300 p-1" @click="saveEdit(item)">
@@ -223,19 +238,31 @@ function addBanReason() {
                 <!-- Add Form -->
                 <form @submit.prevent="addBanReason" class="space-y-2 text-xs">
                     <div class="grid grid-cols-2 gap-2">
-                        <input
-                            v-model="newBanLabelRu"
-                            type="text"
-                            placeholder="Причина бана (RU) *"
-                            required
-                            class="h-8 px-2.5 rounded-lg border border-zinc-800 bg-zinc-950 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500"
-                        />
-                        <input
-                            v-model="newBanLabelEn"
-                            type="text"
-                            placeholder="Причина (EN)"
-                            class="h-8 px-2.5 rounded-lg border border-zinc-800 bg-zinc-950 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500"
-                        />
+                        <div>
+                            <label for="new-ban-reason-ru" class="block text-[11px] font-medium text-zinc-400 mb-1">
+                                Причина бана (RU) <span class="text-rose-400">*</span>
+                            </label>
+                            <input
+                                id="new-ban-reason-ru"
+                                v-model="newBanLabelRu"
+                                type="text"
+                                placeholder="Например: Нарушение правил"
+                                required
+                                class="w-full h-8 px-2.5 rounded-lg border border-zinc-800 bg-zinc-950 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500"
+                            />
+                        </div>
+                        <div>
+                            <label for="new-ban-reason-en" class="block text-[11px] font-medium text-zinc-400 mb-1">
+                                Причина бана (EN)
+                            </label>
+                            <input
+                                id="new-ban-reason-en"
+                                v-model="newBanLabelEn"
+                                type="text"
+                                placeholder="Например: Policy violation"
+                                class="w-full h-8 px-2.5 rounded-lg border border-zinc-800 bg-zinc-950 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500"
+                            />
+                        </div>
                     </div>
                     <AdminButton variant="outline" size="sm" type="submit" class="w-full">
                         <el-icon class="mr-1"><Plus /></el-icon>
@@ -275,12 +302,15 @@ function addBanReason() {
                             <input
                                 v-model="editingLabelRu"
                                 type="text"
+                                placeholder="RU *"
+                                aria-label="Причина блокировки (RU)"
                                 class="flex-1 h-7 px-2 rounded border border-zinc-700 bg-zinc-900 text-xs text-white"
                             />
                             <input
                                 v-model="editingLabelEn"
                                 type="text"
                                 placeholder="EN"
+                                aria-label="Причина блокировки (EN)"
                                 class="w-24 h-7 px-2 rounded border border-zinc-700 bg-zinc-900 text-xs text-white"
                             />
                             <button type="button" class="text-emerald-400 hover:text-emerald-300 p-1" @click="saveEdit(item)">

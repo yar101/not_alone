@@ -112,15 +112,19 @@ function getBadgeVariant(status) {
                 </button>
             </div>
 
-            <div class="relative flex-1 max-w-xs">
-                <el-icon class="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"><Search /></el-icon>
-                <input
-                    v-model="searchInput"
-                    type="text"
-                    placeholder="Поиск по имени айдола..."
-                    class="w-full h-9 pl-9 pr-3 rounded-lg border border-zinc-800 bg-zinc-900/80 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500"
-                    @keyup.enter="doSearch"
-                />
+            <div class="flex-1 max-w-xs">
+                <label for="review-disputes-search" class="block text-[11px] font-semibold uppercase text-zinc-400 mb-1">Поиск</label>
+                <div class="relative">
+                    <el-icon class="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"><Search /></el-icon>
+                    <input
+                        id="review-disputes-search"
+                        v-model="searchInput"
+                        type="text"
+                        placeholder="Имя айдола..."
+                        class="w-full h-9 pl-9 pr-3 rounded-lg border border-zinc-800 bg-zinc-900/80 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500"
+                        @keyup.enter="doSearch"
+                    />
+                </div>
             </div>
         </div>
 

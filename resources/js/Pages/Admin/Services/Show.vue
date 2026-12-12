@@ -217,7 +217,11 @@ function reject() {
                                 {{ p }}
                             </button>
                         </div>
+                        <label for="service-remark-name-ru" class="block text-[11px] font-semibold text-amber-400">
+                            Комментарий айдолу к названию:
+                        </label>
                         <input
+                            id="service-remark-name-ru"
                             v-model="fieldComments.name_ru"
                             type="text"
                             class="w-full bg-zinc-950 border border-amber-900/60 rounded-lg p-2 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none"
@@ -246,7 +250,11 @@ function reject() {
                     </div>
 
                     <div v-if="flaggedFields.price" class="mt-3 pt-3 border-t border-zinc-800 space-y-2">
+                        <label for="service-remark-price" class="block text-[11px] font-semibold text-amber-400">
+                            Комментарий айдолу к цене:
+                        </label>
                         <input
+                            id="service-remark-price"
                             v-model="fieldComments.price"
                             type="text"
                             class="w-full bg-zinc-950 border border-amber-900/60 rounded-lg p-2 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none"
@@ -272,7 +280,11 @@ function reject() {
                     <div class="text-sm text-zinc-200">{{ service.category?.name || (typeof service.category === 'string' ? service.category : '—') }}</div>
 
                     <div v-if="flaggedFields.category_id" class="mt-3 pt-3 border-t border-zinc-800 space-y-2">
+                        <label for="service-remark-category" class="block text-[11px] font-semibold text-amber-400">
+                            Комментарий айдолу к категории:
+                        </label>
                         <input
+                            id="service-remark-category"
                             v-model="fieldComments.category_id"
                             type="text"
                             class="w-full bg-zinc-950 border border-amber-900/60 rounded-lg p-2 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none"
@@ -360,9 +372,10 @@ function reject() {
             subtitle="Услуга будет окончательно отклонена, айдол получит уведомление"
             @close="showRejectModal = false"
         >
-            <div class="space-y-3">
-                <label class="text-xs font-semibold text-zinc-300">Причина отклонения:</label>
+            <div class="space-y-2">
+                <label for="service-show-reject-reason" class="block text-xs font-semibold text-zinc-300">Причина отклонения <span class="text-rose-400">*</span></label>
                 <textarea
+                    id="service-show-reject-reason"
                     v-model="rejectionReason"
                     rows="3"
                     class="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-3 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-rose-500"

@@ -320,8 +320,10 @@ const SYSTEM_LABELS = {
             <!-- Search & Filter Tabs -->
             <div class="p-2.5 border-b border-zinc-800 space-y-2">
                 <div class="relative">
+                    <label for="support-conv-search" class="sr-only">Поиск тикетов по имени или email</label>
                     <el-icon class="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500"><Search /></el-icon>
                     <input
+                        id="support-conv-search"
                         v-model="convSearch"
                         type="text"
                         placeholder="Поиск по имени или email..."
@@ -535,7 +537,9 @@ const SYSTEM_LABELS = {
                             <el-icon v-else><Picture /></el-icon>
                         </button>
 
+                        <label for="support-reply-input" class="sr-only">Ответ пользователю</label>
                         <input
+                            id="support-reply-input"
                             v-model="newMessage"
                             type="text"
                             placeholder="Напишите ответ пользователю (Enter для отправки)..."

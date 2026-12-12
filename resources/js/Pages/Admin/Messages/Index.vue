@@ -175,8 +175,9 @@ function targetLabel(b) {
                             :required="activeLang === 'ru'"
                         />
                         <div>
-                            <label class="block text-xs font-semibold uppercase text-zinc-400 mb-1.5">Текст сообщения (RU)</label>
+                            <label for="msg-body-ru" class="block text-xs font-semibold uppercase text-zinc-400 mb-1.5">Текст сообщения (RU) <span class="text-rose-400">*</span></label>
                             <textarea
+                                id="msg-body-ru"
                                 v-model="form.body.ru"
                                 rows="5"
                                 placeholder="Текст уведомления для пользователей..."
@@ -197,8 +198,9 @@ function targetLabel(b) {
                             :required="activeLang === 'en'"
                         />
                         <div>
-                            <label class="block text-xs font-semibold uppercase text-zinc-400 mb-1.5">Текст сообщения (EN)</label>
+                            <label for="msg-body-en" class="block text-xs font-semibold uppercase text-zinc-400 mb-1.5">Текст сообщения (EN)</label>
                             <textarea
+                                id="msg-body-en"
                                 v-model="form.body.en"
                                 rows="5"
                                 placeholder="Notification message in English..."
@@ -211,8 +213,9 @@ function targetLabel(b) {
 
                     <!-- Audience select -->
                     <div>
-                        <label class="block text-xs font-semibold uppercase text-zinc-400 mb-1.5">Целевая аудитория</label>
+                        <label for="msg-target-select" class="block text-xs font-semibold uppercase text-zinc-400 mb-1.5">Целевая аудитория</label>
                         <select
+                            id="msg-target-select"
                             v-model="form.target"
                             @change="clearSelection"
                             class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-200 outline-none focus:border-violet-500"

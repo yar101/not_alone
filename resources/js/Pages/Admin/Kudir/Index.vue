@@ -111,7 +111,9 @@ function printKudir() {
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
+                <label for="kudir-year-select" class="text-xs font-medium text-zinc-400">Год:</label>
                 <select
+                    id="kudir-year-select"
                     :value="selectedYear"
                     class="px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-sm text-zinc-100 focus:outline-none focus:border-admin-primary"
                     @change="changeYear($event.target.value)"
@@ -289,23 +291,31 @@ function printKudir() {
                         Собственная выручка агента (комиссии 12%, сервисный сбор 5%, донат-комиссии). Денежная масса айдолов исключена.
                     </p>
                 </div>
-                <div class="flex flex-wrap items-center gap-2">
-                    <select
-                        v-model="quarterFilter"
-                        class="px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-700 text-xs text-zinc-200"
-                    >
-                        <option value="all">Все кварталы</option>
-                        <option value="1">1 квартал</option>
-                        <option value="2">2 квартал</option>
-                        <option value="3">3 квартал</option>
-                        <option value="4">4 квартал</option>
-                    </select>
-                    <input
-                        v-model="searchQuery"
-                        type="text"
-                        placeholder="Поиск по документу или описанию..."
-                        class="px-3 py-1.5 rounded-lg bg-zinc-950 border border-zinc-700 text-xs text-zinc-200 w-56 focus:outline-none focus:border-admin-primary"
-                    />
+                <div class="flex flex-wrap items-end gap-2">
+                    <div>
+                        <label for="kudir-quarter-filter" class="block text-[11px] font-semibold uppercase text-zinc-400 mb-1">Квартал</label>
+                        <select
+                            id="kudir-quarter-filter"
+                            v-model="quarterFilter"
+                            class="px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-700 text-xs text-zinc-200"
+                        >
+                            <option value="all">Все кварталы</option>
+                            <option value="1">1 квартал</option>
+                            <option value="2">2 квартал</option>
+                            <option value="3">3 квартал</option>
+                            <option value="4">4 квартал</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="kudir-search-query" class="block text-[11px] font-semibold uppercase text-zinc-400 mb-1">Поиск</label>
+                        <input
+                            id="kudir-search-query"
+                            v-model="searchQuery"
+                            type="text"
+                            placeholder="Документ или описание..."
+                            class="px-3 py-1.5 rounded-lg bg-zinc-950 border border-zinc-700 text-xs text-zinc-200 w-56 focus:outline-none focus:border-admin-primary"
+                        />
+                    </div>
                 </div>
             </div>
 

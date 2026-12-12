@@ -174,8 +174,10 @@ function getLevelBadgeVariant(level) {
 
             <!-- Search box -->
             <form @submit.prevent="applyFilters(currentLevel)" class="flex items-center gap-2">
+                <label for="system-logs-search" class="sr-only">Поиск по ошибке или трейсу</label>
                 <div class="relative w-full md:w-72">
                     <input
+                        id="system-logs-search"
                         v-model="searchQuery"
                         type="text"
                         placeholder="Поиск по ошибке или трейсу..."

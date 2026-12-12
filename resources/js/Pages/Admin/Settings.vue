@@ -285,13 +285,14 @@ function createPack() {
                         <div class="p-4 rounded-lg bg-zinc-950/40 border border-zinc-800/80">
                             <div class="flex items-start justify-between">
                                 <div>
-                                    <label class="block text-xs font-semibold text-zinc-200">Комиссия платформы со сделок айдола, %</label>
+                                    <label for="setting-platform-fee" class="block text-xs font-semibold text-zinc-200">Комиссия платформы со сделок айдола, %</label>
                                     <p class="text-[11px] text-zinc-400 mt-1">Удерживается при закрытии заказа, донате или продаже контент-пака (стартовая ставка: 5%)</p>
                                 </div>
                                 <span class="text-xs font-mono font-bold text-violet-400">{{ form.platform_fee_percent }}%</span>
                             </div>
                             <div class="mt-3">
                                 <AdminInput
+                                    id="setting-platform-fee"
                                     v-model.number="form.platform_fee_percent"
                                     type="number"
                                     step="0.1"
@@ -306,13 +307,14 @@ function createPack() {
                         <div class="p-4 rounded-lg bg-zinc-950/40 border border-zinc-800/80">
                             <div class="flex items-start justify-between">
                                 <div>
-                                    <label class="block text-xs font-semibold text-zinc-200">Сервисный сбор с покупателя, %</label>
+                                    <label for="setting-customer-fee" class="block text-xs font-semibold text-zinc-200">Сервисный сбор с покупателя, %</label>
                                     <p class="text-[11px] text-zinc-400 mt-1">Взимается с клиента поверх стоимости услуг; при ставке &gt; 0% фискализируется отдельным чеком 54-ФЗ (стартовая ставка: 0%)</p>
                                 </div>
                                 <span class="text-xs font-mono font-bold text-violet-400">{{ form.order_customer_service_fee_percent }}%</span>
                             </div>
                             <div class="mt-3">
                                 <AdminInput
+                                    id="setting-customer-fee"
                                     v-model.number="form.order_customer_service_fee_percent"
                                     type="number"
                                     step="0.1"
@@ -402,6 +404,7 @@ function createPack() {
                                                 v-model.number="pack.coins"
                                                 type="number"
                                                 min="1"
+                                                :aria-label="`Сумма монет для пакета #${pack.id}`"
                                                 class="w-28 bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1 text-xs text-zinc-100 font-mono font-medium focus:border-violet-500 outline-none"
                                             />
                                             <span class="text-zinc-500">🪙 ({{ pack.coins }} ₽)</span>
@@ -410,14 +413,14 @@ function createPack() {
 
                                     <td class="px-4 py-3">
                                         <label class="relative inline-flex items-center cursor-pointer">
-                                            <input type="checkbox" v-model="pack.is_visible" class="sr-only peer" />
+                                            <input type="checkbox" v-model="pack.is_visible" :aria-label="`Видимость пакета #${pack.id}`" class="sr-only peer" />
                                             <div class="w-9 h-5 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
                                         </label>
                                     </td>
 
                                     <td class="px-4 py-3">
                                         <label class="flex items-center gap-2 cursor-pointer">
-                                            <input type="checkbox" v-model="pack.is_starter" class="sr-only peer" />
+                                            <input type="checkbox" v-model="pack.is_starter" :aria-label="`Стартовый тип пакета #${pack.id}`" class="sr-only peer" />
                                             <span
                                                 class="text-[11px] font-medium px-2 py-0.5 rounded transition-colors"
                                                 :class="pack.is_starter ? 'bg-amber-500/10 text-amber-300 border border-amber-500/20' : 'bg-zinc-800 text-zinc-400'"
@@ -432,6 +435,7 @@ function createPack() {
                                             v-model.number="pack.sort_order"
                                             type="number"
                                             min="0"
+                                            :aria-label="`Порядок сортировки пакета #${pack.id}`"
                                             class="w-16 bg-zinc-950 border border-zinc-800 rounded px-2 py-1 text-xs text-zinc-100 font-mono text-center focus:border-violet-500 outline-none"
                                         />
                                     </td>
@@ -474,8 +478,9 @@ function createPack() {
                         <div class="text-xs font-semibold uppercase text-zinc-300">Добавить новый CoinPack</div>
                         <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end">
                             <div>
-                                <label class="block text-[11px] text-zinc-400 mb-1">Сумма монет (₽)</label>
+                                <label for="new-pack-coins" class="block text-[11px] text-zinc-400 mb-1">Сумма монет (₽)</label>
                                 <input
+                                    id="new-pack-coins"
                                     v-model.number="newPack.coins"
                                     type="number"
                                     min="1"
@@ -485,8 +490,9 @@ function createPack() {
                             </div>
 
                             <div>
-                                <label class="block text-[11px] text-zinc-400 mb-1">Порядковый номер</label>
+                                <label for="new-pack-sort-order" class="block text-[11px] text-zinc-400 mb-1">Порядковый номер</label>
                                 <input
+                                    id="new-pack-sort-order"
                                     v-model.number="newPack.sort_order"
                                     type="number"
                                     min="0"
@@ -541,13 +547,14 @@ function createPack() {
                         <div class="p-4 rounded-lg bg-zinc-950/40 border border-zinc-800/80">
                             <div class="flex items-start justify-between">
                                 <div>
-                                    <label class="block text-xs font-semibold text-zinc-200">Автозавершение заказа, часов</label>
+                                    <label for="setting-order-auto-complete" class="block text-xs font-semibold text-zinc-200">Автозавершение заказа, часов</label>
                                     <p class="text-[11px] text-zinc-400 mt-1">Через сколько часов после оплаты заказ автоматически переходит в статус Completed (стандарт: 72 ч)</p>
                                 </div>
                                 <span class="text-xs font-mono font-bold text-emerald-400">{{ form.order_auto_complete_delay }} ч</span>
                             </div>
                             <div class="mt-3">
                                 <AdminInput
+                                    id="setting-order-auto-complete"
                                     v-model.number="form.order_auto_complete_delay"
                                     type="number"
                                     step="0.01"
@@ -560,13 +567,14 @@ function createPack() {
                         <div class="p-4 rounded-lg bg-zinc-950/40 border border-zinc-800/80">
                             <div class="flex items-start justify-between">
                                 <div>
-                                    <label class="block text-xs font-semibold text-zinc-200">Окно спора / Холд айдола, минут</label>
+                                    <label for="setting-order-dispute-window" class="block text-xs font-semibold text-zinc-200">Окно спора / Холд айдола, минут</label>
                                     <p class="text-[11px] text-zinc-400 mt-1">Время заморозки pink_held_balance после завершения заказа для подачи претензий (стандарт: 60 мин)</p>
                                 </div>
                                 <span class="text-xs font-mono font-bold text-emerald-400">{{ form.order_dispute_window_minutes }} мин</span>
                             </div>
                             <div class="mt-3">
                                 <AdminInput
+                                    id="setting-order-dispute-window"
                                     v-model.number="form.order_dispute_window_minutes"
                                     type="number"
                                     step="1"
@@ -614,22 +622,22 @@ function createPack() {
 
                         <div class="p-4 rounded-lg bg-zinc-950/40 border border-zinc-800/80 flex items-center justify-between">
                             <div>
-                                <label class="block text-xs font-semibold text-zinc-200">Премодерация новых паков</label>
+                                <label for="setting-moderate-new-packs" class="block text-xs font-semibold text-zinc-200 cursor-pointer">Премодерация новых паков</label>
                                 <p class="text-[11px] text-zinc-400 mt-0.5">Каждый новый контент-пак требует ручного аппрува администратором перед появлением в каталоге</p>
                             </div>
                             <label class="relative inline-flex items-center cursor-pointer ml-4">
-                                <input type="checkbox" v-model="form.moderate_new_packs" class="sr-only peer" />
+                                <input id="setting-moderate-new-packs" type="checkbox" v-model="form.moderate_new_packs" class="sr-only peer" />
                                 <div class="w-11 h-6 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-violet-600"></div>
                             </label>
                         </div>
 
                         <div class="p-4 rounded-lg bg-zinc-950/40 border border-zinc-800/80 flex items-center justify-between">
                             <div>
-                                <label class="block text-xs font-semibold text-zinc-200">Премодерация изменений в паках</label>
+                                <label for="setting-moderate-existing-packs" class="block text-xs font-semibold text-zinc-200 cursor-pointer">Премодерация изменений в паках</label>
                                 <p class="text-[11px] text-zinc-400 mt-0.5">Изменение названия, описания или цены уже опубликованного пака отправляется на ревью</p>
                             </div>
                             <label class="relative inline-flex items-center cursor-pointer ml-4">
-                                <input type="checkbox" v-model="form.moderate_existing_packs" class="sr-only peer" />
+                                <input id="setting-moderate-existing-packs" type="checkbox" v-model="form.moderate_existing_packs" class="sr-only peer" />
                                 <div class="w-11 h-6 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-violet-600"></div>
                             </label>
                         </div>
@@ -695,7 +703,7 @@ function createPack() {
                                         :class="event.positive ? 'border-emerald-500/20' : 'border-rose-500/20'"
                                     >
                                         <div class="flex items-center justify-between text-xs mb-2">
-                                            <span class="font-medium text-zinc-200">{{ event.label }}</span>
+                                            <label :for="`rating-delta-${event.key}`" class="font-medium text-zinc-200">{{ event.label }}</label>
                                             <button
                                                 type="button"
                                                 @click="openPreview(event.key, event.label)"
@@ -709,10 +717,12 @@ function createPack() {
                                             <button
                                                 type="button"
                                                 @click="step(event.key, -1)"
+                                                :aria-label="`Уменьшить дельту: ${event.label}`"
                                                 class="w-7 h-7 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-bold flex items-center justify-center transition-colors text-xs"
                                             >−</button>
 
                                             <input
+                                                :id="`rating-delta-${event.key}`"
                                                 v-model.number="form.rating_deltas[event.key]"
                                                 type="number"
                                                 step="0.1"
@@ -723,6 +733,7 @@ function createPack() {
                                             <button
                                                 type="button"
                                                 @click="step(event.key, +1)"
+                                                :aria-label="`Увеличить дельту: ${event.label}`"
                                                 class="w-7 h-7 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-bold flex items-center justify-center transition-colors text-xs"
                                             >+</button>
                                         </div>

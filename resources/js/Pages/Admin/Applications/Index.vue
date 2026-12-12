@@ -419,12 +419,18 @@ const statusLabel = {
                     </div>
 
                     <!-- Произвольный текст -->
-                    <textarea
-                        v-model="rejectForm.rejection_reason"
-                        rows="3"
-                        class="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-3 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500/30"
-                        placeholder="Или напишите индивидуальное пояснение кандидату..."
-                    />
+                    <div class="space-y-1.5">
+                        <label for="app-index-reject-reason" class="block text-xs font-semibold text-zinc-300">
+                            Комментарий к отклонению <span class="text-rose-400">*</span>
+                        </label>
+                        <textarea
+                            id="app-index-reject-reason"
+                            v-model="rejectForm.rejection_reason"
+                            rows="3"
+                            class="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-3 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500/30"
+                            placeholder="Или напишите индивидуальное пояснение кандидату..."
+                        />
+                    </div>
 
                     <!-- Сброс квиза -->
                     <label class="flex items-center gap-2 cursor-pointer select-none text-xs text-zinc-300">

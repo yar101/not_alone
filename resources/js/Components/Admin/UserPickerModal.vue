@@ -156,17 +156,21 @@ function selectAll() {
             <!-- Search & Filters Strip -->
             <div class="space-y-3 bg-zinc-950/60 p-3.5 rounded-xl border border-zinc-800">
                 <!-- Search bar -->
-                <div class="relative">
-                    <span class="absolute left-3 top-2.5 text-zinc-500">
-                        <el-icon :size="14"><Search /></el-icon>
-                    </span>
-                    <input
-                        ref="searchInput"
-                        v-model="filters.q"
-                        type="text"
-                        placeholder="Поиск по имени или email..."
-                        class="w-full bg-zinc-900 border border-zinc-800 rounded-lg pl-9 pr-3 py-2 text-xs text-zinc-100 placeholder-zinc-500 outline-none focus:border-violet-500"
-                    />
+                <div>
+                    <label for="user-picker-search" class="block text-[11px] font-semibold uppercase text-zinc-400 mb-1">Поиск пользователя</label>
+                    <div class="relative">
+                        <span class="absolute left-3 top-2.5 text-zinc-500">
+                            <el-icon :size="14"><Search /></el-icon>
+                        </span>
+                        <input
+                            id="user-picker-search"
+                            ref="searchInput"
+                            v-model="filters.q"
+                            type="text"
+                            placeholder="Имя или email..."
+                            class="w-full bg-zinc-900 border border-zinc-800 rounded-lg pl-9 pr-3 py-2 text-xs text-zinc-100 placeholder-zinc-500 outline-none focus:border-violet-500"
+                        />
+                    </div>
                 </div>
 
                 <!-- Filter Controls Row 1: Idol & Gender -->
@@ -241,6 +245,7 @@ function selectAll() {
                                 v-model="filters.age_from"
                                 type="number"
                                 placeholder="от"
+                                aria-label="Возраст от"
                                 min="0"
                                 max="120"
                                 class="w-12 bg-zinc-900 border border-zinc-800 rounded px-1.5 py-1 text-center text-xs text-zinc-200 outline-none focus:border-violet-500"
@@ -250,6 +255,7 @@ function selectAll() {
                                 v-model="filters.age_to"
                                 type="number"
                                 placeholder="до"
+                                aria-label="Возраст до"
                                 min="0"
                                 max="120"
                                 class="w-12 bg-zinc-900 border border-zinc-800 rounded px-1.5 py-1 text-center text-xs text-zinc-200 outline-none focus:border-violet-500"
@@ -258,16 +264,19 @@ function selectAll() {
                     </div>
 
                     <div class="flex items-center gap-2">
-                        <span class="text-[11px] font-semibold uppercase text-zinc-500">Рег.:</span>
-                        <div class="flex items-center gap-1">
+                        <span class="text-[11px] font-semibold uppercase text-zinc-500">Регистрация:</span>
+                        <div class="flex items-center gap-1.5">
+                            <label for="user-picker-reg-from" class="text-[11px] text-zinc-400">от</label>
                             <input
+                                id="user-picker-reg-from"
                                 v-model="filters.registered_from"
                                 type="date"
                                 style="color-scheme: dark"
                                 class="bg-zinc-900 border border-zinc-800 rounded px-2 py-1 text-xs text-zinc-300 outline-none focus:border-violet-500"
                             />
-                            <span class="text-zinc-600">—</span>
+                            <label for="user-picker-reg-to" class="text-[11px] text-zinc-400">до</label>
                             <input
+                                id="user-picker-reg-to"
                                 v-model="filters.registered_to"
                                 type="date"
                                 style="color-scheme: dark"

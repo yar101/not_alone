@@ -177,54 +177,72 @@ function formatDate(dt) {
         </div>
 
         <!-- Filter Bar -->
-        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-            <div class="relative flex-1">
-                <el-icon class="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"><Search /></el-icon>
-                <input
-                    v-model="search"
-                    type="text"
-                    placeholder="Поиск по имени или email..."
-                    class="w-full h-9 pl-9 pr-8 rounded-lg border border-zinc-800 bg-zinc-900/80 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500"
-                    @input="applyFilters(false)"
-                />
-                <button
-                    v-if="search"
-                    class="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 text-xs"
-                    @click="search = ''; applyFilters(true);"
-                >
-                    ✕
-                </button>
+        <div class="flex flex-col sm:flex-row sm:items-end gap-2.5">
+            <div class="flex-1">
+                <label for="users-filter-search" class="block text-[11px] font-semibold uppercase text-zinc-400 mb-1">Поиск</label>
+                <div class="relative">
+                    <el-icon class="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"><Search /></el-icon>
+                    <input
+                        id="users-filter-search"
+                        v-model="search"
+                        type="text"
+                        placeholder="Имя или email..."
+                        class="w-full h-9 pl-9 pr-8 rounded-lg border border-zinc-800 bg-zinc-900/80 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500"
+                        @input="applyFilters(false)"
+                    />
+                    <button
+                        v-if="search"
+                        type="button"
+                        aria-label="Очистить поиск"
+                        class="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 text-xs"
+                        @click="search = ''; applyFilters(true);"
+                    >
+                        ✕
+                    </button>
+                </div>
             </div>
 
-            <select
-                v-model="filterIdol"
-                class="h-9 px-3 rounded-lg border border-zinc-800 bg-zinc-900/80 text-xs text-zinc-200 focus:outline-none focus:border-violet-500"
-                @change="applyFilters(true)"
-            >
-                <option value="">Роль: все</option>
-                <option value="1">Айдолы</option>
-                <option value="0">Клиенты</option>
-            </select>
+            <div>
+                <label for="users-filter-role" class="block text-[11px] font-semibold uppercase text-zinc-400 mb-1">Роль</label>
+                <select
+                    id="users-filter-role"
+                    v-model="filterIdol"
+                    class="h-9 px-3 rounded-lg border border-zinc-800 bg-zinc-900/80 text-xs text-zinc-200 focus:outline-none focus:border-violet-500"
+                    @change="applyFilters(true)"
+                >
+                    <option value="">Все</option>
+                    <option value="1">Айдолы</option>
+                    <option value="0">Клиенты</option>
+                </select>
+            </div>
 
-            <select
-                v-model="filterBanned"
-                class="h-9 px-3 rounded-lg border border-zinc-800 bg-zinc-900/80 text-xs text-zinc-200 focus:outline-none focus:border-violet-500"
-                @change="applyFilters(true)"
-            >
-                <option value="">Статус: все</option>
-                <option value="0">Активные</option>
-                <option value="1">Заблокированные</option>
-            </select>
+            <div>
+                <label for="users-filter-status" class="block text-[11px] font-semibold uppercase text-zinc-400 mb-1">Статус</label>
+                <select
+                    id="users-filter-status"
+                    v-model="filterBanned"
+                    class="h-9 px-3 rounded-lg border border-zinc-800 bg-zinc-900/80 text-xs text-zinc-200 focus:outline-none focus:border-violet-500"
+                    @change="applyFilters(true)"
+                >
+                    <option value="">Все</option>
+                    <option value="0">Активные</option>
+                    <option value="1">Заблокированные</option>
+                </select>
+            </div>
 
-            <select
-                v-model="filterGender"
-                class="h-9 px-3 rounded-lg border border-zinc-800 bg-zinc-900/80 text-xs text-zinc-200 focus:outline-none focus:border-violet-500"
-                @change="applyFilters(true)"
-            >
-                <option value="">Пол: все</option>
-                <option value="male">Мужской</option>
-                <option value="female">Женский</option>
-            </select>
+            <div>
+                <label for="users-filter-gender" class="block text-[11px] font-semibold uppercase text-zinc-400 mb-1">Пол</label>
+                <select
+                    id="users-filter-gender"
+                    v-model="filterGender"
+                    class="h-9 px-3 rounded-lg border border-zinc-800 bg-zinc-900/80 text-xs text-zinc-200 focus:outline-none focus:border-violet-500"
+                    @change="applyFilters(true)"
+                >
+                    <option value="">Все</option>
+                    <option value="male">Мужской</option>
+                    <option value="female">Женский</option>
+                </select>
+            </div>
 
             <AdminButton variant="ghost" size="sm" @click="resetFilters">
                 Сбросить

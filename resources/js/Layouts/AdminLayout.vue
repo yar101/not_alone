@@ -1119,7 +1119,9 @@ onUnmounted(() => {
                 <div class="relative w-full max-w-xl bg-admin-card border border-admin-subtle rounded-2xl shadow-2xl overflow-hidden text-admin-main flex flex-col max-h-[80vh] z-10">
                     <div class="flex items-center px-4 border-b border-admin-subtle bg-admin-surface/80">
                         <el-icon :size="18" class="text-zinc-500 mr-3"><Search /></el-icon>
+                        <label for="admin-quick-search" class="sr-only">Быстрый поиск по платформе</label>
                         <input
+                            id="admin-quick-search"
                             ref="searchInputRef"
                             v-model="quickSearchQuery"
                             type="text"

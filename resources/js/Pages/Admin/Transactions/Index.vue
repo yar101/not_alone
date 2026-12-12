@@ -491,56 +491,71 @@ function isCredit(tx) {
         </div>
 
         <!-- Filter Bar -->
-        <div class="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5">
-            <div class="relative flex-1 min-w-[280px]">
-                <svg class="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 20 20" fill="currentColor">
-                    <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clip-rule="evenodd" />
-                </svg>
-                <input
-                    v-model="search"
-                    type="text"
-                    placeholder="Поиск по ID транзакции, описанию, имени пользователя..."
-                    class="w-full h-10 pl-9 pr-8 rounded-lg border border-admin-subtle bg-admin-card text-xs text-admin-main placeholder-zinc-500 focus:outline-none focus:border-admin-primary transition-colors"
-                    @input="onSearchInput"
-                />
-                <button
-                    v-if="search"
-                    class="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 text-xs p-1"
-                    title="Очистить поиск"
-                    @click="search = ''; applyFilters();"
-                >
-                    ✕
-                </button>
+        <div class="flex flex-col lg:flex-row lg:items-end gap-2.5">
+            <div class="flex-1 min-w-[280px]">
+                <label for="tx-filter-search" class="block text-[11px] font-semibold uppercase text-zinc-400 mb-1">Поиск</label>
+                <div class="relative">
+                    <svg class="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clip-rule="evenodd" />
+                    </svg>
+                    <input
+                        id="tx-filter-search"
+                        v-model="search"
+                        type="text"
+                        placeholder="ID транзакции, описание, имя пользователя..."
+                        class="w-full h-10 pl-9 pr-8 rounded-lg border border-admin-subtle bg-admin-card text-xs text-admin-main placeholder-zinc-500 focus:outline-none focus:border-admin-primary transition-colors"
+                        @input="onSearchInput"
+                    />
+                    <button
+                        v-if="search"
+                        type="button"
+                        class="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 text-xs p-1"
+                        title="Очистить поиск"
+                        @click="search = ''; applyFilters();"
+                    >
+                        ✕
+                    </button>
+                </div>
             </div>
 
-            <div class="relative shrink-0">
-                <select
-                    v-model="status"
-                    class="h-10 pl-3 pr-8 rounded-lg border border-admin-subtle bg-admin-card text-xs text-admin-main focus:outline-none focus:border-admin-primary appearance-none cursor-pointer"
-                >
-                    <option v-for="opt in statusOptions" :key="opt.value" :value="opt.value">
-                        {{ opt.label }}
-                    </option>
-                </select>
-                <svg class="w-3.5 h-3.5 text-zinc-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 20 20" fill="currentColor">
-                    <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
-                </svg>
+            <div class="shrink-0">
+                <label for="tx-filter-status" class="block text-[11px] font-semibold uppercase text-zinc-400 mb-1">Статус</label>
+                <div class="relative">
+                    <select
+                        id="tx-filter-status"
+                        v-model="status"
+                        class="h-10 pl-3 pr-8 rounded-lg border border-admin-subtle bg-admin-card text-xs text-admin-main focus:outline-none focus:border-admin-primary appearance-none cursor-pointer"
+                    >
+                        <option v-for="opt in statusOptions" :key="opt.value" :value="opt.value">
+                            {{ opt.label }}
+                        </option>
+                    </select>
+                    <svg class="w-3.5 h-3.5 text-zinc-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
+                    </svg>
+                </div>
             </div>
 
-            <div class="flex items-center gap-1.5 shrink-0">
-                <input
-                    v-model="dateFrom"
-                    type="date"
-                    class="h-10 px-2.5 rounded-lg border border-admin-subtle bg-admin-card text-xs text-admin-main focus:outline-none focus:border-admin-primary"
-                    title="Дата с"
-                />
-                <span class="text-admin-muted text-xs">—</span>
-                <input
-                    v-model="dateTo"
-                    type="date"
-                    class="h-10 px-2.5 rounded-lg border border-admin-subtle bg-admin-card text-xs text-admin-main focus:outline-none focus:border-admin-primary"
-                    title="Дата по"
-                />
+            <div class="flex items-end gap-1.5 shrink-0">
+                <div>
+                    <label for="tx-filter-date-from" class="block text-[11px] font-semibold uppercase text-zinc-400 mb-1">Дата от</label>
+                    <input
+                        id="tx-filter-date-from"
+                        v-model="dateFrom"
+                        type="date"
+                        class="h-10 px-2.5 rounded-lg border border-admin-subtle bg-admin-card text-xs text-admin-main focus:outline-none focus:border-admin-primary"
+                    />
+                </div>
+                <span class="text-admin-muted text-xs pb-2.5">—</span>
+                <div>
+                    <label for="tx-filter-date-to" class="block text-[11px] font-semibold uppercase text-zinc-400 mb-1">Дата до</label>
+                    <input
+                        id="tx-filter-date-to"
+                        v-model="dateTo"
+                        type="date"
+                        class="h-10 px-2.5 rounded-lg border border-admin-subtle bg-admin-card text-xs text-admin-main focus:outline-none focus:border-admin-primary"
+                    />
+                </div>
             </div>
 
             <AdminButton

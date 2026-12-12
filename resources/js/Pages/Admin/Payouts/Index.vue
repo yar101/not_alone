@@ -355,15 +355,19 @@ function reconcileTransaction(tx) {
         <!-- TAB 1: Queue / Next Payout Preview -->
         <div v-if="activeTab === 'queue'" class="space-y-4">
             <!-- Filter Bar -->
-            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-                <div class="relative flex-1 max-w-sm">
-                    <el-icon class="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"><Search /></el-icon>
-                    <input
-                        v-model="queueSearch"
-                        type="text"
-                        placeholder="Поиск по имени, email, телефону, ИНН..."
-                        class="w-full h-9 pl-9 pr-3 rounded-lg border border-zinc-800 bg-zinc-900/80 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500"
-                    />
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div class="flex-1 max-w-sm">
+                    <label for="payout-queue-search" class="block text-[11px] font-semibold uppercase text-zinc-400 mb-1">Поиск айдола</label>
+                    <div class="relative">
+                        <el-icon class="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"><Search /></el-icon>
+                        <input
+                            id="payout-queue-search"
+                            v-model="queueSearch"
+                            type="text"
+                            placeholder="Имя, email, телефон, ИНН..."
+                            class="w-full h-9 pl-9 pr-3 rounded-lg border border-zinc-800 bg-zinc-900/80 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500"
+                        />
+                    </div>
                 </div>
 
                 <div class="flex items-center gap-1.5 flex-wrap">
@@ -813,15 +817,23 @@ function reconcileTransaction(tx) {
                         </label>
                     </div>
 
-                    <div v-if="payoutMode === 'custom'" class="pt-1">
-                        <input
-                            v-model.number="customAmount"
-                            type="number"
-                            step="0.01"
-                            min="1"
-                            :max="Number(selectedIdol.available_for_payout)"
-                            class="w-full h-9 px-3 rounded-lg border border-zinc-800 bg-zinc-950 text-xs font-mono text-zinc-100 focus:outline-none focus:border-violet-500"
-                        />
+                    <div v-if="payoutMode === 'custom'" class="pt-1 space-y-1">
+                        <label for="custom-payout-amount" class="block text-[11px] font-medium text-zinc-400">
+                            Сумма к выплате (₽) <span class="text-rose-400">*</span>
+                        </label>
+                        <div class="relative">
+                            <input
+                                id="custom-payout-amount"
+                                v-model.number="customAmount"
+                                type="number"
+                                step="0.01"
+                                min="1"
+                                :max="Number(selectedIdol.available_for_payout)"
+                                placeholder="Например: 1500.00"
+                                class="w-full h-9 pl-3 pr-8 rounded-lg border border-zinc-800 bg-zinc-950 text-xs font-mono text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-violet-500"
+                            />
+                            <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-500">₽</span>
+                        </div>
                     </div>
                 </div>
 

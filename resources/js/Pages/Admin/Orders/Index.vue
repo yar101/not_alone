@@ -192,13 +192,15 @@ const statusLabelsMap = {
         </div>
 
         <!-- Filter Toolbar -->
-        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <div class="flex items-center gap-2.5 flex-1 flex-wrap">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div class="flex items-end gap-3 flex-1 flex-wrap">
                 <!-- Search input -->
                 <div class="w-full sm:w-72">
+                    <label for="orders-filter-search" class="block text-[11px] font-semibold uppercase text-zinc-400 mb-1">Поиск</label>
                     <AdminInput
+                        id="orders-filter-search"
                         :model-value="search"
-                        placeholder="Поиск по номеру #, клиенту, айдолу..."
+                        placeholder="Номер #, клиент, айдол..."
                         size="md"
                         @update:model-value="onSearchInput"
                     >
@@ -210,7 +212,9 @@ const statusLabelsMap = {
 
                 <!-- Category select -->
                 <div class="w-48">
+                    <label for="orders-filter-category" class="block text-[11px] font-semibold uppercase text-zinc-400 mb-1">Категория</label>
                     <select
+                        id="orders-filter-category"
                         v-model="categoryId"
                         class="block w-full bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-zinc-100 rounded-lg text-xs py-2 px-3 focus:outline-none focus:ring-1 focus:ring-violet-500 transition-colors"
                     >
@@ -222,20 +226,26 @@ const statusLabelsMap = {
                 </div>
 
                 <!-- Date pickers -->
-                <div class="flex items-center gap-1.5 text-xs text-zinc-400">
-                    <input
-                        v-model="dateFrom"
-                        type="date"
-                        class="bg-zinc-900 border border-zinc-800 rounded-lg py-1.5 px-2.5 text-xs text-zinc-200 focus:outline-none focus:border-violet-500"
-                        title="Дата с"
-                    />
-                    <span>—</span>
-                    <input
-                        v-model="dateTo"
-                        type="date"
-                        class="bg-zinc-900 border border-zinc-800 rounded-lg py-1.5 px-2.5 text-xs text-zinc-200 focus:outline-none focus:border-violet-500"
-                        title="Дата по"
-                    />
+                <div class="flex items-end gap-1.5 text-xs text-zinc-400">
+                    <div>
+                        <label for="orders-filter-date-from" class="block text-[11px] font-semibold uppercase text-zinc-400 mb-1">Дата от</label>
+                        <input
+                            id="orders-filter-date-from"
+                            v-model="dateFrom"
+                            type="date"
+                            class="bg-zinc-900 border border-zinc-800 rounded-lg py-1.5 px-2.5 text-xs text-zinc-200 focus:outline-none focus:border-violet-500"
+                        />
+                    </div>
+                    <span class="pb-2">—</span>
+                    <div>
+                        <label for="orders-filter-date-to" class="block text-[11px] font-semibold uppercase text-zinc-400 mb-1">Дата до</label>
+                        <input
+                            id="orders-filter-date-to"
+                            v-model="dateTo"
+                            type="date"
+                            class="bg-zinc-900 border border-zinc-800 rounded-lg py-1.5 px-2.5 text-xs text-zinc-200 focus:outline-none focus:border-violet-500"
+                        />
+                    </div>
                 </div>
             </div>
         </div>

@@ -244,8 +244,9 @@ function onDrop(e) {
         <!-- Import / Export Bar -->
         <div class="p-3.5 rounded-xl border border-zinc-800 bg-zinc-900/60 backdrop-blur-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 text-xs">
             <div class="flex items-center gap-2">
-                <span class="text-zinc-400 font-medium">Импорт / Экспорт (JSON):</span>
+                <label for="quiz-import-mode" class="text-zinc-400 font-medium">Импорт / Экспорт (JSON):</label>
                 <select
+                    id="quiz-import-mode"
                     v-model="importMode"
                     class="h-8 px-2.5 rounded-lg border border-zinc-800 bg-zinc-950 text-xs text-zinc-200 focus:outline-none focus:border-violet-500"
                 >
@@ -286,21 +287,27 @@ function onDrop(e) {
         <p v-if="importError" class="text-xs text-rose-400">{{ importError }}</p>
 
         <!-- Search Bar -->
-        <div class="relative">
-            <el-icon class="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"><Search /></el-icon>
-            <input
-                v-model="searchQuery"
-                type="text"
-                placeholder="Поиск по тексту вопросов и вариантов ответов..."
-                class="w-full h-9 pl-9 pr-8 rounded-lg border border-zinc-800 bg-zinc-900/80 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500"
-            />
-            <button
-                v-if="searchQuery"
-                class="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 text-xs"
-                @click="searchQuery = ''"
-            >
-                ✕
-            </button>
+        <div>
+            <label for="quiz-search-input" class="block text-[11px] font-semibold uppercase text-zinc-400 mb-1">Поиск по вопросам и ответам</label>
+            <div class="relative">
+                <el-icon class="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"><Search /></el-icon>
+                <input
+                    id="quiz-search-input"
+                    v-model="searchQuery"
+                    type="text"
+                    placeholder="Введите слово или фразу..."
+                    class="w-full h-9 pl-9 pr-8 rounded-lg border border-zinc-800 bg-zinc-900/80 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500"
+                />
+                <button
+                    v-if="searchQuery"
+                    type="button"
+                    aria-label="Очистить поиск"
+                    class="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 text-xs"
+                    @click="searchQuery = ''"
+                >
+                    ✕
+                </button>
+            </div>
         </div>
 
         <!-- 10 Stages Accordion -->
@@ -353,14 +360,21 @@ function onDrop(e) {
                             <!-- Edit Mode -->
                             <div v-if="editingId === q.id" class="space-y-3">
                                 <div class="font-semibold text-violet-300">Редактирование вопроса #{{ qIndex + 1 }}</div>
-                                <input
-                                    v-model="editForm.question"
-                                    type="text"
-                                    class="w-full h-9 px-3 rounded-lg border border-zinc-800 bg-zinc-900 text-xs text-zinc-100 focus:outline-none focus:border-violet-500"
-                                    placeholder="Текст вопроса"
-                                />
+                                <div>
+                                    <label :for="`edit-question-${q.id}`" class="block text-[11px] font-medium text-zinc-400 mb-1">
+                                        Текст вопроса <span class="text-rose-400">*</span>
+                                    </label>
+                                    <input
+                                        :id="`edit-question-${q.id}`"
+                                        v-model="editForm.question"
+                                        type="text"
+                                        class="w-full h-9 px-3 rounded-lg border border-zinc-800 bg-zinc-900 text-xs text-zinc-100 focus:outline-none focus:border-violet-500"
+                                        placeholder="Текст вопроса"
+                                    />
+                                </div>
 
                                 <div class="space-y-2">
+                                    <div class="text-[11px] font-medium text-zinc-400">Варианты ответов (отметьте правильный)</div>
                                     <div
                                         v-for="(opt, i) in editForm.options"
                                         :key="i"
@@ -381,6 +395,7 @@ function onDrop(e) {
                                         <input
                                             v-model="editForm.options[i]"
                                             type="text"
+                                            :aria-label="`Вариант ответа ${'ABCDEF'[i]}`"
                                             class="flex-1 h-8 px-2.5 rounded-lg border border-zinc-800 bg-zinc-900 text-xs text-zinc-100 focus:outline-none focus:border-violet-500"
                                             :placeholder="`Вариант ${i+1}`"
                                         />
@@ -473,14 +488,21 @@ function onDrop(e) {
                             <span>Добавить вопрос в этап {{ stage }}</span>
                         </div>
 
-                        <input
-                            v-model="newForms[stage].question"
-                            type="text"
-                            placeholder="Текст нового вопроса..."
-                            class="w-full h-9 px-3 rounded-lg border border-zinc-800 bg-zinc-900 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500"
-                        />
+                        <div>
+                            <label :for="`new-question-stage-${stage}`" class="block text-[11px] font-medium text-zinc-400 mb-1">
+                                Текст вопроса <span class="text-rose-400">*</span>
+                            </label>
+                            <input
+                                :id="`new-question-stage-${stage}`"
+                                v-model="newForms[stage].question"
+                                type="text"
+                                placeholder="Текст нового вопроса..."
+                                class="w-full h-9 px-3 rounded-lg border border-zinc-800 bg-zinc-900 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500"
+                            />
+                        </div>
 
                         <div class="space-y-2">
+                            <div class="text-[11px] font-medium text-zinc-400">Варианты ответов (отметьте правильный)</div>
                             <div
                                 v-for="(opt, i) in newForms[stage].options"
                                 :key="i"
@@ -501,6 +523,7 @@ function onDrop(e) {
                                 <input
                                     v-model="newForms[stage].options[i]"
                                     type="text"
+                                    :aria-label="`Вариант ответа ${'ABCDEF'[i]}`"
                                     class="flex-1 h-8 px-2.5 rounded-lg border border-zinc-800 bg-zinc-900 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500"
                                     :placeholder="`Вариант ответа ${i+1}`"
                                 />

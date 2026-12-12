@@ -258,9 +258,11 @@ function formatDate(dt) {
         <div class="filter-bar">
             <!-- Text Search in Review Words -->
             <div class="filter-item filter-search-words">
+                <label for="reviews-filter-text" class="filter-label">Текст отзыва</label>
                 <el-input
+                    id="reviews-filter-text"
                     v-model="searchInput"
-                    placeholder="Поиск по словам в тексте отзыва..."
+                    placeholder="Слова в тексте отзыва..."
                     clearable
                     :prefix-icon="Search"
                     @input="onSearchDebounce"
@@ -270,9 +272,11 @@ function formatDate(dt) {
 
             <!-- User / Idol Search -->
             <div class="filter-item filter-search-user">
+                <label for="reviews-filter-user" class="filter-label">Автор или айдол</label>
                 <el-input
+                    id="reviews-filter-user"
                     v-model="searchUserInput"
-                    placeholder="Поиск автора или айдола (имя, email)..."
+                    placeholder="Имя или email..."
                     clearable
                     :prefix-icon="User"
                     @input="onSearchDebounce"
@@ -282,9 +286,11 @@ function formatDate(dt) {
 
             <!-- Rating Filter -->
             <div class="filter-item filter-rating">
+                <label for="reviews-filter-rating" class="filter-label">Оценка</label>
                 <el-select
+                    id="reviews-filter-rating"
                     v-model="selectedRating"
-                    placeholder="Оценка (любая)"
+                    placeholder="Любая"
                     clearable
                     @change="applyFilters({ rating: selectedRating })"
                     style="width: 150px;"
@@ -746,7 +752,19 @@ function formatDate(dt) {
     gap: 0.75rem;
     margin-bottom: 1rem;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-end;
+}
+.filter-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+.filter-label {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: rgba(255, 255, 255, 0.55);
 }
 .filter-search-words {
     flex: 1;
@@ -759,6 +777,7 @@ function formatDate(dt) {
 .filter-checkbox {
     display: flex;
     align-items: center;
+    padding-bottom: 0.4rem;
 }
 .custom-chk {
     display: flex;

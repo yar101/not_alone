@@ -556,8 +556,9 @@ function fmtDate(d) {
                 <!-- Selectors -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-xs font-semibold uppercase text-zinc-400 mb-1.5">Старая версия (Было)</label>
+                        <label for="quiz-diff-version-a" class="block text-xs font-semibold uppercase text-zinc-400 mb-1.5">Старая версия (Было)</label>
                         <select
+                            id="quiz-diff-version-a"
                             v-model="diffVersionA"
                             @change="runCompare"
                             class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-200 outline-none focus:border-violet-500"
@@ -569,8 +570,9 @@ function fmtDate(d) {
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold uppercase text-zinc-400 mb-1.5">Новая версия (Стало)</label>
+                        <label for="quiz-diff-version-b" class="block text-xs font-semibold uppercase text-zinc-400 mb-1.5">Новая версия (Стало)</label>
                         <select
+                            id="quiz-diff-version-b"
                             v-model="diffVersionB"
                             @change="runCompare"
                             class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-200 outline-none focus:border-violet-500"

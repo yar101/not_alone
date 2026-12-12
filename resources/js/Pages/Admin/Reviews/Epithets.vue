@@ -67,7 +67,14 @@ function addEpithet() {
                         <button class="order-btn" :disabled="index === epithets.length - 1" @click="move(index, 1)">↓</button>
                     </div>
                     <template v-if="editingId === item.id">
-                        <input v-model="editingLabel" class="edit-input" @keydown.enter="saveEdit(item)" @keydown.escape="cancelEdit" />
+                        <input
+                            v-model="editingLabel"
+                            class="edit-input"
+                            placeholder="Название эпитета"
+                            aria-label="Название эпитета"
+                            @keydown.enter="saveEdit(item)"
+                            @keydown.escape="cancelEdit"
+                        />
                         <button class="btn-save" @click="saveEdit(item)">Сохранить</button>
                         <button class="btn-cancel" @click="cancelEdit">Отмена</button>
                     </template>
@@ -80,17 +87,21 @@ function addEpithet() {
                 <div v-if="!epithets.length" class="empty-msg">Нет эпитетов</div>
             </div>
 
-            <div class="add-row">
-                <input
-                    v-model="newLabel"
-                    class="add-input"
-                    placeholder="Новый эпитет..."
-                    maxlength="255"
-                    @keydown.enter.prevent="addEpithet"
-                />
-                <button type="button" class="btn-add" :disabled="!newLabel.trim()" @click="addEpithet">
-                    Добавить
-                </button>
+            <div class="add-block">
+                <label for="new-epithet-input" class="add-label">Новый эпитет</label>
+                <div class="add-row">
+                    <input
+                        id="new-epithet-input"
+                        v-model="newLabel"
+                        class="add-input"
+                        placeholder="Например: Душевный собеседник"
+                        maxlength="255"
+                        @keydown.enter.prevent="addEpithet"
+                    />
+                    <button type="button" class="btn-add" :disabled="!newLabel.trim()" @click="addEpithet">
+                        Добавить
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -152,6 +163,8 @@ function addEpithet() {
 .btn-add:disabled { opacity: 0.3; cursor: default; }
 .btn-edit:hover, .btn-delete:hover, .btn-save:hover, .btn-cancel:hover, .btn-add:hover:not(:disabled) { filter: brightness(1.2); }
 
+.add-block { display: flex; flex-direction: column; gap: 0.35rem; }
+.add-label { font-size: 0.78rem; color: rgba(255,255,255,0.55); font-weight: 500; }
 .add-row { display: flex; gap: 0.5rem; align-items: center; }
 .add-input {
     flex: 1;

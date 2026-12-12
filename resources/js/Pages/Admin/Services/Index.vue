@@ -224,12 +224,14 @@ const statusLabel = {
         </div>
 
         <!-- Filter Toolbar -->
-        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <div class="flex items-center gap-2.5 flex-1 flex-wrap">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div class="flex items-end gap-3 flex-1 flex-wrap">
                 <div class="w-full sm:w-72">
+                    <label for="services-filter-search" class="block text-[11px] font-semibold uppercase text-zinc-400 mb-1">Поиск</label>
                     <AdminInput
+                        id="services-filter-search"
                         :model-value="filterSearch"
-                        placeholder="Поиск по названию или айдолу..."
+                        placeholder="Название услуги или айдол..."
                         size="md"
                         @update:model-value="onSearchInput"
                     >
@@ -240,7 +242,9 @@ const statusLabel = {
                 </div>
 
                 <div class="w-48">
+                    <label for="services-filter-category" class="block text-[11px] font-semibold uppercase text-zinc-400 mb-1">Категория</label>
                     <select
+                        id="services-filter-category"
                         v-model="filterCategoryId"
                         class="block w-full bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-zinc-100 rounded-lg text-xs py-2 px-3 focus:outline-none focus:ring-1 focus:ring-violet-500 transition-colors"
                         @change="applyFilters"
@@ -275,6 +279,7 @@ const statusLabel = {
                         <input
                             type="checkbox"
                             :checked="allSelected"
+                            aria-label="Выбрать все услуги"
                             class="w-4 h-4 rounded border-zinc-700 bg-zinc-900 text-violet-600 focus:ring-violet-500"
                             @change="toggleSelectAll($event.target.checked)"
                         />
@@ -299,6 +304,7 @@ const statusLabel = {
                     <input
                         type="checkbox"
                         :checked="selectedIds.has(service.id)"
+                        :aria-label="`Выбрать услугу ${service.name || '#' + service.id}`"
                         class="w-4 h-4 rounded border-zinc-700 bg-zinc-900 text-violet-600 focus:ring-violet-500"
                         @change="toggleRow(service.id)"
                     />
@@ -428,7 +434,11 @@ const statusLabel = {
 
                 <!-- Textarea -->
                 <div>
+                    <label for="services-reject-reason" class="block text-xs font-semibold text-zinc-300 mb-1.5">
+                        Причина отклонения <span class="text-rose-400">*</span>
+                    </label>
                     <textarea
+                        id="services-reject-reason"
                         v-model="rejectReason"
                         rows="3"
                         class="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-3 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500/30"

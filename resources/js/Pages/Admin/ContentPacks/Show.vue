@@ -253,7 +253,11 @@ onUnmounted(() => window.removeEventListener('keydown', handleLbKey));
                     </div>
 
                     <div v-if="flaggedPhotos[photo.id]" class="pt-2 border-t border-zinc-800 space-y-1">
+                        <label :for="`pack-photo-remark-${photo.id}`" class="block text-[10px] font-semibold text-amber-400">
+                            Комментарий к фото #{{ idx + 1 }}:
+                        </label>
                         <input
+                            :id="`pack-photo-remark-${photo.id}`"
                             v-model="photoComments[photo.id]"
                             type="text"
                             class="w-full bg-zinc-950 border border-amber-900/60 rounded p-1.5 text-[11px] text-zinc-100 placeholder-zinc-500 focus:outline-none"
@@ -286,8 +290,12 @@ onUnmounted(() => window.removeEventListener('keydown', handleLbKey));
                         </label>
                     </div>
                     <div class="text-sm font-semibold text-zinc-100">{{ pack.title }}</div>
-                    <div v-if="flaggedFields.title" class="mt-3 pt-3 border-t border-zinc-800 space-y-2">
+                    <div v-if="flaggedFields.title" class="mt-3 pt-3 border-t border-zinc-800 space-y-1.5">
+                        <label for="pack-remark-title" class="block text-[11px] font-semibold text-amber-400">
+                            Комментарий айдолу к названию:
+                        </label>
                         <input
+                            id="pack-remark-title"
                             v-model="fieldComments.title"
                             type="text"
                             class="w-full bg-zinc-950 border border-amber-900/60 rounded-lg p-2 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none"
@@ -311,8 +319,12 @@ onUnmounted(() => window.removeEventListener('keydown', handleLbKey));
                         </label>
                     </div>
                     <div class="text-xs text-zinc-300 whitespace-pre-wrap">{{ pack.description || '—' }}</div>
-                    <div v-if="flaggedFields.description" class="mt-3 pt-3 border-t border-zinc-800 space-y-2">
+                    <div v-if="flaggedFields.description" class="mt-3 pt-3 border-t border-zinc-800 space-y-1.5">
+                        <label for="pack-remark-description" class="block text-[11px] font-semibold text-amber-400">
+                            Комментарий айдолу к описанию:
+                        </label>
                         <input
+                            id="pack-remark-description"
                             v-model="fieldComments.description"
                             type="text"
                             class="w-full bg-zinc-950 border border-amber-900/60 rounded-lg p-2 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none"

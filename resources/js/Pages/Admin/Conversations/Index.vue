@@ -199,35 +199,47 @@ function getSystemText(msg) {
         </div>
 
         <!-- Filter Bar -->
-        <div class="p-3.5 rounded-xl border border-zinc-800 bg-zinc-900/60 backdrop-blur-sm flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
-            <div class="relative flex-1">
-                <el-icon class="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500"><Search /></el-icon>
-                <input
-                    v-model="filterUserSearch"
-                    type="text"
-                    placeholder="Поиск по имени или email участника..."
-                    class="w-full h-8 pl-8 pr-3 rounded-lg border border-zinc-800 bg-zinc-950 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500"
-                    @keyup.enter="submitFilter"
-                />
+        <div class="p-3.5 rounded-xl border border-zinc-800 bg-zinc-900/60 backdrop-blur-sm flex flex-col md:flex-row md:items-end gap-2.5">
+            <div class="flex-1">
+                <label for="conv-filter-user" class="block text-[11px] font-semibold uppercase text-zinc-400 mb-1">Участник</label>
+                <div class="relative">
+                    <el-icon class="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500"><Search /></el-icon>
+                    <input
+                        id="conv-filter-user"
+                        v-model="filterUserSearch"
+                        type="text"
+                        placeholder="Имя или email..."
+                        class="w-full h-8 pl-8 pr-3 rounded-lg border border-zinc-800 bg-zinc-950 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500"
+                        @keyup.enter="submitFilter"
+                    />
+                </div>
             </div>
 
-            <div class="flex items-center gap-2">
-                <input
-                    v-model="filterOrderId"
-                    type="text"
-                    placeholder="Заказ #"
-                    class="w-24 h-8 px-2.5 rounded-lg border border-zinc-800 bg-zinc-950 text-xs font-mono text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500"
-                    @keyup.enter="submitFilter"
-                />
-                <select
-                    v-model="filterType"
-                    class="h-8 px-2.5 rounded-lg border border-zinc-800 bg-zinc-950 text-xs text-zinc-200 focus:outline-none focus:border-violet-500"
-                    @change="submitFilter"
-                >
-                    <option value="all">Все диалоги</option>
-                    <option value="order">Только по заказам</option>
-                    <option value="direct">Прямые чаты</option>
-                </select>
+            <div class="flex items-end gap-2 flex-wrap">
+                <div>
+                    <label for="conv-filter-order" class="block text-[11px] font-semibold uppercase text-zinc-400 mb-1">Заказ #</label>
+                    <input
+                        id="conv-filter-order"
+                        v-model="filterOrderId"
+                        type="text"
+                        placeholder="ID"
+                        class="w-24 h-8 px-2.5 rounded-lg border border-zinc-800 bg-zinc-950 text-xs font-mono text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500"
+                        @keyup.enter="submitFilter"
+                    />
+                </div>
+                <div>
+                    <label for="conv-filter-type" class="block text-[11px] font-semibold uppercase text-zinc-400 mb-1">Тип диалога</label>
+                    <select
+                        id="conv-filter-type"
+                        v-model="filterType"
+                        class="h-8 px-2.5 rounded-lg border border-zinc-800 bg-zinc-950 text-xs text-zinc-200 focus:outline-none focus:border-violet-500"
+                        @change="submitFilter"
+                    >
+                        <option value="all">Все диалоги</option>
+                        <option value="order">Только по заказам</option>
+                        <option value="direct">Прямые чаты</option>
+                    </select>
+                </div>
 
                 <AdminButton variant="primary" size="sm" @click="submitFilter">
                     Найти

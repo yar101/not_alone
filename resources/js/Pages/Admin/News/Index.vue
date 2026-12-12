@@ -155,9 +155,18 @@ function store() {
                     <!-- Редактирование -->
                     <template v-else>
                         <div class="edit-form">
-                            <input v-model="editTitle" class="edit-input" placeholder="Заголовок" maxlength="255" />
-                            <textarea v-model="editExcerpt" class="edit-textarea edit-textarea--short" placeholder="Краткое описание (для карточки, необязательно)" rows="2" maxlength="500" />
-                            <textarea v-model="editBody" class="edit-textarea" placeholder="Полный текст статьи" rows="5" />
+                    <div class="field-group">
+                        <label :for="`news-edit-title-${item.id}`" class="field-label">Заголовок *</label>
+                        <input :id="`news-edit-title-${item.id}`" v-model="editTitle" class="edit-input" placeholder="Заголовок" maxlength="255" />
+                    </div>
+                    <div class="field-group">
+                        <label :for="`news-edit-excerpt-${item.id}`" class="field-label">Краткое описание <span class="field-hint">(для карточки, необязательно)</span></label>
+                        <textarea :id="`news-edit-excerpt-${item.id}`" v-model="editExcerpt" class="edit-textarea edit-textarea--short" placeholder="Краткое описание (для карточки, необязательно)" rows="2" maxlength="500" />
+                    </div>
+                    <div class="field-group">
+                        <label :for="`news-edit-body-${item.id}`" class="field-label">Полный текст статьи *</label>
+                        <textarea :id="`news-edit-body-${item.id}`" v-model="editBody" class="edit-textarea" placeholder="Полный текст статьи" rows="5" />
+                    </div>
 
                             <div class="fields-row">
                                 <div class="field-group field-group--pin">
@@ -180,8 +189,8 @@ function store() {
 
                             <div class="edit-bottom">
                                 <div class="date-wrap">
-                                    <label class="date-label">Дата публикации</label>
-                                    <input v-model="editDate" type="datetime-local" class="edit-input edit-input--date" />
+                                    <label :for="`news-edit-date-${item.id}`" class="date-label">Дата публикации</label>
+                                    <input :id="`news-edit-date-${item.id}`" v-model="editDate" type="datetime-local" class="edit-input edit-input--date" />
                                     <span class="date-hint">Пусто = черновик</span>
                                 </div>
                                 <div class="edit-actions">
@@ -201,9 +210,18 @@ function store() {
         <div class="section">
             <h2 class="section-title">Добавить статью</h2>
             <div class="add-form">
-                <input v-model="newTitle" class="add-input" placeholder="Заголовок" maxlength="255" />
-                <textarea v-model="newExcerpt" class="add-textarea add-textarea--short" placeholder="Краткое описание (для карточки, необязательно)" rows="2" maxlength="500" />
-                <textarea v-model="newBody" class="add-textarea" placeholder="Полный текст статьи" rows="5" />
+                <div class="field-group">
+                    <label for="news-new-title" class="field-label">Заголовок *</label>
+                    <input id="news-new-title" v-model="newTitle" class="add-input" placeholder="Заголовок" maxlength="255" />
+                </div>
+                <div class="field-group">
+                    <label for="news-new-excerpt" class="field-label">Краткое описание <span class="field-hint">(для карточки, необязательно)</span></label>
+                    <textarea id="news-new-excerpt" v-model="newExcerpt" class="add-textarea add-textarea--short" placeholder="Краткое описание (для карточки, необязательно)" rows="2" maxlength="500" />
+                </div>
+                <div class="field-group">
+                    <label for="news-new-body" class="field-label">Полный текст статьи *</label>
+                    <textarea id="news-new-body" v-model="newBody" class="add-textarea" placeholder="Полный текст статьи" rows="5" />
+                </div>
 
                 <div class="fields-row">
                     <div class="field-group field-group--pin">
@@ -225,8 +243,8 @@ function store() {
 
                 <div class="add-bottom">
                     <div class="date-wrap">
-                        <label class="date-label">Дата публикации</label>
-                        <input v-model="newDate" type="datetime-local" class="add-input add-input--date" />
+                        <label for="news-new-date" class="date-label">Дата публикации</label>
+                        <input id="news-new-date" v-model="newDate" type="datetime-local" class="add-input add-input--date" />
                         <span class="date-hint">Пусто = черновик</span>
                     </div>
                     <button class="btn-add" :disabled="!newTitle.trim() || !newBody.trim()" @click="store">Добавить</button>
