@@ -4,6 +4,7 @@ import { router } from '@inertiajs/vue3';
 import axios from 'axios';
 import SiteModal from '@/Components/Site/SiteModal.vue';
 import IdolPayoutHint from '@/Components/Common/IdolPayoutHint.vue';
+import PriceLimitHint from '@/Components/Common/PriceLimitHint.vue';
 import { useTranslations } from '@/composables/useTranslations';
 
 const { __ } = useTranslations();
@@ -11,6 +12,7 @@ const { __ } = useTranslations();
 const props = defineProps({
     show: { type: Boolean, default: false },
     pack: { type: Object, required: true },
+    priceLimits: { default: null },
     // 'review' = initial moderation remarks (default)
     // 'change-request' = published pack change request remarks
     mode: { type: String, default: 'review' },
@@ -217,9 +219,16 @@ function previewForPhoto(id) {
                                 v-model="editFields.price"
                                 class="rm-input"
                                 type="number"
-                                min="1"
-                                max="999999"
+                                :min="priceLimits?.min ?? 1"
+                                :max="priceLimits?.max ?? 999999"
                                 :placeholder="__('pack.field.price_placeholder')"
+                            />
+                            <PriceLimitHint
+                                v-if="priceLimits"
+                                :min="priceLimits.min"
+                                :max="priceLimits.max"
+                                :is-low-rating-capped="Boolean(priceLimits.is_low_rating_capped)"
+                                :threshold="priceLimits.threshold ?? 30"
                             />
                             <IdolPayoutHint :price="editFields.price" />
                         </template>

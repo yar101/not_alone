@@ -9,6 +9,7 @@ class ServicePriceLimit extends Model
 {
     protected $fillable = [
         'category_id',
+        'min_price',
         'max_price',
         'low_rating_max_price',
     ];
@@ -16,6 +17,7 @@ class ServicePriceLimit extends Model
     protected function casts(): array
     {
         return [
+            'min_price' => 'integer',
             'max_price' => 'integer',
             'low_rating_max_price' => 'integer',
         ];
@@ -24,17 +26,5 @@ class ServicePriceLimit extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(ServiceCategory::class, 'category_id');
-    }
-
-    protected static function booted()
-    {
-        static::creating(function (ServicePriceLimit $limit) {
-            if ($limit->low_rating_max_price === null && $limit->max_price !== null) {
-                $limit->low_rating_max_price = $limit->max_price;
-            }
-            if ($limit->max_price === null && $limit->low_rating_max_price !== null) {
-                $limit->max_price = $limit->low_rating_max_price;
-            }
-        });
     }
 }

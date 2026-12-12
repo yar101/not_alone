@@ -11,12 +11,14 @@ import SiteModal from '@/Components/Site/SiteModal.vue';
 import PackStatusBadge from '@/Components/Profile/PackStatusBadge.vue';
 import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import IdolPayoutHint from '@/Components/Common/IdolPayoutHint.vue';
+import PriceLimitHint from '@/Components/Common/PriceLimitHint.vue';
 import { useTranslations } from '@/composables/useTranslations';
 
 const { __ } = useTranslations();
 
 const props = defineProps({
     contentPacks: { default: null },
+    contentPackPriceLimits: { default: null },
     purchasedPackIds: { default: () => [] },
     isOwner: { type: Boolean, default: false },
     isIdol: { type: Boolean, default: false },
@@ -663,7 +665,7 @@ const ownerSortOptions = computed(() => [
         </div>
 
         <!-- Modals -->
-        <CreateContentPackModal :show="showCreateModal" @close="showCreateModal = false" @created="fetchPacks(true)" />
+        <CreateContentPackModal :show="showCreateModal" :price-limits="contentPackPriceLimits" @close="showCreateModal = false" @created="fetchPacks(true)" />
 
         <!-- Delete confirmation -->
         <SiteModal :show="showDeleteConfirm" @close="cancelDelete" compact max-width="400px" variant="pink">
@@ -691,6 +693,7 @@ const ownerSortOptions = computed(() => [
         </SiteModal>
 
         <ContentPackRemarksModal v-if="selectedPack" :show="showRemarksModal" :pack="selectedPack"
+            :price-limits="contentPackPriceLimits"
             :mode="remarksModalMode" @close="showRemarksModal = false" @submitted="onRemarksSubmitted"
             @fixed="onChangeRequestFixed" />
 
@@ -855,7 +858,9 @@ const ownerSortOptions = computed(() => [
                         <template v-if="editingPrice">
                             <div class="pcd-price-edit-wrap">
                                 <div class="pcd-price-edit">
-                                    <input class="pcd-price-input" v-model="priceDraft" type="number" min="1"
+                                    <input class="pcd-price-input" v-model="priceDraft" type="number"
+                                        :min="contentPackPriceLimits?.min ?? 1"
+                                        :max="contentPackPriceLimits?.max ?? 999999"
                                         :disabled="priceUpdating" @keydown.enter="savePrice"
                                         @keydown.esc="cancelEditPrice" autofocus />
                                     <span class="pcd-price-rub"><CoinIcon color="blue" size="xs" /></span>
@@ -865,6 +870,13 @@ const ownerSortOptions = computed(() => [
                                         @click="cancelEditPrice">✕</button>
                                 </div>
                                 <span v-if="priceError" class="pcd-price-err">{{ priceError }}</span>
+                                <PriceLimitHint
+                                    v-if="contentPackPriceLimits"
+                                    :min="contentPackPriceLimits.min"
+                                    :max="contentPackPriceLimits.max"
+                                    :is-low-rating-capped="Boolean(contentPackPriceLimits.is_low_rating_capped)"
+                                    :threshold="contentPackPriceLimits.threshold ?? 30"
+                                />
                                 <IdolPayoutHint :price="priceDraft" />
                             </div>
                         </template>

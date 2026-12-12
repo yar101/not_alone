@@ -23,8 +23,9 @@ const form = useForm({
     rating_low_threshold:      props.settings.rating_low_threshold ?? 30,
     order_auto_complete_delay: props.settings.order_auto_complete_delay ?? 72,
     order_dispute_window_minutes: props.settings.order_dispute_window_minutes ?? 60,
-    content_pack_price_min:    props.settings.content_pack_price_min ?? 50,
-    content_pack_price_max:    props.settings.content_pack_price_max ?? 50000,
+    content_pack_price_min:    props.settings.content_pack_price_min ?? 100,
+    content_pack_price_max:    props.settings.content_pack_price_max ?? 10000,
+    content_pack_low_rating_max_price: props.settings.content_pack_low_rating_max_price ?? null,
     moderate_new_packs:        Boolean(props.settings.moderate_new_packs),
     moderate_existing_packs:   Boolean(props.settings.moderate_existing_packs),
     platform_fee_percent:      props.settings.platform_fee_percent ?? 5,
@@ -617,6 +618,19 @@ function createPack() {
                                 min="1"
                                 hint="Верхний предел стоимости для предотвращения фрода"
                                 :error="form.errors.content_pack_price_max"
+                            />
+                        </div>
+
+                        <div class="md:col-span-2">
+                            <AdminInput
+                                :model-value="form.content_pack_low_rating_max_price ?? ''"
+                                @update:model-value="v => form.content_pack_low_rating_max_price = (v === '' || v === null) ? null : Number(v)"
+                                :label="`Лимит для айдолов с низким рейтингом (< ${form.rating_low_threshold} баллов) (🪙)`"
+                                type="number"
+                                min="1"
+                                placeholder="Не ограничено (оставьте пустым)"
+                                hint="Ограничивает максимальную цену контент-пака для новичков и айдолов со штрафами. Настраивается также в «Контент-паки → Лимиты цен»."
+                                :error="form.errors.content_pack_low_rating_max_price"
                             />
                         </div>
 

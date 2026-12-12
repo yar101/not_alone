@@ -5,7 +5,7 @@ import { Link, usePage } from '@inertiajs/vue3';
 defineProps({
     active: {
         type: String,
-        default: 'moderation', // moderation | change-requests
+        default: 'moderation', // moderation | change-requests | price-limits
     },
 });
 
@@ -54,6 +54,19 @@ const pendingContentPackChangesCount = computed(() => page.props.pending_content
             >
                 {{ pendingContentPackChangesCount }}
             </span>
+        </Link>
+
+        <!-- 3. Лимиты цен -->
+        <Link
+            :href="route('admin.content-packs.price-limits.index')"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors shrink-0"
+            :class="[
+                active === 'price-limits' || route().current('admin.content-packs.price-limits.*')
+                    ? 'bg-violet-600 text-white shadow-sm'
+                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
+            ]"
+        >
+            Лимиты цен
         </Link>
     </div>
 </template>

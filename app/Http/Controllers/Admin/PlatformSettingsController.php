@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\CoinPack;
 use App\Models\PlatformSetting;
+use App\Services\PriceLimitService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -19,8 +20,9 @@ class PlatformSettingsController extends Controller
                 'rating_low_threshold' => PlatformSetting::get('rating_low_threshold', 30),
                 'order_auto_complete_delay' => (float) PlatformSetting::get('order_auto_complete_delay', 72),
                 'order_dispute_window_minutes' => (int) PlatformSetting::get('order_dispute_window_minutes', 60),
-                'content_pack_price_min' => (int) PlatformSetting::get('content_pack_price_min', 100),
-                'content_pack_price_max' => (int) PlatformSetting::get('content_pack_price_max', 10000),
+                'content_pack_price_min' => (int) PlatformSetting::get('content_pack_price_min', PriceLimitService::DEFAULT_CONTENT_PACK_MIN),
+                'content_pack_price_max' => (int) PlatformSetting::get('content_pack_price_max', PriceLimitService::DEFAULT_CONTENT_PACK_MAX),
+                'content_pack_low_rating_max_price' => ($val = PlatformSetting::get('content_pack_low_rating_max_price')) !== null && $val !== '' ? (int) $val : null,
                 'moderate_new_packs' => (bool) (int) PlatformSetting::get('moderate_new_packs', 1),
                 'moderate_existing_packs' => (bool) (int) PlatformSetting::get('moderate_existing_packs', 0),
                 'platform_fee_percent' => (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 5.0)),
@@ -55,8 +57,9 @@ class PlatformSettingsController extends Controller
             'rating_low_threshold' => ['required', 'integer', 'min:0', 'max:100'],
             'order_auto_complete_delay' => ['required', 'numeric', 'min:0.01', 'max:1000'],
             'order_dispute_window_minutes' => ['sometimes', 'integer', 'min:1', 'max:10080'],
-            'content_pack_price_min' => ['required', 'integer', 'min:1'],
-            'content_pack_price_max' => ['required', 'integer', 'gt:content_pack_price_min'],
+            'content_pack_price_min' => ['required', 'integer', 'min:1', 'max:'.PriceLimitService::TECHNICAL_MAX_PRICE],
+            'content_pack_price_max' => ['required', 'integer', 'gte:content_pack_price_min', 'max:'.PriceLimitService::TECHNICAL_MAX_PRICE],
+            'content_pack_low_rating_max_price' => ['nullable', 'integer', 'gte:content_pack_price_min', 'lte:content_pack_price_max'],
             'moderate_new_packs' => ['required', 'boolean'],
             'moderate_existing_packs' => ['required', 'boolean'],
             'platform_fee_percent' => ['required', 'numeric', 'min:0', 'max:50'],
@@ -81,6 +84,13 @@ class PlatformSettingsController extends Controller
         }
         PlatformSetting::set('content_pack_price_min', $data['content_pack_price_min']);
         PlatformSetting::set('content_pack_price_max', $data['content_pack_price_max']);
+        if (array_key_exists('content_pack_low_rating_max_price', $data)) {
+            if ($data['content_pack_low_rating_max_price'] !== null) {
+                PlatformSetting::set('content_pack_low_rating_max_price', $data['content_pack_low_rating_max_price']);
+            } else {
+                PlatformSetting::remove('content_pack_low_rating_max_price');
+            }
+        }
         PlatformSetting::set('moderate_new_packs', $data['moderate_new_packs'] ? '1' : '0');
         PlatformSetting::set('moderate_existing_packs', $data['moderate_existing_packs'] ? '1' : '0');
         PlatformSetting::set('platform_fee_percent', $data['platform_fee_percent']);

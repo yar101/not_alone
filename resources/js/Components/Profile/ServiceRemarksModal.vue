@@ -6,12 +6,14 @@ import SiteModal from '@/Components/Site/SiteModal.vue';
 import { useTranslations } from '@/composables/useTranslations';
 import AppSelect from '@/Components/AppSelect.vue';
 import IdolPayoutHint from '@/Components/Common/IdolPayoutHint.vue';
+import PriceLimitHint from '@/Components/Common/PriceLimitHint.vue';
 
 const props = defineProps({
     show: { type: Boolean, default: false },
     service: { type: Object, required: true },
     serviceCategories: { type: Array, default: () => [] },
     serviceTimeUnits: { type: Array, default: () => [] },
+    servicePriceLimits: { default: null },
     // 'review' = initial moderation remarks
     // 'change-request' = published service change request remarks
     mode: { type: String, default: 'review' },
@@ -23,6 +25,18 @@ const { __, locale } = useTranslations();
 const categoryOptions  = computed(() =>
     (props.serviceCategories ?? []).map(c => ({ value: c.id, label: catName(c) }))
 );
+const activePriceLimit = computed(() => {
+    const catId = editFields.category_id || props.service?.category_id;
+    const map = props.servicePriceLimits;
+    if (!map) return { min: 1, max: 999999, is_low_rating_capped: false, threshold: 30 };
+    const entry = (catId && map.by_category?.[catId]) ? map.by_category[catId] : map.default;
+    return {
+        min: entry?.min ?? 1,
+        max: entry?.max ?? null,
+        is_low_rating_capped: Boolean(entry?.is_low_rating_capped),
+        threshold: map.threshold ?? 30,
+    };
+});
 const timeUnitOptions  = computed(() =>
     (props.serviceTimeUnits ?? []).map(u => ({ value: u.id, label: localUnitName(u) }))
 );
@@ -206,9 +220,15 @@ function localUnitName(unit) {
                                 v-model="editFields.price"
                                 class="rm-input"
                                 type="number"
-                                min="1"
-                                max="999999"
+                                :min="activePriceLimit.min"
+                                :max="activePriceLimit.max ?? 999999"
                                 :placeholder="__('profile.services.form.price')"
+                            />
+                            <PriceLimitHint
+                                :min="activePriceLimit.min"
+                                :max="activePriceLimit.max"
+                                :is-low-rating-capped="activePriceLimit.is_low_rating_capped"
+                                :threshold="activePriceLimit.threshold"
                             />
                             <IdolPayoutHint :price="editFields.price" />
                         </template>

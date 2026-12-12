@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\BanReasonController;
 use App\Http\Controllers\Admin\ChatBlockController;
 use App\Http\Controllers\Admin\ContentPackChangeRequestController;
 use App\Http\Controllers\Admin\ContentPackModerationController;
+use App\Http\Controllers\Admin\ContentPackPriceLimitController;
 use App\Http\Controllers\Admin\ConversationController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DisputeController;
@@ -112,7 +113,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('/', [ContentPackModerationController::class, 'index'])->name('index');
             Route::post('/bulk-approve', [ContentPackModerationController::class, 'bulkApprove'])->name('bulk-approve');
             Route::post('/bulk-reject', [ContentPackModerationController::class, 'bulkReject'])->name('bulk-reject');
-            // Change requests (static prefix must come before /{pack})
+            // Change requests & price limits (static prefixes must come before /{pack})
+            Route::get('/price-limits', [ContentPackPriceLimitController::class, 'index'])->name('price-limits.index');
+            Route::patch('/price-limits', [ContentPackPriceLimitController::class, 'update'])->name('price-limits.update');
             Route::prefix('change-requests')->name('change-requests.')->group(function () {
                 Route::get('/', [ContentPackChangeRequestController::class, 'index'])->name('index');
                 Route::get('/{changeRequest}', [ContentPackChangeRequestController::class, 'show'])->name('show');
@@ -153,6 +156,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::delete('/time-units/{timeUnit}', [ServiceTimeUnitController::class, 'destroy'])->name('time-units.destroy');
 
             Route::get('/price-limits', [ServicePriceLimitController::class, 'index'])->name('price-limits.index');
+            Route::post('/price-limits/global', [ServicePriceLimitController::class, 'updateGlobal'])->name('price-limits.global');
             Route::post('/price-limits', [ServicePriceLimitController::class, 'store'])->name('price-limits.store');
             Route::patch('/price-limits/{priceLimit}', [ServicePriceLimitController::class, 'update'])->name('price-limits.update');
             Route::delete('/price-limits/{priceLimit}', [ServicePriceLimitController::class, 'destroy'])->name('price-limits.destroy');

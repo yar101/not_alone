@@ -20,6 +20,7 @@ import ServiceRemarksModal from "@/Components/Profile/ServiceRemarksModal.vue";
 import ServiceStatusBadge from "@/Components/Profile/ServiceStatusBadge.vue";
 import CoinIcon from "@/Components/Common/CoinIcon.vue";
 import IdolPayoutHint from "@/Components/Common/IdolPayoutHint.vue";
+import PriceLimitHint from "@/Components/Common/PriceLimitHint.vue";
 import { useTranslations, localeLoading } from "@/composables/useTranslations";
 
 const { __, transChoice, locale } = useTranslations();
@@ -83,6 +84,7 @@ const props = defineProps({
     services: { default: null },
     serviceCategories: { default: null },
     serviceTimeUnits: { default: null },
+    servicePriceLimits: { default: null },
     isOwner: { type: Boolean, default: false },
     isIdol: { type: Boolean, default: false },
     profileUser: { type: Object, default: null },
@@ -538,6 +540,19 @@ const namePlaceholderRu = computed(
 const namePlaceholderEn = computed(
     () => formSuggestionsEn.value[0] ?? __("profile.services.search_ph_en"),
 );
+
+const activePriceLimit = computed(() => {
+    const map = props.servicePriceLimits;
+    if (!map) return { min: 1, max: null, is_low_rating_capped: false, threshold: 30 };
+    const catId = form.category_id || selectedCategoryId.value;
+    const entry = (catId && map.by_category?.[catId]) ? map.by_category[catId] : map.default;
+    return {
+        min: entry?.min ?? 1,
+        max: entry?.max ?? null,
+        is_low_rating_capped: Boolean(entry?.is_low_rating_capped),
+        threshold: map.threshold ?? 30,
+    };
+});
 
 // ── #1 Price preview ─────────────────────────────────────────
 const pricePreview = computed(() => {
@@ -1866,13 +1881,14 @@ watch(selectedCategory, (cat) => {
                                         <input
                                             v-model.number="form.price"
                                             type="number"
-                                            min="1"
+                                            :min="activePriceLimit.min"
+                                            :max="activePriceLimit.max ?? 999999"
                                             class="sf-input"
                                             :class="{
                                                 'sf-input--err':
                                                     form.errors.price,
                                             }"
-                                            placeholder="500"
+                                            :placeholder="String(activePriceLimit.min)"
                                         />
                                         <Transition name="sf-preview-fade">
                                             <span
@@ -1885,6 +1901,13 @@ watch(selectedCategory, (cat) => {
                                     <p v-if="form.errors.price" class="sf-err">
                                         {{ form.errors.price }}
                                     </p>
+                                    <PriceLimitHint
+                                        v-if="servicePriceLimits"
+                                        :min="activePriceLimit.min"
+                                        :max="activePriceLimit.max"
+                                        :is-low-rating-capped="activePriceLimit.is_low_rating_capped"
+                                        :threshold="activePriceLimit.threshold"
+                                    />
                                     <IdolPayoutHint :price="form.price" />
                                 </div>
                                 <div class="sf-field">
@@ -1977,6 +2000,7 @@ watch(selectedCategory, (cat) => {
             :mode="remarksMode"
             :service-categories="serviceCategories"
             :service-time-units="serviceTimeUnits"
+            :service-price-limits="servicePriceLimits"
             @close="fixingService = null"
             @submitted="resyncSelectedCategory"
             @fixed="resyncSelectedCategory"

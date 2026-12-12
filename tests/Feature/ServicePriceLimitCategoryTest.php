@@ -332,3 +332,148 @@ test('service update validates price limit by category', function () {
 
     expect($service->fresh()->pendingChangeRequest)->not->toBeNull();
 });
+
+test('admin can set min_price on category limit and validates min <= max and low_rating >= min', function () {
+    $admin = createPriceLimitTestAdmin();
+    $category = ServiceCategory::create(['name' => ['ru' => 'Вокал', 'en' => 'Vocal'], 'sort_order' => 1]);
+
+    // min_price > max_price fails
+    $this->actingAs($admin, 'admin')
+        ->post(route('admin.services.price-limits.store'), [
+            'category_id' => $category->id,
+            'min_price' => 2000,
+            'max_price' => 1000,
+        ])
+        ->assertSessionHasErrors(['min_price']);
+
+    // low_rating_max_price < min_price fails
+    $this->actingAs($admin, 'admin')
+        ->post(route('admin.services.price-limits.store'), [
+            'category_id' => $category->id,
+            'min_price' => 500,
+            'max_price' => 2000,
+            'low_rating_max_price' => 300,
+        ])
+        ->assertSessionHasErrors(['low_rating_max_price']);
+
+    // Valid with min_price only
+    $this->actingAs($admin, 'admin')
+        ->post(route('admin.services.price-limits.store'), [
+            'category_id' => $category->id,
+            'min_price' => 300,
+            'max_price' => 2000,
+            'low_rating_max_price' => 800,
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    $limit = ServicePriceLimit::where('category_id', $category->id)->first();
+    expect($limit->min_price)->toBe(300)
+        ->and($limit->max_price)->toBe(2000)
+        ->and($limit->low_rating_max_price)->toBe(800);
+});
+
+test('global service price limits apply as fallback and category overrides them', function () {
+    $admin = createPriceLimitTestAdmin();
+    $catWithNoRow = ServiceCategory::create(['name' => ['ru' => 'Кино', 'en' => 'Cinema'], 'sort_order' => 1]);
+    $catWithOverride = ServiceCategory::create(['name' => ['ru' => 'Арт', 'en' => 'Art'], 'sort_order' => 2]);
+    $timeUnit = ServiceTimeUnit::create(['name' => ['ru' => 'час', 'en' => 'hour'], 'sort_order' => 1]);
+
+    $this->actingAs($admin, 'admin')
+        ->post(route('admin.services.price-limits.global'), [
+            'min_price' => 200,
+            'max_price' => 3000,
+            'low_rating_max_price' => 1000,
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    ServicePriceLimit::create([
+        'category_id' => $catWithOverride->id,
+        'min_price' => 500,
+        'max_price' => null,
+        'low_rating_max_price' => null,
+    ]);
+
+    $idol = User::factory()->create(['is_idol' => true, 'rating' => 60]);
+
+    // Global min blocks 150 in category without row
+    $this->actingAs($idol)->post(route('profile.services.store'), [
+        'name_ru' => 'Обсуждение фильма',
+        'category_id' => $catWithNoRow->id,
+        'time_unit_id' => $timeUnit->id,
+        'price' => 150,
+    ])->assertSessionHasErrors(['price']);
+
+    // Category min override blocks 400 in overridden category
+    $this->actingAs($idol)->post(route('profile.services.store'), [
+        'name_ru' => 'Портрет',
+        'category_id' => $catWithOverride->id,
+        'time_unit_id' => $timeUnit->id,
+        'price' => 400,
+    ])->assertSessionHasErrors(['price']);
+
+    // Global max still applies to overridden category where max_price is null
+    $this->actingAs($idol)->post(route('profile.services.store'), [
+        'name_ru' => 'Портрет',
+        'category_id' => $catWithOverride->id,
+        'time_unit_id' => $timeUnit->id,
+        'price' => 3500,
+    ])->assertSessionHasErrors(['price']);
+
+    // Valid price within overridden min and global max
+    $this->actingAs($idol)->post(route('profile.services.store'), [
+        'name_ru' => 'Портрет',
+        'category_id' => $catWithOverride->id,
+        'time_unit_id' => $timeUnit->id,
+        'price' => 1200,
+    ])->assertRedirect();
+});
+
+test('service fixChangeRequest enforces price limits including min_price', function () {
+    $category = ServiceCategory::create(['name' => ['ru' => 'Коучинг', 'en' => 'Coaching'], 'sort_order' => 1]);
+    $timeUnit = ServiceTimeUnit::create(['name' => ['ru' => 'час', 'en' => 'hour'], 'sort_order' => 1]);
+
+    ServicePriceLimit::create([
+        'category_id' => $category->id,
+        'min_price' => 300,
+        'max_price' => 1500,
+    ]);
+
+    $idol = User::factory()->create(['is_idol' => true, 'rating' => 60]);
+
+    $service = Service::create([
+        'user_id' => $idol->id,
+        'category_id' => $category->id,
+        'time_unit_id' => $timeUnit->id,
+        'name' => ['ru' => 'Коучинг'],
+        'price' => 800,
+        'is_active' => true,
+        'status' => 'approved',
+    ]);
+
+    \App\Models\ServiceChangeRequest::create([
+        'service_id' => $service->id,
+        'changed_fields' => ['price'],
+        'pending_price' => 1000,
+        'status' => 'has_remarks',
+        'flagged_fields' => ['price'],
+    ]);
+
+    // Below min_price
+    $this->actingAs($idol)->post(route('profile.services.fix-change-request', $service), [
+        'price' => 100,
+    ])->assertSessionHasErrors(['price']);
+
+    // Above max_price
+    $this->actingAs($idol)->post(route('profile.services.fix-change-request', $service), [
+        'price' => 2500,
+    ])->assertSessionHasErrors(['price']);
+
+    // Valid price
+    $this->actingAs($idol)->post(route('profile.services.fix-change-request', $service), [
+        'price' => 1100,
+    ])->assertRedirect();
+
+    expect($service->fresh()->pendingChangeRequest->pending_price)->toBe(1100);
+});

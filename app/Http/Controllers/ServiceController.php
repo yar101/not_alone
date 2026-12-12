@@ -4,13 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Conversation;
 use App\Models\IdolCategoryDescription;
-use App\Models\PlatformSetting;
 use App\Models\Service;
 use App\Models\ServiceCategory;
 use App\Models\ServiceChangeRequest;
-use App\Models\ServicePriceLimit;
 use App\Models\User;
 use App\Models\UserIdolTrial;
+use App\Services\PriceLimitService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,6 +19,8 @@ use Illuminate\Validation\ValidationException;
 
 class ServiceController extends Controller
 {
+    public function __construct(private PriceLimitService $priceLimitService) {}
+
     /**
      * JSON endpoint — returns full grouped-by-category services for a profile.
      * Used by the frontend to refresh on-the-fly via axios (same as ContentPackController::indexForProfile).
@@ -198,7 +199,7 @@ class ServiceController extends Controller
             ]);
         }
 
-        $this->validatePriceLimit($idol, $data['category_id'], $data['price']);
+        $this->priceLimitService->validateServicePrice($idol, (int) $data['category_id'], (int) $data['price']);
 
         Service::create([
             'name' => array_filter(['ru' => $data['name_ru'] ?? null, 'en' => $data['name_en'] ?? null]),
@@ -231,7 +232,7 @@ class ServiceController extends Controller
         $price = $data['price'] ?? $service->price;
 
         if (isset($data['price']) || isset($data['category_id'])) {
-            $this->validatePriceLimit($request->user(), $categoryId, $price);
+            $this->priceLimitService->validateServicePrice($request->user(), (int) $categoryId, (int) $price);
         }
 
         // Check if moderated fields actually changed
@@ -325,6 +326,12 @@ class ServiceController extends Controller
             'time_unit_id' => ['sometimes', 'integer', 'exists:service_time_units,id'],
             'price' => ['sometimes', 'integer', 'min:1', 'max:999999'],
         ]);
+
+        if (isset($data['price']) || isset($data['category_id'])) {
+            $effectiveCategoryId = (int) ($data['category_id'] ?? $cr->pending_category_id ?? $service->category_id);
+            $effectivePrice = (int) ($data['price'] ?? $cr->pending_price ?? $service->price);
+            $this->priceLimitService->validateServicePrice($request->user(), $effectiveCategoryId, $effectivePrice);
+        }
 
         $this->upsertChangeRequest($service, $data);
 
@@ -438,28 +445,5 @@ class ServiceController extends Controller
         }
 
         return back()->with('success', 'Отклоненные изменения скрыты.');
-    }
-
-    private function validatePriceLimit($idol, int $categoryId, int $price): void
-    {
-        $limit = ServicePriceLimit::where('category_id', $categoryId)->first();
-        if (! $limit) {
-            return;
-        }
-
-        $threshold = (float) PlatformSetting::get('rating_low_threshold', 30);
-        $rating = (float) ($idol->rating ?? 50);
-
-        if ($rating < $threshold && $limit->low_rating_max_price && $price > $limit->low_rating_max_price) {
-            throw ValidationException::withMessages([
-                'price' => "При вашем рейтинге цена не может превышать {$limit->low_rating_max_price} ₽ для данной категории.",
-            ]);
-        }
-
-        if ($limit->max_price && $price > $limit->max_price) {
-            throw ValidationException::withMessages([
-                'price' => "Цена услуги не может превышать {$limit->max_price} ₽ для данной категории.",
-            ]);
-        }
     }
 }

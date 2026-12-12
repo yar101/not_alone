@@ -32,7 +32,10 @@ use Inertia\Response;
 
 class UserProfileController extends Controller
 {
-    public function __construct(private \App\Services\UserProfileService $profileService) {}
+    public function __construct(
+        private \App\Services\UserProfileService $profileService,
+        private \App\Services\PriceLimitService $priceLimitService
+    ) {}
 
     public function show(User $user): Response
     {
@@ -176,6 +179,12 @@ class UserProfileController extends Controller
                 ])),
                 'services'
             ),
+            'servicePriceLimits' => Inertia::defer(
+                fn () => (auth()->id() === $user->id && $user->is_idol)
+                    ? $this->priceLimitService->getServiceLimitsForIdol($user)
+                    : null,
+                'services'
+            ),
 
             // Deferred group "content" — content packs
             'contentPacks' => Inertia::defer(function () use ($user) {
@@ -217,6 +226,12 @@ class UserProfileController extends Controller
                     ->pluck('content_pack_id')
                     ->toArray();
             }, 'content'),
+            'contentPackPriceLimits' => Inertia::defer(
+                fn () => (auth()->id() === $user->id && $user->is_idol)
+                    ? $this->priceLimitService->resolveContentPackLimits($user)
+                    : null,
+                'content'
+            ),
 
             'donations' => Inertia::defer(function () use ($user) {
                 $authId = auth()->id();

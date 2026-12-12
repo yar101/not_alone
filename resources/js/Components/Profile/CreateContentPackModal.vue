@@ -3,13 +3,22 @@ import { ref, reactive, computed } from 'vue';
 import axios from 'axios';
 import SiteModal from '@/Components/Site/SiteModal.vue';
 import IdolPayoutHint from '@/Components/Common/IdolPayoutHint.vue';
+import PriceLimitHint from '@/Components/Common/PriceLimitHint.vue';
 import { useTranslations } from '@/composables/useTranslations';
 
 const { __ } = useTranslations();
 
 const props = defineProps({
     show: { type: Boolean, default: false },
+    priceLimits: { default: null },
 });
+
+const effectiveLimits = computed(() => ({
+    min: props.priceLimits?.min ?? 1,
+    max: props.priceLimits?.max ?? 999999,
+    isLowRatingCapped: Boolean(props.priceLimits?.is_low_rating_capped),
+    threshold: props.priceLimits?.threshold ?? 30,
+}));
 const emit = defineEmits(['close', 'created']);
 
 const MAX_FILES         = 50;
@@ -98,7 +107,12 @@ async function submit() {
     
     // Client-side validation
     if (!form.title.trim()) { errors.value.title = __('pack.error.title'); }
-    if (!form.price || Number(form.price) < 1) { errors.value.price = __('pack.error.price'); }
+    const priceNum = Number(form.price);
+    if (!form.price || Number.isNaN(priceNum) || priceNum < effectiveLimits.value.min || priceNum > effectiveLimits.value.max) {
+        errors.value.price = props.priceLimits
+            ? __('pack.error.price_range', { min: effectiveLimits.value.min, max: effectiveLimits.value.max })
+            : __('pack.error.price');
+    }
     
     if (!photos.value.length) { 
         errors.value.photos = __('pack.error.no_photos'); 
@@ -202,11 +216,18 @@ async function submit() {
                     class="cpm-input"
                     :class="{ 'cpm-input--error': errors.price }"
                     type="number"
-                    min="1"
-                    max="999999"
-                    placeholder="500"
+                    :min="effectiveLimits.min"
+                    :max="effectiveLimits.max"
+                    :placeholder="String(effectiveLimits.min)"
                 />
                 <span v-if="errors.price" class="cpm-err">{{ errors.price }}</span>
+                <PriceLimitHint
+                    v-if="priceLimits"
+                    :min="effectiveLimits.min"
+                    :max="effectiveLimits.max"
+                    :is-low-rating-capped="effectiveLimits.isLowRatingCapped"
+                    :threshold="effectiveLimits.threshold"
+                />
                 <IdolPayoutHint :price="form.price" />
             </div>
 

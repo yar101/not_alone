@@ -876,5 +876,10 @@
     "gallery.new_packs": "New packs",
     "gallery.all_photos": "All photos",
     "common.payout_hint_prefix": "You will receive:",
-    "common.payout_hint_suffix": "after fees"
+    "common.payout_hint_suffix": "after fees",
+    "common.price_limit_range": "Allowed price: :min to :max",
+    "common.price_limit_min": "Minimum price: :min",
+    "common.price_limit_max": "Maximum price: :max",
+    "common.price_limit_low_rating": "(limit for rating < :threshold)",
+    "pack.error.price_range": "Price must be between :min and :max ₽."
 }

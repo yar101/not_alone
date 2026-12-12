@@ -693,6 +693,12 @@ onUnmounted(() => {
                                     <span>Запросы изменений</span>
                                     <span v-if="pendingContentPackChangesCount > 0" class="text-[10px] bg-admin-primary text-white px-1.5 rounded-full">{{ pendingContentPackChangesCount }}</span>
                                 </Link>
+                                <Link
+                                    :href="route('admin.content-packs.price-limits.index')"
+                                    :class="sublinkClass(route().current('admin.content-packs.price-limits.*'))"
+                                >
+                                    Лимиты цен
+                                </Link>
                             </div>
                         </div>
 

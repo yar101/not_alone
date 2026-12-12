@@ -54,9 +54,11 @@ const props = defineProps({
     services: { default: null },
     serviceCategories: { default: null },
     serviceTimeUnits: { default: null },
+    servicePriceLimits: { default: null },
     isBlockedByIdol: { type: Boolean, default: false },
     isFollowing: { type: Boolean, default: false },
     contentPacks: { default: null },
+    contentPackPriceLimits: { default: null },
     purchasedPackIds: { default: () => [] },
     donations: { default: null },
     platformFeePercent: { type: Number, default: 10 },
@@ -802,6 +804,9 @@ onMounted(async () => {
                                             :service-time-units="
                                                 serviceTimeUnits
                                             "
+                                            :service-price-limits="
+                                                servicePriceLimits
+                                            "
                                             :is-owner="isOwner"
                                             :is-idol="isIdol"
                                             :profile-user="profileUser"
@@ -840,6 +845,7 @@ onMounted(async () => {
                             <div v-else key="content" class="tab-panel">
                                 <ProfileContent
                                     :content-packs="contentPacks"
+                                    :content-pack-price-limits="contentPackPriceLimits"
                                     :purchased-pack-ids="purchasedPackIds"
                                     :is-owner="isOwner"
                                     :is-idol="isIdol"

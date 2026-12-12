@@ -1137,5 +1137,10 @@
     "gallery.new_packs": "Новые паки",
     "gallery.all_photos": "Все фото",
     "common.payout_hint_prefix": "Вы получите:",
-    "common.payout_hint_suffix": "с учётом комиссий"
+    "common.payout_hint_suffix": "с учётом комиссий",
+    "common.price_limit_range": "Допустимая цена: от :min до :max",
+    "common.price_limit_min": "Минимальная цена: от :min",
+    "common.price_limit_max": "Максимальная цена: до :max",
+    "common.price_limit_low_rating": "(лимит для рейтинга < :threshold)",
+    "pack.error.price_range": "Цена должна быть от :min до :max ₽."
 }

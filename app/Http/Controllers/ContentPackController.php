@@ -9,6 +9,7 @@ use App\Models\ContentPackPhoto;
 use App\Models\PlatformSetting;
 use App\Models\User;
 use App\Services\ContentPackService;
+use App\Services\PriceLimitService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,13 +18,19 @@ use Illuminate\Support\Facades\Storage;
 
 class ContentPackController extends Controller
 {
-    public function __construct(private ContentPackService $contentPackService) {}
+    public function __construct(
+        private ContentPackService $contentPackService,
+        private PriceLimitService $priceLimitService
+    ) {}
 
     private function priceLimits(): array
     {
+        $limits = $this->priceLimitService->resolveContentPackLimits(auth()->user());
+
         return [
-            'min' => (int) PlatformSetting::get('content_pack_price_min', 100),
-            'max' => (int) PlatformSetting::get('content_pack_price_max', 10000),
+            'min' => $limits['min'],
+            'max' => $limits['max'],
+            'is_low_rating_capped' => $limits['is_low_rating_capped'],
         ];
     }
 
@@ -54,7 +61,9 @@ class ContentPackController extends Controller
             'cover_index' => ['required', 'integer', 'min:0', 'max:'.$maxIndex],
         ], [
             'price.min' => "Цена слишком низкая, минимум {$limits['min']} ₽",
-            'price.max' => "Цена слишком высокая, максимум {$limits['max']} ₽",
+            'price.max' => $limits['is_low_rating_capped']
+                ? "При вашем рейтинге цена контент-пака не может превышать {$limits['max']} ₽"
+                : "Цена слишком высокая, максимум {$limits['max']} ₽",
             'cover_index.max' => 'Обложка должна указывать на одно из загружаемых фото',
         ]);
 
@@ -143,7 +152,9 @@ class ContentPackController extends Controller
 
         $data = $request->validate($rules, [
             'price.min' => "Цена слишком низкая, минимум {$limits['min']} ₽",
-            'price.max' => "Цена слишком высокая, максимум {$limits['max']} ₽",
+            'price.max' => $limits['is_low_rating_capped']
+                ? "При вашем рейтинге цена контент-пака не может превышать {$limits['max']} ₽"
+                : "Цена слишком высокая, максимум {$limits['max']} ₽",
         ]);
 
         $updateFields = [];
@@ -227,7 +238,9 @@ class ContentPackController extends Controller
             ['price' => ['required', 'integer', 'min:'.$limits['min'], 'max:'.$limits['max']]],
             [
                 'price.min' => "Цена слишком низкая, минимум {$limits['min']} ₽",
-                'price.max' => "Цена слишком высокая, максимум {$limits['max']} ₽",
+                'price.max' => $limits['is_low_rating_capped']
+                    ? "При вашем рейтинге цена контент-пака не может превышать {$limits['max']} ₽"
+                    : "Цена слишком высокая, максимум {$limits['max']} ₽",
             ]
         );
 
@@ -317,7 +330,9 @@ class ContentPackController extends Controller
 
         $data = $request->validate($rules, [
             'price.min' => "Цена слишком низкая, минимум {$limits['min']} ₽",
-            'price.max' => "Цена слишком высокая, максимум {$limits['max']} ₽",
+            'price.max' => $limits['is_low_rating_capped']
+                ? "При вашем рейтинге цена контент-пака не может превышать {$limits['max']} ₽"
+                : "Цена слишком высокая, максимум {$limits['max']} ₽",
         ]);
 
         // upsertChangeRequest queries DB fresh each call, so safe to call per field

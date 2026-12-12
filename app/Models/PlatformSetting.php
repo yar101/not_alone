@@ -28,6 +28,12 @@ class PlatformSetting extends Model
         static::updateOrCreate(['key' => $key], ['value' => (string) $value]);
     }
 
+    public static function remove(string $key): void
+    {
+        static::where('key', $key)->delete();
+        \Illuminate\Support\Facades\Cache::forget("setting_{$key}");
+    }
+
     protected static function booted()
     {
         $clearCache = fn ($model) => \Illuminate\Support\Facades\Cache::forget("setting_{$model->key}");
