@@ -16,34 +16,34 @@ use App\Services\AgentReportService;
 use Illuminate\Support\Facades\Artisan;
 
 beforeEach(function () {
-    config()->set('services.mandarin.is_sandbox', true);
-    config()->set('services.mandarin.webhook_secret', 'test-secret-key-12345');
+    config()->set('services.payment_gateway.payanyway.is_sandbox', true);
+    config()->set('services.payment_gateway.webhook_secret', 'test-secret-key-12345');
 });
 
-test('mandarin webhook rejects invalid signature or expired timestamp', function () {
-    $response = $this->postJson('/api/webhooks/mandarin', [
+test('payment webhook rejects invalid signature or expired timestamp', function () {
+    $response = $this->postJson('/api/webhooks/payments', [
         'event_id' => 'evt_test_1',
         'event' => 'invoice.paid',
     ], [
-        'X-Mandarin-Signature' => 'invalid-sig',
-        'X-Mandarin-Timestamp' => (string) now()->timestamp,
+        'X-Signature' => 'invalid-sig',
+        'X-Timestamp' => (string) now()->timestamp,
     ]);
 
     $response->assertStatus(400);
 
     // Expired timestamp (> 300s)
-    $responseExpired = $this->postJson('/api/webhooks/mandarin', [
+    $responseExpired = $this->postJson('/api/webhooks/payments', [
         'event_id' => 'evt_test_2',
         'event' => 'invoice.paid',
     ], [
-        'X-Mandarin-Signature' => 'test-signature',
-        'X-Mandarin-Timestamp' => (string) now()->subMinutes(10)->timestamp,
+        'X-Signature' => 'test-signature',
+        'X-Timestamp' => (string) now()->subMinutes(10)->timestamp,
     ]);
 
     $responseExpired->assertStatus(400);
 });
 
-test('mandarin webhook processes invoice.paid and credits customer blue coins', function () {
+test('payment webhook processes invoice.paid and credits customer blue coins', function () {
     $customer = User::factory()->create(['is_idol' => false]);
     $wallet = Wallet::firstOrCreate(['user_id' => $customer->id], ['currency' => 'RUB']);
     $wallet->balance = 50.00;
@@ -55,14 +55,14 @@ test('mandarin webhook processes invoice.paid and credits customer blue coins', 
         'data' => [
             'customer_id' => $customer->id,
             'amount' => 500.00,
-            'operation_id' => 'op_mandarin_123',
+            'operation_id' => 'op_paw_123',
             'payment_method' => 'sbp',
         ],
     ];
 
-    $response = $this->postJson('/api/webhooks/mandarin', $payload, [
-        'X-Mandarin-Signature' => 'test-signature',
-        'X-Mandarin-Timestamp' => (string) now()->timestamp,
+    $response = $this->postJson('/api/webhooks/payments', $payload, [
+        'X-Signature' => 'test-signature',
+        'X-Timestamp' => (string) now()->timestamp,
     ]);
 
     $response->assertStatus(200)
@@ -86,7 +86,7 @@ test('mandarin webhook processes invoice.paid and credits customer blue coins', 
         ->and($tx->metadata['fiscal_receipt_type'])->toBe('54_fz_advance');
 });
 
-test('mandarin webhook enforces idempotency and skips duplicate event_id', function () {
+test('payment webhook enforces idempotency and skips duplicate event_id', function () {
     $customer = User::factory()->create(['is_idol' => false]);
     $wallet = Wallet::firstOrCreate(['user_id' => $customer->id], ['currency' => 'RUB']);
     $wallet->balance = 100.00;
@@ -102,9 +102,9 @@ test('mandarin webhook enforces idempotency and skips duplicate event_id', funct
     ];
 
     // First delivery
-    $r1 = $this->postJson('/api/webhooks/mandarin', $payload, [
-        'X-Mandarin-Signature' => 'test-signature',
-        'X-Mandarin-Timestamp' => (string) now()->timestamp,
+    $r1 = $this->postJson('/api/webhooks/payments', $payload, [
+        'X-Signature' => 'test-signature',
+        'X-Timestamp' => (string) now()->timestamp,
     ]);
     $r1->assertStatus(200)->assertJson(['status' => 'success']);
 
@@ -112,9 +112,9 @@ test('mandarin webhook enforces idempotency and skips duplicate event_id', funct
     expect((float) $wallet->balance)->toBe(400.00);
 
     // Second delivery (duplicate event)
-    $r2 = $this->postJson('/api/webhooks/mandarin', $payload, [
-        'X-Mandarin-Signature' => 'test-signature',
-        'X-Mandarin-Timestamp' => (string) now()->timestamp,
+    $r2 = $this->postJson('/api/webhooks/payments', $payload, [
+        'X-Signature' => 'test-signature',
+        'X-Timestamp' => (string) now()->timestamp,
     ]);
     $r2->assertStatus(200)->assertJson(['status' => 'already_processed']);
 
@@ -123,7 +123,7 @@ test('mandarin webhook enforces idempotency and skips duplicate event_id', funct
     expect((float) $wallet->balance)->toBe(400.00);
 });
 
-test('mandarin webhook self_employed.bound marks idol tax status verified', function () {
+test('payment webhook self_employed.bound marks idol tax status verified', function () {
     $idol = User::factory()->create([
         'is_idol' => true,
         'tax_status' => 'none',
@@ -142,9 +142,9 @@ test('mandarin webhook self_employed.bound marks idol tax status verified', func
         ],
     ];
 
-    $response = $this->postJson('/api/webhooks/mandarin', $payload, [
-        'X-Mandarin-Signature' => 'test-signature',
-        'X-Mandarin-Timestamp' => (string) now()->timestamp,
+    $response = $this->postJson('/api/webhooks/payments', $payload, [
+        'X-Signature' => 'test-signature',
+        'X-Timestamp' => (string) now()->timestamp,
     ]);
 
     $response->assertStatus(200);

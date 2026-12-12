@@ -356,9 +356,14 @@ class WalletService
         $servicePrice = round($servicePrice, 2);
         $serviceFee = round($serviceFee, 2);
         $idolFeeCovered = round(max(0.0, $idolFeeCovered), 2);
-        $holdAmount = (float) bcadd((string) $servicePrice, (string) $idolFeeCovered, 2);
+        // Замораживаем тело заказа + покрытие комиссий + сервисный сбор в held_balance до Closed (54-ФЗ / 100% возврат при отмене)
+        $holdAmount = (float) bcadd(
+            bcadd((string) $servicePrice, (string) $idolFeeCovered, 2),
+            (string) $serviceFee,
+            2
+        );
 
-        $totalRequired = (float) bcadd((string) $holdAmount, (string) $serviceFee, 2);
+        $totalRequired = $holdAmount;
         $wallet = $this->getOrCreateWallet($customer);
 
         return DB::transaction(function () use ($customer, $order, $servicePrice, $serviceFee, $feePercent, $idolFeeCovered, $holdAmount, $totalRequired, $wallet) {
@@ -374,40 +379,7 @@ class WalletService
                 );
             }
 
-            // 1. Charge non-refundable customer service fee if > 0
-            $feeTx = null;
-            if ($serviceFee > 0) {
-                $balBeforeFee = (float) $lockedWallet->balance;
-                $balAfterFee = (float) bcsub((string) $balBeforeFee, (string) $serviceFee, 2);
-
-                $lockedWallet->forceFill(['balance' => $balAfterFee])->save();
-
-                $feeTx = WalletTransaction::create([
-                    'wallet_id' => $lockedWallet->id,
-                    'user_id' => $customer->id,
-                    'type' => WalletTransactionType::CustomerServiceFee,
-                    'currency' => 'blue',
-                    'amount' => -$serviceFee,
-                    'balance_before' => $balBeforeFee,
-                    'balance_after' => $balAfterFee,
-                    'held_balance_before' => (float) $lockedWallet->held_balance,
-                    'held_balance_after' => (float) $lockedWallet->held_balance,
-                    'status' => WalletTransactionStatus::Completed,
-                    'reference_type' => Order::class,
-                    'reference_id' => $order->id,
-                    'idempotency_key' => "cust_fee_order_{$order->id}",
-                    'description' => "Сервисный сбор по заказу #{$order->id} ({$feePercent}%)",
-                    'metadata' => [
-                        'order_id' => $order->id,
-                        'service_price' => $servicePrice,
-                        'fee_percent' => $feePercent,
-                        'fee_amount' => $serviceFee,
-                        'idol_fee_covered' => $idolFeeCovered,
-                    ],
-                ]);
-            }
-
-            // 2. Hold service price + covered fee in escrow
+            // Hold service price + covered fee + customer service fee in escrow until Closed
             $holdTx = null;
             if ($holdAmount > 0) {
                 $balBeforeHold = (float) $lockedWallet->balance;
@@ -444,6 +416,8 @@ class WalletService
                         'order_id' => $order->id,
                         'service_price' => $servicePrice,
                         'idol_fee_covered' => $idolFeeCovered,
+                        'customer_service_fee' => $serviceFee,
+                        'customer_service_fee_percent' => $feePercent,
                         'held_amount' => $holdAmount,
                         'fee_covered_platform' => (bool) $order->fee_covered_platform,
                         'fee_covered_withdrawal' => (bool) $order->fee_covered_withdrawal,
@@ -451,7 +425,7 @@ class WalletService
                 ]);
             }
 
-            return ['fee_transaction' => $feeTx, 'hold_transaction' => $holdTx];
+            return ['fee_transaction' => null, 'hold_transaction' => $holdTx];
         });
     }
 
@@ -566,17 +540,48 @@ class WalletService
                 ],
             ]);
 
-            // 2. Calculate fee and payout
-            // Двойная запись: payout-строка пишет валовую сумму (`amount` = gross, `held_balance_after` = до + gross),
-            // фактически `pink_held` получает net; строка `PlatformFee` (−fee) замыкает цепочку, её `held_balance_after`
-            // равно фактическому состоянию кошелька. Строки нельзя читать поодиночке — только цепочкой по
-            // `idempotency_key` `order_payout_*` + `platform_fee_*`.
+            // 2. Calculate fee and payout on service gross (excluding deferred customer_service_fee)
+            $holdMeta = $holdTx->metadata ?? [];
+            $customerServiceFee = (float) ($holdMeta['customer_service_fee'] ?? 0.0);
+            $customerFeePercent = (float) ($holdMeta['customer_service_fee_percent'] ?? $lockedOrder->customer_service_fee_percent ?? 0.0);
+            $serviceGrossAmount = max(0.00, (float) bcsub((string) $heldAmount, (string) $customerServiceFee, 2));
+
             $feePercent = $platformFeePercent ?? (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 5.0));
-            $feeAmount = $this->roundFee($heldAmount, $feePercent);
-            $netPayout = (float) bcsub((string) $heldAmount, (string) $feeAmount, 2);
+            $feeAmount = $this->roundFee($serviceGrossAmount, $feePercent);
+            $netPayout = (float) bcsub((string) $serviceGrossAmount, (string) $feeAmount, 2);
 
             $windowMinutes = (int) PlatformSetting::get('order_dispute_window_minutes', 60);
             $heldUntil = now()->addMinutes($windowMinutes);
+
+            // Record deferred CustomerServiceFee as Pending until Closed
+            if ($customerServiceFee > 0) {
+                $existingCustFee = WalletTransaction::where('idempotency_key', "cust_fee_order_{$lockedOrder->id}")->first();
+                if (! $existingCustFee) {
+                    WalletTransaction::create([
+                        'wallet_id' => $lockedCustWallet->id,
+                        'user_id' => $lockedOrder->customer_id,
+                        'type' => WalletTransactionType::CustomerServiceFee,
+                        'currency' => 'blue',
+                        'amount' => -$customerServiceFee,
+                        'balance_before' => $lockedCustWallet->balance,
+                        'balance_after' => $lockedCustWallet->balance,
+                        'held_balance_before' => $custHeldAfter,
+                        'held_balance_after' => $custHeldAfter,
+                        'status' => WalletTransactionStatus::Pending,
+                        'reference_type' => Order::class,
+                        'reference_id' => $lockedOrder->id,
+                        'idempotency_key' => "cust_fee_order_{$lockedOrder->id}",
+                        'description' => "Сервисный сбор по заказу #{$lockedOrder->id} ({$customerFeePercent}%)",
+                        'metadata' => [
+                            'order_id' => $lockedOrder->id,
+                            'service_price' => (float) ($holdMeta['service_price'] ?? $lockedOrder->total_price),
+                            'fee_percent' => $customerFeePercent,
+                            'fee_amount' => $customerServiceFee,
+                            'held' => true,
+                        ],
+                    ]);
+                }
+            }
 
             // 3. Credit net payout into idol's pink_held_balance (held during dispute window)
             $idolPinkBalBefore = (float) $lockedIdolWallet->pink_balance;
@@ -590,11 +595,11 @@ class WalletService
                 'user_id' => $lockedOrder->idol_id,
                 'type' => WalletTransactionType::OrderPayout,
                 'currency' => 'pink',
-                'amount' => $heldAmount,
+                'amount' => $serviceGrossAmount,
                 'balance_before' => $idolPinkBalBefore,
                 'balance_after' => $idolPinkBalBefore,
                 'held_balance_before' => $idolPinkHeldBefore,
-                'held_balance_after' => (float) bcadd((string) $idolPinkHeldBefore, (string) $heldAmount, 2),
+                'held_balance_after' => (float) bcadd((string) $idolPinkHeldBefore, (string) $serviceGrossAmount, 2),
                 'status' => WalletTransactionStatus::Pending,
                 'reference_type' => Order::class,
                 'reference_id' => $lockedOrder->id,
@@ -602,7 +607,7 @@ class WalletService
                 'description' => "Оплата за заказ #{$lockedOrder->id} (холд)",
                 'metadata' => [
                     'order_id' => $lockedOrder->id,
-                    'gross_amount' => $heldAmount,
+                    'gross_amount' => $serviceGrossAmount,
                     'fee_percent' => $feePercent,
                     'fee_amount' => $feeAmount,
                     'net_payout' => $netPayout,
@@ -621,7 +626,7 @@ class WalletService
                     'amount' => -$feeAmount,
                     'balance_before' => $idolPinkBalBefore,
                     'balance_after' => $idolPinkBalBefore,
-                    'held_balance_before' => (float) bcadd((string) $idolPinkHeldBefore, (string) $heldAmount, 2),
+                    'held_balance_before' => (float) bcadd((string) $idolPinkHeldBefore, (string) $serviceGrossAmount, 2),
                     'held_balance_after' => $idolPinkHeldAfter,
                     'status' => WalletTransactionStatus::Pending,
                     'reference_type' => Order::class,
@@ -631,7 +636,7 @@ class WalletService
                     'metadata' => [
                         'order_id' => $lockedOrder->id,
                         'fee_percent' => $feePercent,
-                        'gross_amount' => $heldAmount,
+                        'gross_amount' => $serviceGrossAmount,
                         'held' => true,
                     ],
                 ]);
@@ -775,6 +780,23 @@ class WalletService
                 ]);
             }
 
+            // Recognize deferred CustomerServiceFee at Closed (54-FZ / КУДиР)
+            $custFeeTx = WalletTransaction::where('reference_type', Order::class)
+                ->where('reference_id', $lockedOrder->id)
+                ->where('type', WalletTransactionType::CustomerServiceFee)
+                ->where('status', WalletTransactionStatus::Pending)
+                ->first();
+
+            if ($custFeeTx) {
+                $custFeeMeta = $custFeeTx->metadata ?? [];
+                $custFeeMeta['held'] = false;
+                $custFeeMeta['recognized_at'] = now()->toISOString();
+                $custFeeTx->update([
+                    'status' => WalletTransactionStatus::Completed,
+                    'metadata' => $custFeeMeta,
+                ]);
+            }
+
             $lockedOrder->forceFill([
                 'payout_released_at' => now(),
                 'status' => OrderStatus::Closed,
@@ -793,18 +815,24 @@ class WalletService
                     $lockedOrder->idol?->notify(new IdolPayoutReleasedNotification($lockedOrder, $netPayout));
                     $this->safeBroadcast(new NewNotification('private', $lockedOrder->idol_id));
 
-                    // Автофискализация чека самозанятого по 422-ФЗ в ФНС («Мой налог»)
+                    // Автофискализация чека самозанятого по 422-ФЗ в ФНС («Мой налог») + проверка статуса НПД
                     if ($lockedOrder->idol?->isSelfEmployedVerified() && $lockedOrder->idol->inn) {
                         try {
-                            $gateway = app(\App\Contracts\MandarinGatewayInterface::class);
-                            $receipt = $gateway->registerSelfEmployedReceipt(
-                                $lockedOrder->idol->inn,
-                                $grossAmount,
-                                "Оказание услуг по заказу #{$lockedOrder->id}",
-                                $lockedOrder->customer?->email,
-                                "order_{$lockedOrder->id}"
-                            );
-                            Log::channel('payments')->info("Registered 422-FZ receipt for order #{$lockedOrder->id}", $receipt);
+                            $gateway = app(\App\Contracts\PaymentGatewayInterface::class);
+                            $npdActive = app(TaxStatusGuardService::class)->verifyAndSyncBeforeOperation($lockedOrder->idol, $gateway);
+
+                            if ($npdActive) {
+                                $receipt = $gateway->registerSelfEmployedReceipt(
+                                    $lockedOrder->idol->inn,
+                                    $grossAmount,
+                                    "Оказание услуг по заказу #{$lockedOrder->id}",
+                                    $lockedOrder->customer?->email,
+                                    "order_{$lockedOrder->id}"
+                                );
+                                Log::channel('payments')->info("Registered 422-FZ receipt for order #{$lockedOrder->id}", $receipt);
+                            } else {
+                                Log::channel('payments')->warning("Skipped 422-FZ receipt for order #{$lockedOrder->id}: idol #{$lockedOrder->idol_id} lost NPD status or exceeded 2.4M limit");
+                            }
                         } catch (\Throwable $e) {
                             Log::channel('payments')->error("Failed to register 422-FZ receipt for order #{$lockedOrder->id}: {$e->getMessage()}");
                         }
@@ -945,6 +973,22 @@ class WalletService
                             $feeTx->update([
                                 'status' => WalletTransactionStatus::Cancelled,
                                 'metadata' => $feeMeta,
+                            ]);
+                        }
+
+                        // Cancel deferred CustomerServiceFee if pending
+                        $custFeeTx = WalletTransaction::where('reference_type', Order::class)
+                            ->where('reference_id', $lockedOrder->id)
+                            ->where('type', WalletTransactionType::CustomerServiceFee)
+                            ->where('status', WalletTransactionStatus::Pending)
+                            ->first();
+                        if ($custFeeTx) {
+                            $custFeeMeta = $custFeeTx->metadata ?? [];
+                            $custFeeMeta['refunded'] = true;
+                            $custFeeMeta['held'] = false;
+                            $custFeeTx->update([
+                                'status' => WalletTransactionStatus::Cancelled,
+                                'metadata' => $custFeeMeta,
                             ]);
                         }
 
@@ -1098,6 +1142,10 @@ class WalletService
 
         $isMock = app()->environment('local', 'testing') || (config('services.payments.mock_purchases', false) && ! app()->environment('production'));
         $price = (float) ($pack->price ?? 0);
+
+        if ($price > 0) {
+            app(TaxStatusGuardService::class)->ensureIdolCanEarn($pack->user);
+        }
 
         try {
             return DB::transaction(function () use ($buyer, $pack, $price, $isMock, $platformFeePercent, $feeCoveredPlatform, $feeCoveredWithdrawal) {

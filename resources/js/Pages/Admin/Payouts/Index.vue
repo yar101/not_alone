@@ -323,7 +323,7 @@ function reconcileTransaction(tx) {
                     {{ autoEnabled ? 'Автовыплаты в Пн 06:00 UTC' : 'Крон формирует драфт-реестр' }}
                 </div>
                 <div class="text-[11px] text-zinc-500 mt-1">
-                    Mandarin BaaS Номинальный счёт
+                    PayAnyWay / СБП (НКО «МОНЕТА»)
                 </div>
             </div>
         </div>
@@ -827,7 +827,7 @@ function reconcileTransaction(tx) {
                                 v-model.number="customAmount"
                                 type="number"
                                 step="0.01"
-                                min="1"
+                                :min="Number(preview.manual_min_amount ?? 100)"
                                 :max="Number(selectedIdol.available_for_payout)"
                                 placeholder="Например: 1500.00"
                                 class="w-full h-9 pl-3 pr-8 rounded-lg border border-zinc-800 bg-zinc-950 text-xs font-mono text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-violet-500"
@@ -864,7 +864,7 @@ function reconcileTransaction(tx) {
                 </div>
 
                 <div class="text-[11px] text-zinc-500 pt-1">
-                    Средства будут мгновенно переведены через Mandarin BaaS по номеру СБП с автоматической регистрацией чека в ФНС («Мой налог»).
+                    Средства будут мгновенно переведены через платёжный шлюз по номеру СБП (при подключённом модуле НПД — с регистрацией чека в ФНС «Мой налог»). Минимальная сумма: {{ formatMoney(preview.manual_min_amount ?? 100) }} ₽ (учитывайте возможную фиксированную комиссию шлюза за перевод).
                 </div>
 
                 <div class="flex items-center justify-end gap-2 pt-3 border-t border-zinc-800">
@@ -902,7 +902,7 @@ function reconcileTransaction(tx) {
                 </div>
 
                 <p class="text-zinc-500">
-                    Операция необратима: средства будут списаны с балансов айдолов и отправлены в банк через Mandarin BaaS.
+                    Операция необратима: средства будут списаны с балансов айдолов и отправлены по СБП через платёжный шлюз.
                 </p>
 
                 <div class="flex items-center justify-end gap-2 pt-3 border-t border-zinc-800">

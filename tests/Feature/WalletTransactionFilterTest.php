@@ -96,7 +96,7 @@ it('holds filter shows only hold lifecycle rows, not refunds or fees', function 
 
     expect($ordersTypes)->toContain('order_hold')
         ->and($ordersTypes)->toContain('order_refund')
-        ->and($ordersTypes)->toContain('customer_service_fee');
+        ->and($ordersTypes)->not->toContain('customer_service_fee');
 });
 
 it('holds filter keeps pending payout but drops completed payout and platform fee', function () {

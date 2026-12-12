@@ -5,7 +5,7 @@ namespace App\Exceptions;
 use RuntimeException;
 use Throwable;
 
-class MandarinGatewayException extends RuntimeException
+class PaymentGatewayException extends RuntimeException
 {
     /**
      * @var array<string, mixed>|null
@@ -16,7 +16,7 @@ class MandarinGatewayException extends RuntimeException
      * @param  array<string, mixed>|null  $responsePayload
      */
     public function __construct(
-        string $message = 'Ошибка взаимодействия с платёжным шлюзом Mandarin',
+        string $message = 'Ошибка взаимодействия с платёжным шлюзом',
         int $code = 502,
         ?array $responsePayload = null,
         ?Throwable $previous = null

@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Contracts\MandarinGatewayInterface;
+use App\Contracts\PaymentGatewayInterface;
 use App\Enums\OrderStatus;
 use App\Enums\WalletTransactionStatus;
 use App\Enums\WalletTransactionType;
@@ -25,7 +25,7 @@ class WalletController extends Controller
 {
     public function __construct(
         private WalletService $walletService,
-        private MandarinGatewayInterface $mandarinGateway
+        private PaymentGatewayInterface $paymentGateway
     ) {}
 
     public function show(Request $request): Response
@@ -475,7 +475,7 @@ class WalletController extends Controller
                 idempotencyKey: $idempotencyKey,
                 description: 'Вывод средств по СБП',
                 metadata: [
-                    'gateway' => 'mandarin',
+                    'gateway' => config('services.payment_gateway.driver', 'payanyway'),
                     'method' => 'sbp',
                     'payout_phone' => $user->payout_phone,
                     'sbp_bank_id' => $user->sbp_bank_id,
@@ -565,7 +565,7 @@ class WalletController extends Controller
             $feeAmount = $this->walletService->roundFee((float) $pack->coins, $feePercent);
             $totalPaidRub = (float) bcadd((string) $pack->coins, (string) $feeAmount, 2);
 
-            $invoice = $this->mandarinGateway->createTopUpInvoice(
+            $invoice = $this->paymentGateway->createTopUpInvoice(
                 $user,
                 (float) $pack->coins,
                 route('wallet.show'),
@@ -587,7 +587,7 @@ class WalletController extends Controller
                     'fee_percent' => $feePercent,
                     'fee_amount' => $feeAmount,
                     'total_paid_rub' => $totalPaidRub,
-                    'gateway' => 'mandarin',
+                    'gateway' => config('services.payment_gateway.driver', 'payanyway'),
                     'gateway_operation_id' => $invoice['id'] ?? null,
                 ],
                 applyFee: false

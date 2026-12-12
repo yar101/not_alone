@@ -8,7 +8,7 @@ use Illuminate\Database\Seeder;
 class CoinPackSeeder extends Seeder
 {
     /**
-     * Seed approved Mandarin BaaS coin packs.
+     * Seed approved coin packs.
      */
     public function run(): void
     {

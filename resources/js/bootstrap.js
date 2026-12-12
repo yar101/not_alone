@@ -13,6 +13,9 @@ if (typeof window !== 'undefined') {
             if ((status === 422 || status === 403) && (data?.message === 'user_banned' || data?.error === 'user_banned')) {
                 window.dispatchEvent(new CustomEvent('notalone:user-banned'));
             }
+            if (status === 422 && data?.error_code === 'idol_npd_unavailable') {
+                window.dispatchEvent(new CustomEvent('notalone:idol-npd-unavailable', { detail: data }));
+            }
             return Promise.reject(error);
         }
     );

@@ -19,7 +19,7 @@ beforeEach(function () {
     $this->seed(CoinPackSeeder::class);
 });
 
-test('visible coin packs return exactly 4 approved Mandarin BaaS packages', function () {
+test('visible coin packs return exactly 4 approved packages', function () {
     $packs = CoinPack::visible()->get();
 
     expect($packs)->toHaveCount(4);
@@ -33,7 +33,7 @@ test('visible coin packs return exactly 4 approved Mandarin BaaS packages', func
     expect($regularCoins)->toBe([500.00, 700.00, 1000.00]);
 });
 
-test('client can purchase coin pack with 0% acquiring fee via Mandarin invoice', function () {
+test('client can purchase coin pack with 0% acquiring fee via payment gateway invoice', function () {
     $client = User::factory()->create(['is_idol' => false]);
     $pack = CoinPack::where('coins', 500.00)->firstOrFail();
 
@@ -58,7 +58,7 @@ test('client can purchase coin pack with 0% acquiring fee via Mandarin invoice',
     expect($tx)->not->toBeNull();
     expect($tx->type)->toBe(WalletTransactionType::Deposit);
     expect((float) $tx->amount)->toBe(500.00);
-    expect($tx->metadata['gateway'])->toBe('mandarin');
+    expect($tx->metadata['gateway'])->toBe(config('services.payment_gateway.driver', 'stub'));
     expect((float) $tx->metadata['fee_amount'])->toBe(0.00);
 });
 

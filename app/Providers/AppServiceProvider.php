@@ -14,13 +14,18 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        $this->app->bind(\App\Contracts\MandarinGatewayInterface::class, function ($app) {
-            $secret = config('services.mandarin.secret');
-            if (empty($secret) || $app->environment('local', 'testing')) {
-                return new \App\Services\Mandarin\StubMandarinGateway;
+        $this->app->bind(\App\Contracts\PaymentGatewayInterface::class, function ($app) {
+            $driver = (string) config('services.payment_gateway.driver', 'stub');
+            $mntId = (string) config('services.payment_gateway.payanyway.mnt_id', '');
+
+            if ($driver === 'stub' || empty($mntId) || $app->environment('local', 'testing')) {
+                return new \App\Services\Payments\StubPaymentGateway;
             }
 
-            return new \App\Services\Mandarin\MandarinGateway;
+            return match ($driver) {
+                'payanyway' => new \App\Services\Payments\Drivers\PayAnyWayGateway,
+                default => new \App\Services\Payments\StubPaymentGateway,
+            };
         });
 
         $this->app->bind(\Inertia\Ssr\Gateway::class, function () {

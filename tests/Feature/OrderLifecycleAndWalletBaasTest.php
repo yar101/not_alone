@@ -72,7 +72,7 @@ test('order flow: hold with fee, completed into pink hold, and auto-closure into
 
     $custWallet->refresh();
     expect((float) $custWallet->balance)->toBe(0.00)
-        ->and((float) $custWallet->held_balance)->toBe(1000.00);
+        ->and((float) $custWallet->held_balance)->toBe(1050.00);
 
     // 2. Complete order: moves into pink_held_balance (880 ₽ net)
     $orderService->confirmCompletion($order, $customer);
@@ -183,8 +183,8 @@ test('refund of completed order during 60-min hold returns 100% to customer and 
     $idolWallet->refresh();
     $idol->refresh();
 
-    // Customer receives 100% services refund
-    expect((float) $custWallet->balance)->toBe(1000.00)
+    // Customer receives 100% refund (services + customer service fee)
+    expect((float) $custWallet->balance)->toBe(1050.00)
         ->and((float) $custWallet->held_balance)->toBe(0.00);
 
     // Idol pink balance is strictly 0.00 (NO OVERDRAFT) and held is cancelled

@@ -1,10 +1,10 @@
 <?php
 
-namespace App\Services\Mandarin;
+namespace App\Services\Payments;
 
 use App\Enums\WalletTransactionStatus;
 use App\Enums\WalletTransactionType;
-use App\Exceptions\MandarinGatewayException;
+use App\Exceptions\PaymentGatewayException;
 use App\Models\ProcessedWebhookEvent;
 use App\Models\User;
 use App\Models\Wallet;
@@ -13,7 +13,7 @@ use App\Services\WalletService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
-class MandarinWebhookService
+class PaymentWebhookService
 {
     public function __construct(
         protected WalletService $walletService
@@ -24,14 +24,14 @@ class MandarinWebhookService
      */
     public function verifySignature(string $rawPayload, ?string $signature, ?string $timestamp): bool
     {
-        $isSandbox = (bool) config('services.mandarin.is_sandbox', true);
-        $secret = config('services.mandarin.webhook_secret', '');
+        $isSandbox = (bool) config('services.payment_gateway.payanyway.is_sandbox', true);
+        $secret = (string) config('services.payment_gateway.webhook_secret', '');
 
         // Replay protection: 300 seconds window
         if ($timestamp !== null) {
             $ts = is_numeric($timestamp) ? (int) $timestamp : strtotime($timestamp);
             if ($ts && abs(now()->timestamp - $ts) > 300) {
-                Log::warning('Mandarin webhook timestamp rejected (replay protection)', [
+                Log::warning('Payment webhook timestamp rejected (replay protection)', [
                     'timestamp' => $timestamp,
                     'now' => now()->timestamp,
                 ]);
@@ -53,7 +53,7 @@ class MandarinWebhookService
             return false;
         }
 
-        // Verify either payload-only or timestamp.payload
+        // Verify either payload-only or timestamp.payload (HMAC-SHA256)
         $expected1 = hash_hmac('sha256', ($timestamp ? $timestamp.'.' : '').$rawPayload, $secret);
         $expected2 = hash_hmac('sha256', $rawPayload, $secret);
 
@@ -61,7 +61,7 @@ class MandarinWebhookService
     }
 
     /**
-     * Process an incoming Mandarin webhook.
+     * Process an incoming payment gateway webhook.
      */
     public function handleWebhook(
         array $payload,
@@ -70,21 +70,21 @@ class MandarinWebhookService
         ?string $timestamp = null
     ): array {
         if (! $this->verifySignature($rawPayload, $signature, $timestamp)) {
-            Log::error('Mandarin webhook signature verification failed', [
+            Log::error('Payment webhook signature verification failed', [
                 'signature' => $signature,
                 'timestamp' => $timestamp,
             ]);
-            throw new MandarinGatewayException('Invalid webhook signature or expired timestamp');
+            throw new PaymentGatewayException('Invalid webhook signature or expired timestamp');
         }
 
-        $eventId = (string) ($payload['event_id'] ?? $payload['id'] ?? md5($rawPayload));
+        $eventId = (string) ($payload['event_id'] ?? $payload['id'] ?? $payload['MNT_OPERATION_ID'] ?? md5($rawPayload));
         $eventType = (string) ($payload['event'] ?? $payload['action'] ?? $payload['type'] ?? 'unknown');
         $idempotencyKey = (string) ($payload['idempotency_key'] ?? $payload['data']['idempotency_key'] ?? $eventId);
 
         // 1. Idempotency check: prevent duplicate event processing
         $existing = ProcessedWebhookEvent::where('event_id', $eventId)->first();
         if ($existing) {
-            Log::info("Mandarin webhook event {$eventId} already processed; skipping");
+            Log::info("Payment webhook event {$eventId} already processed; skipping");
 
             return [
                 'status' => 'already_processed',
@@ -93,7 +93,7 @@ class MandarinWebhookService
             ];
         }
 
-        Log::info("Processing Mandarin webhook {$eventId}: {$eventType}");
+        Log::info("Processing payment webhook {$eventId}: {$eventType}");
 
         // 2. Event Dispatching
         $data = $payload['data'] ?? $payload;
@@ -105,7 +105,7 @@ class MandarinWebhookService
                 'payout.succeeded' => $this->handlePayoutSucceeded($data, $idempotencyKey),
                 'payout.failed' => $this->handlePayoutFailed($data, $idempotencyKey),
                 'payout.pending_bank' => $this->handlePayoutPendingBank($data, $idempotencyKey),
-                default => Log::info("Unhandled Mandarin webhook event type: {$eventType}"),
+                default => Log::info("Unhandled payment webhook event type: {$eventType}"),
             };
 
             ProcessedWebhookEvent::create([
@@ -124,9 +124,6 @@ class MandarinWebhookService
         ];
     }
 
-    /**
-     * Handle payment/invoice succeeded (credit customer blue coins).
-     */
     protected function handlePaymentSucceeded(array $data, string $idempotencyKey): void
     {
         $userId = (int) ($data['customer_id'] ?? $data['user_id'] ?? $data['metadata']['user_id'] ?? 0);
@@ -145,9 +142,10 @@ class MandarinWebhookService
             return;
         }
 
-        $desc = 'Пополнение баланса через Mandarin (100% зачисление, эквайринг 0%)';
+        $driver = (string) config('services.payment_gateway.driver', 'payanyway');
+        $desc = 'Пополнение баланса (100% зачисление, эквайринг 0%)';
         $meta = [
-            'gateway' => 'mandarin',
+            'gateway' => $driver,
             'gateway_operation_id' => $data['operation_id'] ?? $data['id'] ?? null,
             'payment_method' => $data['payment_method'] ?? 'sbp',
             'fiscal_receipt_type' => '54_fz_advance',
@@ -160,15 +158,12 @@ class MandarinWebhookService
             description: $desc,
             idempotencyKey: $idempotencyKey,
             metadata: $meta,
-            applyFee: false // 0% acquiring fee for customers
+            applyFee: false
         );
 
-        Log::info("Credited {$amount} blue coins to user #{$userId} via Mandarin invoice");
+        Log::info("Credited {$amount} blue coins to user #{$userId} via payment webhook");
     }
 
-    /**
-     * Handle self_employed.bound: idol verified in FNS "Мой налог".
-     */
     protected function handleSelfEmployedBound(array $data): void
     {
         $inn = trim((string) ($data['inn'] ?? ''));
@@ -197,9 +192,6 @@ class MandarinWebhookService
         Log::info("Idol #{$idol->id} (INN: {$inn}) tax status verified as self_employed via webhook");
     }
 
-    /**
-     * Handle payout.succeeded: SBP payout settled to idol.
-     */
     protected function handlePayoutSucceeded(array $data, string $idempotencyKey): void
     {
         $tx = $this->findWithdrawalTransaction($data, $idempotencyKey);
@@ -222,9 +214,6 @@ class MandarinWebhookService
         Log::info("Payout transaction #{$tx->id} marked as Completed (Settled)");
     }
 
-    /**
-     * Handle payout.failed: SBP payout failed, unfreeze held pink balance.
-     */
     protected function handlePayoutFailed(array $data, string $idempotencyKey): void
     {
         $tx = $this->findWithdrawalTransaction($data, $idempotencyKey);
@@ -241,7 +230,6 @@ class MandarinWebhookService
         $wallet = Wallet::where('id', $tx->wallet_id)->lockForUpdate()->first();
         if ($wallet) {
             $payoutAmount = abs((float) $tx->amount);
-            // Return funds from pink_held_balance to pink_balance
             $heldBefore = (float) $wallet->pink_held_balance;
             $balBefore = (float) $wallet->pink_balance;
 
@@ -266,9 +254,6 @@ class MandarinWebhookService
         Log::warning("Payout transaction #{$tx->id} failed; {$tx->amount} returned to idol pink balance");
     }
 
-    /**
-     * Handle payout.pending_bank: bank clearing in progress.
-     */
     protected function handlePayoutPendingBank(array $data, string $idempotencyKey): void
     {
         $tx = $this->findWithdrawalTransaction($data, $idempotencyKey);
@@ -287,9 +272,6 @@ class MandarinWebhookService
         Log::info("Payout transaction #{$tx->id} transitioned to PendingBank");
     }
 
-    /**
-     * Locate the withdrawal transaction by idempotency key or operation id.
-     */
     protected function findWithdrawalTransaction(array $data, string $idempotencyKey): ?WalletTransaction
     {
         $query = WalletTransaction::where('type', WalletTransactionType::Withdrawal);

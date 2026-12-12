@@ -80,6 +80,10 @@ class OrderService
                 ? $services->where('is_trial', true)
                 : collect();
 
+            if ($effectiveTrialServices->count() < $services->count()) {
+                app(TaxStatusGuardService::class)->ensureIdolCanEarn($idol);
+            }
+
             if ($effectiveTrialServices->count() > 1) {
                 throw new \DomainException('Нельзя заказать более одной бесплатной услуги одновременно');
             }
@@ -251,6 +255,9 @@ class OrderService
             $totalAmount = (float) bcadd((string) $totalHold, (string) $serviceFee, 2);
 
             if ($totalAmount > 0) {
+                if ($lockedOrder->idol) {
+                    app(TaxStatusGuardService::class)->ensureIdolCanEarn($lockedOrder->idol);
+                }
                 $isMock = app()->environment('local', 'testing') || (config('services.payments.mock_purchases', false) && ! app()->environment('production'));
                 if ($isMock) {
                     $wallet = $this->walletService->getOrCreateWallet($actor);
@@ -696,6 +703,41 @@ class OrderService
                 case OrderStatus::Refunded:
                     if ($lockedOrder->idol) {
                         IdolRatingService::adjust($lockedOrder->idol, 'order_refunded');
+                    }
+
+                    // Защита от двойного штрафа: скрываем отзыв по аннулированному заказу и откатываем его дельту рейтинга
+                    $visibleReviews = \App\Models\Review::where('order_id', $lockedOrder->id)
+                        ->where('is_hidden', false)
+                        ->get();
+
+                    foreach ($visibleReviews as $review) {
+                        $review->update(['is_hidden' => true]);
+
+                        if ($lockedOrder->idol) {
+                            $reviewDelta = (float) match ((int) $review->rating) {
+                                5 => PlatformSetting::get('rating_delta_review_5star', 0.8),
+                                4 => PlatformSetting::get('rating_delta_review_4star', 0.4),
+                                3 => PlatformSetting::get('rating_delta_review_3star', 0.0),
+                                2 => PlatformSetting::get('rating_delta_review_2star', -0.5),
+                                1 => PlatformSetting::get('rating_delta_review_1star', -1.2),
+                                default => 0.0,
+                            };
+
+                            $reversalDelta = -$reviewDelta;
+                            if ($reversalDelta != 0.0) {
+                                IdolRatingService::adjust(
+                                    $lockedOrder->idol,
+                                    'review_dispute_approved',
+                                    customDelta: $reversalDelta,
+                                    note: "Автооткат рейтинга за отзыв #{$review->id} ({$review->rating}★) при возврате заказа #{$lockedOrder->id}"
+                                );
+                            }
+                        }
+                    }
+
+                    if ($visibleReviews->isNotEmpty() && $lockedOrder->idol) {
+                        $lockedOrder->idol->refresh();
+                        app(\App\Services\AvatarFrames\AchievementService::class)->evaluateUser($lockedOrder->idol);
                     }
 
                     // Refund escrow hold to customer (and claw back from idol if already completed)

@@ -803,7 +803,7 @@ function isCredit(tx) {
 
                 <!-- Raw JSON Metadata -->
                 <div v-if="selectedTx.metadata && Object.keys(selectedTx.metadata).length" class="p-4 rounded-xl border border-zinc-800 bg-zinc-950/60 space-y-2">
-                    <div class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">Метаданные Mandarin BaaS</div>
+                    <div class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">Метаданные платёжного шлюза</div>
                     <pre class="p-3 rounded-lg bg-zinc-900 border border-zinc-800 font-mono text-[11px] text-zinc-300 overflow-x-auto">{{ JSON.stringify(selectedTx.metadata, null, 2) }}</pre>
                 </div>
             </div>

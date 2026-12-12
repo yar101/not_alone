@@ -1,23 +1,23 @@
 <?php
 
-namespace App\Services\Mandarin;
+namespace App\Services\Payments;
 
-use App\Contracts\MandarinGatewayInterface;
-use App\Exceptions\MandarinGatewayException;
+use App\Contracts\PaymentGatewayInterface;
+use App\Exceptions\PaymentGatewayException;
 use App\Models\User;
 use Illuminate\Support\Str;
 
-class StubMandarinGateway implements MandarinGatewayInterface
+class StubPaymentGateway implements PaymentGatewayInterface
 {
     /**
-     * Создание инвойса/платежной сессии для пополнения баланса.
+     * Создание инвойса/платёжной сессии для пополнения баланса.
      *
      * {@inheritdoc}
      */
     public function createTopUpInvoice(User $user, float $amount, string $returnUrl, array $metadata = []): array
     {
         if ($amount <= 0) {
-            throw new MandarinGatewayException('Сумма пополнения должна быть больше 0', 422);
+            throw new PaymentGatewayException('Сумма пополнения должна быть больше 0', 422);
         }
 
         $invoiceId = 'stub_inv_'.Str::lower(Str::random(16));
@@ -25,8 +25,8 @@ class StubMandarinGateway implements MandarinGatewayInterface
 
         return [
             'id' => $invoiceId,
-            'payment_url' => "{$baseUrl}/stub-mandarin/pay/{$invoiceId}",
-            'qr_code_url' => "{$baseUrl}/stub-mandarin/qr/{$invoiceId}",
+            'payment_url' => "{$baseUrl}/stub-payments/pay/{$invoiceId}",
+            'qr_code_url' => "{$baseUrl}/stub-payments/qr/{$invoiceId}",
             'status' => 'pending',
             'amount' => $amount,
             'currency' => 'RUB',
@@ -44,11 +44,11 @@ class StubMandarinGateway implements MandarinGatewayInterface
         $cleanInn = trim($inn);
 
         if (strlen($cleanInn) !== 12 || ! ctype_digit($cleanInn)) {
-            throw new MandarinGatewayException('ИНН физлица РФ должен содержать ровно 12 цифр', 422);
+            throw new PaymentGatewayException('ИНН физлица РФ должен содержать ровно 12 цифр', 422);
         }
 
         if ($cleanInn === '000000000000') {
-            throw new MandarinGatewayException('Тестовый ИНН 000000000000 отклонён ФНС', 422);
+            throw new PaymentGatewayException('Тестовый ИНН 000000000000 отклонён ФНС', 422);
         }
 
         return [
@@ -110,7 +110,7 @@ class StubMandarinGateway implements MandarinGatewayInterface
         ?string $operationId = null
     ): array {
         if ($amount <= 0) {
-            throw new MandarinGatewayException('Сумма чека должна быть больше 0', 422);
+            throw new PaymentGatewayException('Сумма чека должна быть больше 0', 422);
         }
 
         $receiptId = 'stub_rcpt_'.Str::lower(Str::random(14));
@@ -134,7 +134,7 @@ class StubMandarinGateway implements MandarinGatewayInterface
     public function executePayout(User $idol, float $amount, array $requisites, string $idempotencyKey): array
     {
         if ($amount <= 0) {
-            throw new MandarinGatewayException('Сумма выплаты должна быть больше 0', 422);
+            throw new PaymentGatewayException('Сумма выплаты должна быть больше 0', 422);
         }
 
         $phone = $requisites['phone'] ?? '';
@@ -161,7 +161,7 @@ class StubMandarinGateway implements MandarinGatewayInterface
         return [
             'payout_id' => 'stub_payout_'.Str::lower(Str::random(14)),
             'status' => 'settled',
-            'message' => 'Выплата по СБП успешно проведена с номинального счёта',
+            'message' => 'Выплата по СБП успешно проведена',
         ];
     }
 

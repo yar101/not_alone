@@ -322,7 +322,7 @@ class KudirReportService
     }
 
     /**
-     * Контрольная сверка номинального счёта: сумма всех пользовательских кошельков.
+     * Контрольная сверка расчётного контура: обязательства перед пользователями + средства в пути + выручка платформы.
      *
      * @return array<string, float>
      */
@@ -340,9 +340,24 @@ class KudirReportService
         $pinkBalance = round((float) ($row->pink_balance ?? 0), 2);
         $pinkHeld = round((float) ($row->pink_held ?? 0), 2);
 
-        $total = bcadd(
+        $payoutsInTransit = round((float) abs(WalletTransaction::query()
+            ->where('type', WalletTransactionType::Withdrawal)
+            ->where('status', WalletTransactionStatus::PendingBank)
+            ->sum('amount')), 2);
+
+        $refundsInTransit = 0.00;
+        $platformRevenue = $this->getPlatformRevenueSummary();
+        $platformUnsettledRevenue = round((float) ($platformRevenue['total'] ?? 0.00), 2);
+
+        $usersTotal = bcadd(
             bcadd(number_format($blueBalance, 2, '.', ''), number_format($blueHeld, 2, '.', ''), 2),
             bcadd(number_format($pinkBalance, 2, '.', ''), number_format($pinkHeld, 2, '.', ''), 2),
+            2
+        );
+
+        $totalNominal = bcadd(
+            bcadd($usersTotal, number_format($refundsInTransit, 2, '.', ''), 2),
+            number_format($platformUnsettledRevenue, 2, '.', ''),
             2
         );
 
@@ -351,7 +366,11 @@ class KudirReportService
             'blue_held' => $blueHeld,
             'pink_balance' => $pinkBalance,
             'pink_held' => $pinkHeld,
-            'total_nominal' => (float) $total,
+            'payouts_in_transit' => $payoutsInTransit,
+            'refunds_in_transit' => $refundsInTransit,
+            'platform_unsettled_revenue' => $platformUnsettledRevenue,
+            'total_users_obligations' => (float) $usersTotal,
+            'total_nominal' => (float) $totalNominal,
         ];
     }
 

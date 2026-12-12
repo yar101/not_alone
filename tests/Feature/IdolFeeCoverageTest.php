@@ -189,22 +189,22 @@ it('pays order with fee coverage and holds combined amount in escrow', function 
     // Customer balance: 3000 - 1207.41 = 1792.59 available
     $customerWallet = $customer->wallet->fresh();
     expect((float) $customerWallet->balance)->toBe(1792.59);
-    // Escrow held balance = 1157.41 (services 1000 + coverage 157.41)
-    expect((float) $customerWallet->held_balance)->toBe(1157.41);
+    // Escrow held balance = 1207.41 (services 1000 + coverage 157.41 + customer service fee 50.00)
+    expect((float) $customerWallet->held_balance)->toBe(1207.41);
 
-    // Verify OrderHold transaction amount is -1157.41
+    // Verify OrderHold transaction amount is -1207.41
     $holdTx = WalletTransaction::where('reference_type', Order::class)
         ->where('reference_id', $order->id)
         ->where('type', WalletTransactionType::OrderHold)
         ->first();
-    expect((float) $holdTx->amount)->toBe(-1157.41);
+    expect((float) $holdTx->amount)->toBe(-1207.41);
 
-    // Customer service fee was charged separately (-50.00)
+    // Customer service fee is deferred until Closed
     $feeTx = WalletTransaction::where('reference_type', Order::class)
         ->where('reference_id', $order->id)
         ->where('type', WalletTransactionType::CustomerServiceFee)
         ->first();
-    expect((float) $feeTx->amount)->toBe(-50.00);
+    expect($feeTx)->toBeNull();
 });
 
 it('refunds 100% of services and covered idol fee to customer when order is cancelled', function () {
@@ -244,9 +244,8 @@ it('refunds 100% of services and covered idol fee to customer when order is canc
     $customerWallet = $customer->wallet->fresh();
     // Held balance released to 0
     expect((float) $customerWallet->held_balance)->toBe(0.00);
-    // Customer receives full refund of held escrow: 1792.59 + 1157.41 = 2950.00
-    // Only customer service fee (50.00) remained non-refundable!
-    expect((float) $customerWallet->balance)->toBe(2950.00);
+    // Customer receives 100% refund of held escrow including customer service fee: 1792.59 + 1207.41 = 3000.00
+    expect((float) $customerWallet->balance)->toBe(3000.00);
 });
 
 it('releases payout to idol pink_held_balance with fee coverage on order completion', function () {

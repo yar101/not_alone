@@ -110,7 +110,7 @@ Route::middleware(['auth', 'not_banned'])->group(function () {
         Route::post('/idol/quiz/start', [QuizController::class, 'start'])->name('idol.quiz.start');
         Route::post('/idol/quiz/answer', [QuizController::class, 'answer'])->name('idol.quiz.answer');
 
-        // Idol Self-Employed Onboarding & SBP Requisites (422-ФЗ & Mandarin BaaS)
+        // Idol Self-Employed Onboarding & SBP Requisites (422-ФЗ & PayAnyWay)
         Route::get('/profile/idol-onboarding', [IdolOnboardingController::class, 'show'])->name('profile.idol_onboarding');
         Route::post('/profile/idol-onboarding/inn', [IdolOnboardingController::class, 'submitInn'])->name('profile.idol_onboarding.inn');
         Route::post('/profile/idol-onboarding/payout-requisites', [IdolOnboardingController::class, 'savePayoutRequisites'])->name('profile.idol_onboarding.payout_requisites');

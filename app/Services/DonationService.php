@@ -51,6 +51,8 @@ class DonationService
             throw new \DomainException('Получатель заблокирован.');
         }
 
+        app(TaxStatusGuardService::class)->ensureIdolCanEarn($idol);
+
         $minAmount = (float) PlatformSetting::get('donation_min_amount', 1.0);
         $maxAmount = (float) PlatformSetting::get('donation_max_amount', 15000.0);
 

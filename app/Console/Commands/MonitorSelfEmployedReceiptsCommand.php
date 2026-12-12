@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Contracts\MandarinGatewayInterface;
+use App\Contracts\PaymentGatewayInterface;
 use App\Enums\OrderStatus;
 use App\Models\Order;
 use Illuminate\Console\Command;
@@ -20,7 +20,7 @@ class MonitorSelfEmployedReceiptsCommand extends Command
      */
     protected $description = 'Monitor self-employed receipts in FNS to detect cancelled receipts by idols';
 
-    public function handle(MandarinGatewayInterface $gateway): int
+    public function handle(PaymentGatewayInterface $gateway): int
     {
         $this->info('Monitoring FNS self-employed receipts for closed orders...');
 

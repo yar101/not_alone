@@ -4,7 +4,7 @@ namespace App\Contracts;
 
 use App\Models\User;
 
-interface MandarinGatewayInterface
+interface PaymentGatewayInterface
 {
     /**
      * Создание инвойса/платёжной сессии для пополнения баланса (покупка CoinPack).
@@ -18,7 +18,7 @@ interface MandarinGatewayInterface
     public function createTopUpInvoice(User $user, float $amount, string $returnUrl, array $metadata = []): array;
 
     /**
-     * Запрос на привязку 12-значного ИНН самозанятого айдола через Mandarin API в ФНС («Мой налог»).
+     * Запрос на привязку 12-значного ИНН самозанятого айдола в ФНС («Мой налог»).
      *
      * @param  string  $inn  12-значный ИНН физлица РФ
      * @param  string|null  $callbackUrl  URL для вебхука подтверждения привязки
@@ -53,20 +53,20 @@ interface MandarinGatewayInterface
     ): array;
 
     /**
-     * Выплата заработанных средств айдолу через СБП с номинального счёта платформы.
+     * Выплата заработанных средств айдолу через СБП с расчётного/транзитного контура платформы.
      *
      * @param  User  $idol  Айдол-получатель
      * @param  float  $amount  Сумма чистой выплаты
-     * @param  array{phone: string, bank_id: string, bik?: string|null}  $requisites  Реквизиты СБП
+     * @param  array{phone: string, bank_id: string, bik?: string|null, type?: string}  $requisites  Реквизиты СБП
      * @param  string  $idempotencyKey  Уникальный ключ идемпотентности
      * @return array{payout_id: string, status: string, message: ?string}
      */
     public function executePayout(User $idol, float $amount, array $requisites, string $idempotencyKey): array;
 
     /**
-     * Опрос статуса операции по ID в шлюзе Mandarin (для Outbox-реконсиляции и верификации вебхуков).
+     * Опрос статуса операции по ID в платёжном шлюзе (для реконсиляции и верификации вебхуков).
      *
-     * @param  string  $gatewayOperationId  ID операции в Mandarin
+     * @param  string  $gatewayOperationId  ID операции в шлюзе
      * @return array{operation_id: string, status: string, raw: array<string, mixed>}
      */
     public function getOperationStatus(string $gatewayOperationId): array;

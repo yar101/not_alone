@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Contracts\MandarinGatewayInterface;
+use App\Contracts\PaymentGatewayInterface;
 use App\Enums\WalletTransactionStatus;
 use App\Enums\WalletTransactionType;
 use App\Models\Admin;
@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Log;
 class PayoutManagementService
 {
     public function __construct(
-        protected MandarinGatewayInterface $gateway
+        protected PaymentGatewayInterface $gateway
     ) {}
 
     public function getAutoPayoutEnabled(): bool
@@ -41,6 +41,9 @@ class PayoutManagementService
     public function previewNextPayout(bool $force = false): array
     {
         $minThreshold = (float) PlatformSetting::get('payout_min_threshold', 1000.00);
+        $manualMinAmount = max(1.0, (float) PlatformSetting::get('payout_manual_min_amount', 100.00));
+        $requisitesHoldHours = max(0, (int) PlatformSetting::get('payout_requisites_hold_hours', 24));
+        $firstFreezeHours = max(0, (int) PlatformSetting::get('payout_first_freeze_hours', 72));
         $autoEnabled = $this->getAutoPayoutEnabled();
 
         $idols = User::query()
@@ -73,12 +76,12 @@ class PayoutManagementService
             // Anti-fraud checks
             $requisitesChangedRecently = false;
             $requisitesHoursAgo = null;
-            if ($idol->payout_requisites_changed_at && $idol->payout_requisites_changed_at->isAfter(now()->subHours(24))) {
+            if ($requisitesHoldHours > 0 && $idol->payout_requisites_changed_at && $idol->payout_requisites_changed_at->isAfter(now()->subHours($requisitesHoldHours))) {
                 $requisitesChangedRecently = true;
                 $requisitesHoursAgo = round(now()->diffInMinutes($idol->payout_requisites_changed_at) / 60, 1);
             }
 
-            $accountTooNew = $idol->created_at && $idol->created_at->isAfter(now()->subHours(72));
+            $accountTooNew = $firstFreezeHours > 0 && $idol->created_at && $idol->created_at->isAfter(now()->subHours($firstFreezeHours));
             $accountHoursOld = $idol->created_at ? round($idol->created_at->diffInMinutes(now()) / 60, 1) : null;
             $chargebackDebt = (float) $wallet->chargeback_debt;
 
@@ -141,6 +144,7 @@ class PayoutManagementService
         return [
             'auto_payout_enabled' => $autoEnabled,
             'min_payout_threshold' => $minThreshold,
+            'manual_min_amount' => $manualMinAmount,
             'total_eligible_amount' => $totalEligibleAmount,
             'total_eligible_count' => $totalEligibleCount,
             'total_pending_amount' => $totalPendingAmount,
@@ -327,6 +331,16 @@ class PayoutManagementService
             }
 
             try {
+                if (! app(TaxStatusGuardService::class)->verifyAndSyncBeforeOperation($idol, $this->gateway)) {
+                    $item->update([
+                        'status' => 'failed',
+                        'failure_reason' => 'payout_blocked_npd_lost',
+                    ]);
+                    $failed++;
+
+                    continue;
+                }
+
                 $result = $this->executeSinglePayoutTransaction(
                     idol: $idol,
                     amount: (float) $item->amount,
@@ -380,8 +394,9 @@ class PayoutManagementService
         ?Admin $admin = null,
         bool $bypassAntiFraud = false
     ): array {
-        if ($amount < 1.0) {
-            throw new \InvalidArgumentException('Минимальная сумма выплаты: 1.00 ₽.');
+        $manualMinAmount = max(1.0, (float) PlatformSetting::get('payout_manual_min_amount', 100.00));
+        if ($amount < $manualMinAmount) {
+            throw new \InvalidArgumentException("Минимальная сумма внеочередной выплаты: {$manualMinAmount} ₽.");
         }
 
         if (! $idol->is_idol || $idol->tax_status !== 'self_employed') {
@@ -392,12 +407,18 @@ class PayoutManagementService
             throw new \InvalidArgumentException('У айдола не заполнены реквизиты СБП (телефон или банк).');
         }
 
+        if (! app(TaxStatusGuardService::class)->verifyAndSyncBeforeOperation($idol, $this->gateway)) {
+            throw new \InvalidArgumentException('Выплата заблокирована: утрачен статус самозанятого или превышен лимит 2.4 млн ₽ (payout_blocked_npd_lost).');
+        }
+
         // Anti-fraud validation
-        $hasAntifraud = ($idol->payout_requisites_changed_at && $idol->payout_requisites_changed_at->isAfter(now()->subHours(24)))
-            || ($idol->created_at && $idol->created_at->isAfter(now()->subHours(72)));
+        $requisitesHoldHours = max(0, (int) PlatformSetting::get('payout_requisites_hold_hours', 24));
+        $firstFreezeHours = max(0, (int) PlatformSetting::get('payout_first_freeze_hours', 72));
+        $hasAntifraud = ($requisitesHoldHours > 0 && $idol->payout_requisites_changed_at && $idol->payout_requisites_changed_at->isAfter(now()->subHours($requisitesHoldHours)))
+            || ($firstFreezeHours > 0 && $idol->created_at && $idol->created_at->isAfter(now()->subHours($firstFreezeHours)));
 
         if ($hasAntifraud && ! $bypassAntiFraud) {
-            throw new \InvalidArgumentException('Требуется подтверждение снятия антифрод-ограничения (недавняя смена реквизитов или возраст аккаунта < 72 ч).');
+            throw new \InvalidArgumentException("Требуется подтверждение снятия антифрод-ограничения (смена реквизитов < {$requisitesHoldHours} ч или возраст аккаунта < {$firstFreezeHours} ч).");
         }
 
         $lockKey = "payout:idol:{$idol->id}";

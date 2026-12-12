@@ -2,26 +2,26 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Exceptions\MandarinGatewayException;
+use App\Exceptions\PaymentGatewayException;
 use App\Http\Controllers\Controller;
-use App\Services\Mandarin\MandarinWebhookService;
+use App\Services\Payments\PaymentWebhookService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
-class MandarinWebhookController extends Controller
+class PaymentWebhookController extends Controller
 {
     public function __construct(
-        protected MandarinWebhookService $webhookService
+        protected PaymentWebhookService $webhookService
     ) {}
 
-    public function handle(Request $request): JsonResponse
+    public function handle(Request $request, ?string $driver = null): JsonResponse
     {
         $rawPayload = $request->getContent();
         $payload = $request->all();
 
-        $signature = $request->header('X-Mandarin-Signature') ?? $request->header('X-Signature');
-        $timestamp = $request->header('X-Mandarin-Timestamp') ?? $request->header('X-Timestamp');
+        $signature = $request->header('X-Signature') ?? $request->header('MNT_SIGNATURE');
+        $timestamp = $request->header('X-Timestamp');
 
         try {
             $result = $this->webhookService->handleWebhook(
@@ -32,15 +32,16 @@ class MandarinWebhookController extends Controller
             );
 
             return response()->json($result);
-        } catch (MandarinGatewayException $e) {
-            Log::warning('Mandarin webhook rejected: '.$e->getMessage());
+        } catch (PaymentGatewayException $e) {
+            Log::warning('Payment webhook rejected: '.$e->getMessage(), ['driver' => $driver]);
 
             return response()->json([
                 'status' => 'error',
                 'message' => $e->getMessage(),
             ], 400);
         } catch (\Throwable $e) {
-            Log::error('Mandarin webhook processing error: '.$e->getMessage(), [
+            Log::error('Payment webhook processing error: '.$e->getMessage(), [
+                'driver' => $driver,
                 'exception' => $e,
             ]);
 

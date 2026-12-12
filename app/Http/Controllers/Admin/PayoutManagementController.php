@@ -151,9 +151,13 @@ class PayoutManagementController extends Controller
      */
     public function dispatchSingle(Request $request, User $idol): RedirectResponse
     {
+        $manualMinAmount = max(1.0, (float) \App\Models\PlatformSetting::get('payout_manual_min_amount', 100.0));
+
         $validated = $request->validate([
-            'amount' => ['required', 'numeric', 'min:1.00'],
+            'amount' => ['required', 'numeric', "min:{$manualMinAmount}"],
             'bypass_anti_fraud' => ['nullable', 'boolean'],
+        ], [
+            'amount.min' => "Минимальная сумма внеочередной выплаты составляет {$manualMinAmount} ₽.",
         ]);
 
         $amount = (float) $validated['amount'];

@@ -50,6 +50,16 @@ class DonationController extends Controller
             }
 
             return back()->with('success', 'Донат успешно отправлен!');
+        } catch (\App\Exceptions\IdolTaxStatusException $e) {
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'message' => $e->getMessage(),
+                    'error' => $e->getMessage(),
+                    'error_code' => $e->errorCode,
+                ], 422);
+            }
+
+            return back()->withErrors(['general' => $e->getMessage()]);
         } catch (InsufficientFundsException $e) {
             if ($request->wantsJson()) {
                 return response()->json(['message' => $e->getMessage()], 422);

@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Contracts\MandarinGatewayInterface;
+use App\Contracts\PaymentGatewayInterface;
 use App\Services\PayoutManagementService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
@@ -19,7 +19,7 @@ class ScheduleWeeklyPayoutsCommand extends Command
      */
     protected $description = 'Dispatch weekly automated SBP payouts on Mondays for self-employed idols (>= 1 000 ₽, 0% fee)';
 
-    public function handle(MandarinGatewayInterface $gateway, PayoutManagementService $payoutService): int
+    public function handle(PaymentGatewayInterface $gateway, PayoutManagementService $payoutService): int
     {
         $this->info('Starting weekly SBP payouts process for self-employed idols...');
 

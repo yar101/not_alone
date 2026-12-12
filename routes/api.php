@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\Api\MandarinWebhookController;
+use App\Http\Controllers\Api\PaymentWebhookController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -14,6 +14,6 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-Route::post('/webhooks/mandarin', [MandarinWebhookController::class, 'handle'])
+Route::post('/webhooks/payments/{driver?}', [PaymentWebhookController::class, 'handle'])
     ->middleware('throttle:120,1')
-    ->name('api.webhooks.mandarin');
+    ->name('api.webhooks.payments');

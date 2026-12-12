@@ -85,8 +85,8 @@ class DualCurrencyWalletTest extends TestCase
         $this->orderService->pay($order, $client);
 
         $clientWallet = $this->walletService->getOrCreateWallet($client);
-        $this->assertEquals(950.0, (float) $clientWallet->balance); // 2000 - 1000 hold - 50 fee (5%)
-        $this->assertEquals(1000.0, (float) $clientWallet->held_balance);
+        $this->assertEquals(950.0, (float) $clientWallet->balance); // 2000 - 1050 hold (1000 service + 50 fee)
+        $this->assertEquals(1050.0, (float) $clientWallet->held_balance);
         $this->assertEquals(0.0, (float) $clientWallet->pink_balance);
     }
 
@@ -269,8 +269,8 @@ class DualCurrencyWalletTest extends TestCase
         $this->assertEquals(0.0, (float) $idolWallet->pink_held_balance);
         $this->assertEquals(0.0, (float) $idolWallet->pink_balance);
 
-        // Client refunded 100% of service price
-        $this->assertEquals(1950.0, (float) $clientWallet->balance);
+        // Client refunded 100% of service price + customer service fee
+        $this->assertEquals(2000.0, (float) $clientWallet->balance);
     }
 
     public function test_wallet_to_array_hides_pink_fields_on_client_and_exposes_on_idol(): void

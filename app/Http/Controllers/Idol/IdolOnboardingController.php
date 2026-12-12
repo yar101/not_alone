@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Idol;
 
-use App\Contracts\MandarinGatewayInterface;
+use App\Contracts\PaymentGatewayInterface;
 use App\Http\Controllers\Controller;
 use App\Models\TaxIdCooldown;
 use App\Models\User;
@@ -30,7 +30,7 @@ class IdolOnboardingController extends Controller
     ];
 
     public function __construct(
-        protected MandarinGatewayInterface $mandarinGateway
+        protected PaymentGatewayInterface $paymentGateway
     ) {}
 
     /**
@@ -105,21 +105,22 @@ class IdolOnboardingController extends Controller
             return back()->withErrors(['inn' => 'Данный ИНН уже привязан к другому профилю на платформе.']);
         }
 
-        // Проверка 365-дневного кулдауна
+        // Проверка кулдауна по ИНН
+        $cooldownDays = (int) \App\Models\PlatformSetting::get('tax_id_cooldown_days', 365);
         $cooldown = TaxIdCooldown::where('inn', $inn)
             ->where('cooldown_until', '>', now())
             ->first();
 
         if ($cooldown) {
             return back()->withErrors([
-                'inn' => 'По данному ИНН действует кулдаун 365 дней (до '.$cooldown->cooldown_until->format('d.m.Y').').',
+                'inn' => "По данному ИНН действует кулдаун {$cooldownDays} дней (до ".$cooldown->cooldown_until->format('d.m.Y').').',
             ]);
         }
 
-        // Запрос привязки в Mandarin Gateway
+        // Запрос привязки в Payment Gateway
         try {
-            $this->mandarinGateway->bindSelfEmployedInn($inn);
-            $taxCheck = $this->mandarinGateway->checkSelfEmployedStatus($inn);
+            $this->paymentGateway->bindSelfEmployedInn($inn);
+            $taxCheck = $this->paymentGateway->checkSelfEmployedStatus($inn);
         } catch (\Throwable $e) {
             return back()->withErrors(['inn' => 'Ошибка взаимодействия с ФНС: '.$e->getMessage()]);
         }
@@ -204,7 +205,7 @@ class IdolOnboardingController extends Controller
         }
 
         try {
-            $taxCheck = $this->mandarinGateway->checkSelfEmployedStatus($user->inn);
+            $taxCheck = $this->paymentGateway->checkSelfEmployedStatus($user->inn);
         } catch (\Throwable $e) {
             return back()->withErrors(['inn' => 'Ошибка опроса ФНС: '.$e->getMessage()]);
         }

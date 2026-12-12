@@ -75,11 +75,22 @@ class CustomerServiceFeeAndRefundTest extends TestCase
         $this->assertEquals(1050.00, (float) $order->total_with_fee);
 
         $custWallet = $this->walletService->getOrCreateWallet($customer);
-        // Balance was 1050, deducted 50 fee + 1000 hold -> available 0, held 1000
+        // Balance was 1050, held 1000 service + 50 fee = 1050 -> available 0, held 1050
         $this->assertEquals(0.00, (float) $custWallet->balance);
-        $this->assertEquals(1000.00, (float) $custWallet->held_balance);
+        $this->assertEquals(1050.00, (float) $custWallet->held_balance);
 
-        // Verify CustomerServiceFee transaction exists
+        // Deferred CustomerServiceFee is not recognized until Closed
+        $feeTx = WalletTransaction::where('reference_type', Order::class)
+            ->where('reference_id', $order->id)
+            ->where('type', WalletTransactionType::CustomerServiceFee)
+            ->first();
+        $this->assertNull($feeTx);
+
+        // Complete and close order -> CustomerServiceFee recognized as Completed
+        $this->orderService->confirmCompletion($order, $customer);
+        $order->forceFill(['completed_at' => now()->subMinutes(61)])->save();
+        $this->walletService->releaseIdolPayout($order);
+
         $feeTx = WalletTransaction::where('reference_type', Order::class)
             ->where('reference_id', $order->id)
             ->where('type', WalletTransactionType::CustomerServiceFee)
@@ -87,9 +98,10 @@ class CustomerServiceFeeAndRefundTest extends TestCase
 
         $this->assertNotNull($feeTx);
         $this->assertEquals(-50.00, (float) $feeTx->amount);
+        $this->assertEquals(\App\Enums\WalletTransactionStatus::Completed, $feeTx->status);
     }
 
-    public function test_order_refund_returns_full_service_price_and_retains_service_fee(): void
+    public function test_order_refund_returns_full_service_price_and_customer_service_fee(): void
     {
         $admin = Admin::create([
             'name' => 'Admin Test',
@@ -137,9 +149,9 @@ class CustomerServiceFeeAndRefundTest extends TestCase
         $this->assertEquals(OrderStatus::Refunded, $order->status);
 
         $custWallet = $this->walletService->getOrCreateWallet($customer);
-        // Customer held balance reset to 0, available balance returned 1000 (100% of services)
+        // Customer held balance reset to 0, available balance returned 1050 (100% of services + customer service fee)
         $this->assertEquals(0.00, (float) $custWallet->held_balance);
-        $this->assertEquals(1000.00, (float) $custWallet->balance);
+        $this->assertEquals(1050.00, (float) $custWallet->balance);
 
         // 50 service fee was retained by platform
         $this->assertEquals(50.00, (float) $order->customer_service_fee);

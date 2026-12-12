@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Contracts\MandarinGatewayInterface;
+use App\Contracts\PaymentGatewayInterface;
 use App\Enums\WalletTransactionStatus;
 use App\Enums\WalletTransactionType;
 use App\Models\Admin;
@@ -31,8 +31,14 @@ beforeEach(function () {
     PlatformSetting::set('weekly_payouts_auto_enabled', '0');
     PlatformSetting::set('payout_min_threshold', '1000.00');
 
-    // Mock Mandarin Gateway
-    $gatewayMock = \Mockery::mock(MandarinGatewayInterface::class);
+    // Mock Payment Gateway
+    $gatewayMock = \Mockery::mock(PaymentGatewayInterface::class);
+    $gatewayMock->shouldReceive('checkSelfEmployedStatus')->byDefault()->andReturn([
+        'is_self_employed' => true,
+        'status' => 'active',
+        'limit_exceeded' => false,
+        'annual_income' => 150000.00,
+    ]);
     $gatewayMock->shouldReceive('executePayout')->byDefault()->andReturn([
         'payout_id' => 'gw_payout_12345',
         'operation_id' => 'gw_op_12345',
@@ -44,7 +50,7 @@ beforeEach(function () {
         'status' => 'settled',
         'raw' => [],
     ]);
-    app()->instance(MandarinGatewayInterface::class, $gatewayMock);
+    app()->instance(PaymentGatewayInterface::class, $gatewayMock);
 });
 
 function createAdminUser(): Admin

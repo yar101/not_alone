@@ -43,14 +43,17 @@ return [
         'withdrawal_fee_percent' => (float) env('WITHDRAWAL_FEE_PERCENT', 0.0),
     ],
 
-    'mandarin' => [
-        'mid' => env('MANDARIN_MID', ''),
-        'secret' => env('MANDARIN_SECRET', ''),
-        'api_url' => env('MANDARIN_API_URL', 'https://secure-app.mandarin.io'),
-        'webhook_secret' => env('MANDARIN_WEBHOOK_SECRET', ''),
-        'self_employed_url' => env('MANDARIN_SELF_EMPLOYED_URL', 'https://api.psp.io/self-employed-2/v1'),
-        'self_employed_token' => env('MANDARIN_SELF_EMPLOYED_TOKEN', ''),
-        'nominal_account' => env('MANDARIN_NOMINAL_ACCOUNT', ''),
-        'is_sandbox' => (bool) env('MANDARIN_IS_SANDBOX', true),
+    'payment_gateway' => [
+        'driver' => env('PAYMENT_GATEWAY_DRIVER', 'stub'),
+        'webhook_secret' => env('PAYMENT_WEBHOOK_SECRET', ''),
+        'payanyway' => [
+            'mnt_id' => env('PAYANYWAY_MNT_ID', ''),
+            'mnt_integrity_code' => env('PAYANYWAY_INTEGRITY_CODE', ''),
+            'assistant_url' => env('PAYANYWAY_ASSISTANT_URL', 'https://www.payanyway.ru/assistant.htm'),
+            'api_url' => env('PAYANYWAY_API_URL', 'https://api.moneta.ru'),
+            'api_token' => env('PAYANYWAY_API_TOKEN', ''),
+            'kassa_url' => env('PAYANYWAY_KASSA_URL', 'https://kassa.payanyway.ru'),
+            'is_sandbox' => (bool) env('PAYANYWAY_IS_SANDBOX', true),
+        ],
     ],
 ];

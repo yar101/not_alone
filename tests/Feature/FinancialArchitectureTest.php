@@ -234,11 +234,11 @@ it('integrates escrow lifecycle into OrderService pay, cancel, and complete tran
 
     expect($order->fresh()->total_price)->toBe(2000.0);
 
-    // 1. Pay order -> funds held
+    // 1. Pay order -> funds held (2000 service + 100 customer service fee = 2100)
     $orderService->pay($order, $customer);
     expect($order->fresh()->status)->toBe(OrderStatus::Paid);
     expect((float) $customer->wallet->fresh()->balance)->toBe(780.00);
-    expect((float) $customer->wallet->fresh()->held_balance)->toBe(2000.00);
+    expect((float) $customer->wallet->fresh()->held_balance)->toBe(2100.00);
 
     // 2. Complete order -> idol receives payout (10% fee => 2000 - 200 = 1800 held during dispute window)
     $orderService->confirmCompletion($order, $customer);

@@ -75,6 +75,12 @@ class ContentPackPurchaseController extends Controller
 
                 return $createdIds;
             });
+        } catch (\App\Exceptions\IdolTaxStatusException $e) {
+            return response()->json([
+                'error' => $e->getMessage(),
+                'message' => $e->getMessage(),
+                'error_code' => $e->errorCode,
+            ], 422);
         } catch (InsufficientFundsException $e) {
             return response()->json(['error' => $e->getMessage()], 422);
         } catch (\DomainException $e) {

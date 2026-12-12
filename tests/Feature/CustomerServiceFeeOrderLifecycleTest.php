@@ -137,6 +137,18 @@ class CustomerServiceFeeOrderLifecycleTest extends TestCase
         $this->assertEquals(OrderStatus::Paid, $order->status);
         $this->assertEquals(150.00, (float) $order->customer_service_fee);
 
+        // Fee is held inside held_balance until Closed
+        $holdTx = WalletTransaction::where('reference_type', Order::class)
+            ->where('reference_id', $order->id)
+            ->where('type', WalletTransactionType::OrderHold)
+            ->first();
+        $this->assertNotNull($holdTx);
+        $this->assertEquals(-3150.00, (float) $holdTx->amount);
+
+        $this->orderService->confirmCompletion($order, $customer);
+        $order->forceFill(['completed_at' => now()->subMinutes(61)])->save();
+        $this->walletService->releaseIdolPayout($order);
+
         $feeTx = WalletTransaction::where('reference_type', Order::class)
             ->where('reference_id', $order->id)
             ->where('type', WalletTransactionType::CustomerServiceFee)
@@ -185,7 +197,11 @@ class CustomerServiceFeeOrderLifecycleTest extends TestCase
 
         $wallet = $customer->wallet->fresh();
         $this->assertEquals(950.00, (float) $wallet->balance);
-        $this->assertEquals(1000.00, (float) $wallet->held_balance);
+        $this->assertEquals(1050.00, (float) $wallet->held_balance);
+
+        $this->orderService->confirmCompletion($order, $customer);
+        $order->forceFill(['completed_at' => now()->subMinutes(61)])->save();
+        $this->walletService->releaseIdolPayout($order);
 
         $feeTx = WalletTransaction::where('reference_type', Order::class)
             ->where('reference_id', $order->id)

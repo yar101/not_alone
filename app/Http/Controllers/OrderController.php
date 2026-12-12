@@ -40,6 +40,12 @@ class OrderController extends Controller
 
         try {
             [$order, $conversation] = $this->service->createOrder($user, $idol, $request->services);
+        } catch (\App\Exceptions\IdolTaxStatusException $e) {
+            return response()->json([
+                'error' => $e->getMessage(),
+                'message' => $e->getMessage(),
+                'error_code' => $e->errorCode,
+            ], 422);
         } catch (\DomainException|\InvalidArgumentException $e) {
             return response()->json(['error' => $e->getMessage()], 422);
         } catch (\Throwable $e) {
@@ -94,6 +100,12 @@ class OrderController extends Controller
                 (bool) ($validated['fee_covered_platform'] ?? $validated['fee_covered'] ?? false),
                 (bool) ($validated['fee_covered_withdrawal'] ?? $validated['fee_covered'] ?? false),
             );
+        } catch (\App\Exceptions\IdolTaxStatusException $e) {
+            return response()->json([
+                'error' => $e->getMessage(),
+                'message' => $e->getMessage(),
+                'error_code' => $e->errorCode,
+            ], 422);
         } catch (\DomainException|\App\Exceptions\InsufficientFundsException $e) {
             return response()->json(['error' => $e->getMessage()], 422);
         }

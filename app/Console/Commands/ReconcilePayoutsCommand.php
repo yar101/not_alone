@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Contracts\MandarinGatewayInterface;
+use App\Contracts\PaymentGatewayInterface;
 use App\Enums\WalletTransactionStatus;
 use App\Enums\WalletTransactionType;
 use App\Models\Wallet;
@@ -21,9 +21,9 @@ class ReconcilePayoutsCommand extends Command
     /**
      * The console command description.
      */
-    protected $description = 'Reconcile pending SBP payouts against Mandarin BaaS clearing operations';
+    protected $description = 'Reconcile pending SBP payouts against payment gateway clearing operations';
 
-    public function handle(MandarinGatewayInterface $gateway): int
+    public function handle(PaymentGatewayInterface $gateway): int
     {
         $this->info('Reconciling pending SBP payouts...');
 

@@ -12,6 +12,7 @@ import UserSidebar from "@/Components/UserSidebar.vue";
 import LocaleLoader from "@/Components/LocaleLoader.vue";
 import PwaUpdateModal from "@/Components/PwaUpdateModal.vue";
 import StrikeAlertModal from "@/Components/Site/StrikeAlertModal.vue";
+import IdolNpdUnavailableModal from "@/Components/Common/IdolNpdUnavailableModal.vue";
 import ImpersonateBanner from "@/Components/ImpersonateBanner.vue";
 import { useTranslations } from "@/composables/useTranslations";
 
@@ -309,6 +310,7 @@ onUnmounted(() => {
     <LocaleLoader />
     <PwaUpdateModal :show="pwaUpdateAvailable" />
     <StrikeAlertModal />
+    <IdolNpdUnavailableModal />
     <div class="app-wrap">
         <header class="app-header" :class="{ 'app-header--scrolled': isScrolled }">
             <Link href="/" class="app-logo">
