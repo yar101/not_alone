@@ -369,7 +369,7 @@ function formatInteger(val) {
                             @click="setView('overview')"
                         >
                             <el-icon><Wallet /></el-icon>
-                            <span>Заработок</span>
+                            <span>Счёт</span>
                         </button>
 
                         <button
@@ -404,7 +404,7 @@ function formatInteger(val) {
                             <div class="wcard__top">
                                 <div class="wcard__badge wcard__badge--pink">
                                     <el-icon class="wcard__badge-icon"><WalletFilled /></el-icon>
-                                    Заработано
+                                    Доход
                                 </div>
                             </div>
                             <div class="wcard__amount-row">
