@@ -1,12 +1,10 @@
 <script setup>
-import { ref, computed, watch } from 'vue';
-import { useForm, router } from '@inertiajs/vue3';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ref, computed } from 'vue';
+import { useForm } from '@inertiajs/vue3';
+import { ElMessage } from 'element-plus';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import AdminPageHeader from '@/Components/Admin/AdminPageHeader.vue';
 import AdminButton from '@/Components/Admin/UI/AdminButton.vue';
-import AdminBadge from '@/Components/Admin/UI/AdminBadge.vue';
-import AdminModal from '@/Components/Admin/UI/AdminModal.vue';
 import AdminInput from '@/Components/Admin/UI/AdminInput.vue';
 
 defineOptions({ layout: AdminLayout });
@@ -14,7 +12,6 @@ defineOptions({ layout: AdminLayout });
 const props = defineProps({
     settings:      { type: Object, default: () => ({}) },
     rating_deltas: { type: Object, default: () => ({}) },
-    coinPacks:     { type: Array, default: () => [] },
 });
 
 const activeTab = ref('finance'); // 'finance', 'orders', 'rating'
@@ -111,90 +108,6 @@ const previewRows = computed(() => {
 const previewBase = computed(() =>
     previewEvent.value ? Number(form.rating_deltas[previewEvent.value]) || 0 : 0
 );
-
-// ── Coin Packs ────────────────────────────────────────────────────────────────
-const localPacks = ref((props.coinPacks || []).map(p => ({ ...p })));
-
-watch(() => props.coinPacks, (newPacks) => {
-    localPacks.value = (newPacks || []).map(p => ({ ...p }));
-}, { deep: true });
-
-const newPack = ref({
-    coins: '',
-    is_visible: true,
-    is_starter: false,
-    sort_order: 0,
-});
-const isCreatingPack = ref(false);
-const savingPackId = ref(null);
-
-function savePack(pack) {
-    if (!pack.coins || Number(pack.coins) <= 0) {
-        ElMessage.error('Укажите корректную сумму монет');
-        return;
-    }
-    savingPackId.value = pack.id;
-    router.patch(route('admin.coin-packs.update', pack.id), {
-        coins: Number(pack.coins),
-        is_visible: Boolean(pack.is_visible),
-        is_starter: Boolean(pack.is_starter),
-        sort_order: Number(pack.sort_order) || 0,
-    }, {
-        preserveScroll: true,
-        onSuccess: () => {
-            ElMessage.success('Пакет сохранён');
-            savingPackId.value = null;
-        },
-        onError: (errors) => {
-            ElMessage.error(Object.values(errors)[0] || 'Ошибка сохранения');
-            savingPackId.value = null;
-        },
-    });
-}
-
-function deletePack(pack) {
-    ElMessageBox.confirm(`Удалить пакет на ${pack.coins} монет?`, 'Удаление пакета', {
-        confirmButtonText: 'Удалить',
-        cancelButtonText: 'Отмена',
-        type: 'warning',
-    }).then(() => {
-        router.delete(route('admin.coin-packs.destroy', pack.id), {
-            preserveScroll: true,
-            onSuccess: () => ElMessage.success('Пакет удалён'),
-            onError: (errors) => ElMessage.error(Object.values(errors)[0] || 'Ошибка удаления'),
-        });
-    }).catch(() => {});
-}
-
-function createPack() {
-    if (!newPack.value.coins || Number(newPack.value.coins) <= 0) {
-        ElMessage.error('Укажите сумму монет для нового пакета');
-        return;
-    }
-    isCreatingPack.value = true;
-    router.post(route('admin.coin-packs.store'), {
-        coins: Number(newPack.value.coins),
-        is_visible: Boolean(newPack.value.is_visible),
-        is_starter: Boolean(newPack.value.is_starter),
-        sort_order: Number(newPack.value.sort_order) || 0,
-    }, {
-        preserveScroll: true,
-        onSuccess: () => {
-            ElMessage.success('Новый пакет добавлен');
-            newPack.value = {
-                coins: '',
-                is_visible: true,
-                is_starter: false,
-                sort_order: (localPacks.value.length || 0),
-            };
-            isCreatingPack.value = false;
-        },
-        onError: (errors) => {
-            ElMessage.error(Object.values(errors)[0] || 'Ошибка создания пакета');
-            isCreatingPack.value = false;
-        },
-    });
-}
 </script>
 
 <template>
@@ -232,7 +145,7 @@ function createPack() {
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/>
                 </svg>
-                Финансы и Пакеты монет
+                Финансы и Тарифы
             </button>
 
             <button
@@ -267,7 +180,7 @@ function createPack() {
         <form @submit.prevent="save" class="space-y-6">
 
             <!-- ══════════════════════════════════════════════════════════════
-                 TAB 1: ФИНАНСЫ И МОНЕТЫ
+                 TAB 1: ФИНАНСЫ И ТАРИФЫ
                  ══════════════════════════════════════════════════════════════ -->
             <div v-show="activeTab === 'finance'" class="space-y-6">
 
@@ -278,7 +191,7 @@ function createPack() {
                             <span class="w-2 h-2 rounded-full bg-violet-500"></span>
                             Тарифная сетка и Сервисные сборы
                         </h3>
-                        <p class="text-xs text-zinc-400 mt-0.5">В соответствии со ст. 860.1 ГК РФ (номинальный счёт) и фискализацией 54-ФЗ. Ввод (пополнение) и вывод по СБП для участников всегда 0% (за счёт платформы).</p>
+                        <p class="text-xs text-zinc-400 mt-0.5">В соответствии с прямыми расчётами через НКО «МОНЕТА.РУ» и фискализацией 54-ФЗ (БПА ПА). Комиссия вывода по СБП для самозанятых айдолов — 0% (за счёт платформы).</p>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">

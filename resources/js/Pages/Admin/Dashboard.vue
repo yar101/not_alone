@@ -269,11 +269,11 @@ function getTargetLink(type, id) {
                 </AdminStatsCard>
 
                 <AdminStatsCard
-                    title="Пополнения балансов"
+                    title="Прямые оплаты"
                     :value="formatCurrency(metrics.deposits_total)"
-                    subtitle="Покупка CoinPack клиентами"
+                    subtitle="Оплаты заказов клиентами"
                     accent="primary"
-                    :href="route('admin.transactions.index', { type: 'deposit' })"
+                    :href="route('admin.transactions.index', { type: 'gateway_payment' })"
                 >
                     <template #icon>
                         <span class="font-semibold">₽</span>

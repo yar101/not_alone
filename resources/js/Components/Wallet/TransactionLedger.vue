@@ -46,17 +46,20 @@ function isPositiveTx(txOrType) {
         return amount > 0;
     }
     const type = typeof txOrType === 'object' ? txOrType?.type : txOrType;
-    return ['deposit', 'order_payout', 'order_refund', 'pack_sale', 'donation_received', 'blue_from_pink'].includes(type);
+    return ['order_payout', 'order_refund', 'pack_sale', 'donation_received'].includes(type);
+}
+
+function isDirectGatewayTx(tx) {
+    const type = typeof tx === 'object' ? tx?.type : tx;
+    return ['gateway_payment', 'pack_purchase', 'donation_sent', 'frame_purchase', 'order_refund', 'customer_service_fee'].includes(type);
 }
 
 function isHoldTx(txOrType) {
     if (!txOrType) return false;
     if (typeof txOrType === 'object') {
-        if (txOrType.type === 'order_hold') return true;
-        if (txOrType.type === 'order_payout' && (txOrType.status === 'pending' || txOrType.metadata?.held)) return true;
-        return false;
+        return txOrType.type === 'order_payout' && (txOrType.status === 'pending' || txOrType.metadata?.held);
     }
-    return txOrType === 'order_hold';
+    return false;
 }
 
 // ── Transaction Helpers ───────────────────────────────────────
@@ -77,17 +80,14 @@ async function copyTxId(id) {
 }
 
 function getTxLabel(tx) {
-    if (tx.type === 'order_hold') return 'Заморозка';
-    if (tx.type === 'order_hold_release') return 'Завершение заказа';
-    if (tx.type === 'order_hold_cancelled') return 'Отмена холда';
-    if (tx.type === 'deposit') return 'Пополнение';
-    if (tx.type === 'order_payout') {
-        return 'Оплата за заказ';
-    }
+    if (tx.type === 'gateway_payment') return 'Оплата заказа';
+    if (tx.type === 'frame_purchase') return 'Покупка рамки';
+    if (tx.type === 'pack_purchase') return 'Покупка пака';
+    if (tx.type === 'pack_sale') return 'Продажа пака';
+    if (tx.type === 'order_payout') return 'Оплата за заказ';
+    if (tx.type === 'order_refund') return 'Возврат по заказу';
     if (tx.type === 'platform_fee') return 'Комиссия';
     if (tx.type === 'order_clawback') return 'Списание по спору';
-    if (tx.type === 'pink_to_blue') return 'Обмен: списание розовых';
-    if (tx.type === 'blue_from_pink') return 'Обмен: зачисление синих';
     if (tx.type === 'donation_sent') return 'Отправка доната';
     if (tx.type === 'donation_received') return 'Получение доната';
     if (tx.type === 'donation_fee') return 'Комиссия за донат';
@@ -106,13 +106,14 @@ function formatTxDescription(desc) {
 
 function getTxExplanation(tx) {
     if (!tx) return '';
-    if (tx.type === 'order_hold') return 'Оплата зарезервирована до выполнения заказа.';
-    if (tx.type === 'customer_service_fee') return 'Сервисный сбор платформы. Не возвращается при отмене заказа.';
+    if (tx.type === 'gateway_payment') return 'Прямая оплата заказа в «Безопасную сделку».';
+    if (tx.type === 'frame_purchase') return 'Прямая оплата рамки профиля через платёжный шлюз.';
+    if (tx.type === 'customer_service_fee') return 'Сервисный сбор платформы. Возвращается в 100% размере при отмене заказа до закрытия.';
     if (tx.type === 'platform_fee') return 'Комиссия платформы от суммы заказа.';
     if (tx.type === 'order_clawback') return 'Возврат средств клиенту по заказу.';
-    if (tx.type === 'order_refund') return 'Возврат 100% стоимости услуг по заказу.';
+    if (tx.type === 'order_refund') return 'Прямой возврат 100% оплаченной суммы на карту / счёт СБП.';
     if (tx.type === 'donation_sent') return 'Пожертвование любимому айдолу.';
-    if (tx.type === 'donation_received') return 'Донат от пользователя. Зачисляется сразу на розовый баланс.';
+    if (tx.type === 'donation_received') return 'Донат от пользователя. Зачисляется на ваш заработанный счёт.';
     if (tx.type === 'donation_fee') return 'Комиссия сервиса за донат.';
     return '';
 }
@@ -386,7 +387,7 @@ onUnmounted(() => {
                             <span style="color: #38bdf8;">{{ formatMoney(tx.held_balance_after) }}</span>
                             <span class="font-semibold">₽</span>
                         </template>
-                        <template v-else>
+                        <template v-else-if="!isDirectGatewayTx(tx)">
                             <span>Остаток:</span>
                             <span>{{ formatMoney(tx.balance_after) }}</span>
                             <span class="font-semibold">₽</span>
@@ -448,7 +449,7 @@ onUnmounted(() => {
                         <span class="wallet-tx-detail-label">Дата</span>
                         <span class="wallet-tx-detail-val">{{ formatFullDate(selectedTx.created_at) }}</span>
                     </div>
-                    <div class="wallet-tx-detail-row">
+                    <div v-if="!isDirectGatewayTx(selectedTx)" class="wallet-tx-detail-row">
                         <el-tooltip
                             placement="top"
                             effect="dark"

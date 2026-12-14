@@ -137,7 +137,6 @@ const filteredCreateTypeOptions = computed(() => {
     if (createForm.direction === 'credit') {
         return [
             { value: 'admin_adjustment', label: 'Корректировка администратора' },
-            { value: 'deposit', label: 'Пополнение счёта' },
         ];
     }
     return [
@@ -149,13 +148,11 @@ const filteredCreateTypeOptions = computed(() => {
 watch(() => createForm.direction, (newDir) => {
     if (newDir === 'credit' && createForm.type === 'withdrawal') {
         createForm.type = 'admin_adjustment';
-    } else if (newDir === 'debit' && createForm.type === 'deposit') {
-        createForm.type = 'admin_adjustment';
     }
 });
 
 const currentSelectedUserBalance = computed(() => {
-    return Number(selectedUserForCreate.value?.balance ?? 0);
+    return Number(selectedUserForCreate.value?.pink_balance ?? 0);
 });
 
 const parsedAmount = computed(() => {
@@ -293,23 +290,23 @@ function submitCreate() {
 
 function getTypeBadgeVariant(t) {
     switch (t) {
-        case 'deposit':
         case 'order_payout':
+        case 'pack_sale':
+        case 'donation_received':
             return 'success';
         case 'withdrawal':
             return 'warning';
-        case 'order_hold':
-            return 'primary';
-        case 'order_hold_release':
-        case 'order_refund':
-            return 'info';
-        case 'order_hold_cancelled':
-        case 'order_clawback':
-        case 'pack_purchase':
-            return 'danger';
+        case 'gateway_payment':
+        case 'frame_purchase':
         case 'platform_fee':
         case 'admin_adjustment':
             return 'primary';
+        case 'order_refund':
+            return 'info';
+        case 'order_clawback':
+        case 'pack_purchase':
+        case 'donation_sent':
+            return 'danger';
         default:
             return 'neutral';
     }
@@ -361,7 +358,7 @@ function isCredit(tx) {
                     class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-admin-subtle bg-admin-card text-xs font-medium text-admin-muted hover:text-admin-main hover:bg-admin-surface transition shadow-sm"
                 >
                     <el-icon><Setting /></el-icon>
-                    <span>Комиссии: ввод {{ fees?.deposit_fee_percent }}% / вывод {{ fees?.withdrawal_fee_percent }}%</span>
+                    <span>Комиссии: платформа {{ fees?.platform_fee_percent }}% / вывод {{ fees?.withdrawal_fee_percent }}%</span>
                 </Link>
                 <AdminButton variant="primary" size="sm" @click="openCreateModal">
                     <el-icon class="mr-1.5"><Plus /></el-icon>
@@ -374,14 +371,14 @@ function isCredit(tx) {
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div class="p-4 rounded-xl border border-admin-subtle bg-admin-card shadow-sm">
                 <div class="flex items-center justify-between text-xs text-admin-muted mb-2">
-                    <span>Пополнения (депозиты)</span>
+                    <span>Прямые оплаты</span>
                     <el-icon class="text-emerald-500"><Coin /></el-icon>
                 </div>
                 <div class="flex items-baseline gap-1.5 text-xl font-bold font-mono text-emerald-500">
                     <span>+{{ formatMoney(kpi?.total_deposits ?? 0) }}</span>
                     <span class="font-semibold">₽</span>
                 </div>
-                <div class="text-[11px] text-admin-muted mt-1">Ввод на синий баланс клиентов</div>
+                <div class="text-[11px] text-admin-muted mt-1">Оплаты заказов, паков, донатов и рамок</div>
             </div>
 
             <div class="p-4 rounded-xl border border-admin-subtle bg-admin-card shadow-sm">
@@ -437,12 +434,14 @@ function isCredit(tx) {
                         <span class="text-xs text-zinc-400 font-mono">({{ selectedUser.email }})</span>
                     </div>
                     <div class="flex items-center gap-3 text-xs text-zinc-400 mt-0.5">
-                        <span>Синий: <strong class="text-zinc-200 font-mono">{{ formatMoney(selectedUser.balance) }} ₽</strong></span>
-                        <span v-if="selectedUser.pink_balance !== undefined" class="text-pink-400">
-                            Розовый: <strong class="font-mono">{{ formatMoney(selectedUser.pink_balance) }} ₽</strong>
+                        <span v-if="selectedUser.is_idol && selectedUser.pink_balance !== undefined" class="text-pink-400">
+                            Заработок: <strong class="font-mono">{{ formatMoney(selectedUser.pink_balance) }} ₽</strong>
                         </span>
-                        <span v-if="selectedUser.held_balance > 0" class="text-amber-400">
-                            Холд: <strong class="font-mono">{{ formatMoney(selectedUser.held_balance) }} ₽</strong>
+                        <span v-if="selectedUser.is_idol && selectedUser.pink_held_balance > 0" class="text-amber-400">
+                            В холде (60 мин): <strong class="font-mono">{{ formatMoney(selectedUser.pink_held_balance) }} ₽</strong>
+                        </span>
+                        <span v-if="!selectedUser.is_idol" class="text-zinc-400">
+                            Клиентский аккаунт (прямые оплаты)
                         </span>
                     </div>
                 </div>
@@ -747,7 +746,7 @@ function isCredit(tx) {
                     <div class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">Изменение баланса</div>
 
                     <div class="flex items-center justify-between text-zinc-300">
-                        <span class="text-zinc-400">Основной баланс:</span>
+                        <span class="text-zinc-400">Доступный баланс:</span>
                         <div class="font-mono inline-flex items-center gap-1.5">
                             <span class="text-zinc-400">{{ formatMoney(selectedTx.balance_before) }}</span>
                             <span class="text-zinc-600">→</span>
@@ -757,7 +756,7 @@ function isCredit(tx) {
                     </div>
 
                     <div class="flex items-center justify-between text-zinc-300">
-                        <span class="text-zinc-400">Замороженный баланс:</span>
+                        <span class="text-zinc-400">В холде (60 мин):</span>
                         <div class="font-mono inline-flex items-center gap-1.5">
                             <span class="text-zinc-400">{{ formatMoney(selectedTx.held_balance_before) }}</span>
                             <span class="text-zinc-600">→</span>
@@ -886,7 +885,7 @@ function isCredit(tx) {
                                     <span class="font-medium text-zinc-200">{{ u.name }}</span>
                                     <span class="text-zinc-500 text-[11px]">({{ u.email }})</span>
                                 </div>
-                                <span class="font-mono text-zinc-300">{{ formatMoney(u.balance ?? 0) }} ₽</span>
+                                <span class="font-mono text-zinc-300">{{ formatMoney(u.pink_balance ?? 0) }} ₽</span>
                             </div>
                         </div>
                     </div>
@@ -910,7 +909,7 @@ function isCredit(tx) {
                             <div class="w-7 h-7 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold text-sm">+</div>
                             <div>
                                 <div class="font-semibold text-xs text-zinc-200">Начисление</div>
-                                <div class="text-[10px] text-zinc-500">Пополнение счёта</div>
+                                <div class="text-[10px] text-zinc-500">На счёт айдола</div>
                             </div>
                         </button>
                         <button

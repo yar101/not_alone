@@ -372,7 +372,9 @@ function submitRating() {
                 <!-- Wallet & Balances Card -->
                 <div class="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5 backdrop-blur-sm space-y-4">
                     <div class="flex items-center justify-between border-b border-zinc-800/80 pb-3">
-                        <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Финансы и кошелёк</h3>
+                        <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                            {{ user.is_idol ? 'Финансы айдола' : 'Прямые оплаты' }}
+                        </h3>
                         <Link
                             :href="route('admin.transactions.index', { user_id: user.id })"
                             class="text-xs text-violet-400 hover:text-violet-300 hover:underline"
@@ -382,31 +384,27 @@ function submitRating() {
                     </div>
 
                     <div v-if="user.wallet" class="space-y-3">
-                        <div class="p-3 rounded-lg border border-zinc-800 bg-zinc-950">
-                            <div class="text-[11px] text-zinc-400 mb-1">Синий баланс (потребительский)</div>
-                            <div class="flex items-baseline gap-1.5 text-lg font-bold font-mono text-zinc-100">
-                                <span>{{ formatMoney(user.wallet.balance) }}</span>
-                                <span class="font-semibold">₽</span>
-                            </div>
-                        </div>
-
-                        <div v-if="user.wallet.held_balance > 0" class="p-3 rounded-lg border border-amber-900/40 bg-amber-950/20">
-                            <div class="text-[11px] text-amber-400 mb-1">Заморожено в эскроу (холд)</div>
-                            <div class="flex items-baseline gap-1.5 text-lg font-bold font-mono text-amber-300">
-                                <span>{{ formatMoney(user.wallet.held_balance) }}</span>
-                                <span class="font-semibold">₽</span>
-                            </div>
-                        </div>
-
                         <div v-if="user.is_idol && user.wallet.pink_balance !== undefined" class="p-3 rounded-lg border border-pink-900/40 bg-pink-950/20">
-                            <div class="text-[11px] text-pink-400 mb-1">Розовый баланс (заработок)</div>
+                            <div class="text-[11px] text-pink-400 mb-1">Заработанный счёт (доступно к выводу)</div>
                             <div class="flex items-baseline gap-1.5 text-lg font-bold font-mono text-pink-300">
                                 <span>{{ formatMoney(user.wallet.pink_balance) }}</span>
                                 <span class="font-semibold">₽</span>
                             </div>
                         </div>
+
+                        <div v-if="user.is_idol && user.wallet.pink_held_balance > 0" class="p-3 rounded-lg border border-amber-900/40 bg-amber-950/20">
+                            <div class="text-[11px] text-amber-400 mb-1">В холде (60 мин до закрытия сделки)</div>
+                            <div class="flex items-baseline gap-1.5 text-lg font-bold font-mono text-amber-300">
+                                <span>{{ formatMoney(user.wallet.pink_held_balance) }}</span>
+                                <span class="font-semibold">₽</span>
+                            </div>
+                        </div>
+
+                        <div v-if="!user.is_idol" class="text-xs text-zinc-400">
+                            Клиентский профиль: внутренний кошелёк отключён, расчёты ведутся напрямую через PayAnyWay.
+                        </div>
                     </div>
-                    <div v-else class="text-xs text-zinc-500">Кошелек пока не инициализирован</div>
+                    <div v-else class="text-xs text-zinc-500">История платежей ещё не инициализирована</div>
                 </div>
 
                 <!-- Ban / Account Security Card -->

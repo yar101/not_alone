@@ -291,7 +291,7 @@ function destroyLimit(id) {
                 <div>
                     <AdminInput
                         v-model="form.min_price"
-                        label="Минимальная цена (монеты ₽)"
+                        label="Минимальная цена (₽)"
                         type="number"
                         min="1"
                         max="999999"
@@ -303,7 +303,7 @@ function destroyLimit(id) {
                 <div>
                     <AdminInput
                         v-model="form.max_price"
-                        label="Максимальная цена (монеты ₽)"
+                        label="Максимальная цена (₽)"
                         type="number"
                         min="1"
                         max="999999"

@@ -215,7 +215,7 @@ const innDisplayError = computed(() => innForm.errors.inn || syncError.value);
             <div class="ob-nav">
                 <Link :href="route('wallet.show')" class="ob-back-link">
                     <el-icon><ArrowLeft /></el-icon>
-                    <span>Вернуться в Кошелёк</span>
+                    <span>Вернуться в Финансы</span>
                 </Link>
             </div>
 
@@ -263,7 +263,7 @@ const innDisplayError = computed(() => innForm.errors.inn || syncError.value);
                 </div>
                 <Link :href="route('wallet.show')" class="ob-ready-btn">
                     <el-icon><Wallet /></el-icon>
-                    <span>Перейти в Кошелёк</span>
+                    <span>Перейти в Финансы</span>
                 </Link>
             </div>
 

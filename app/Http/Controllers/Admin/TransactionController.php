@@ -207,7 +207,7 @@ class TransactionController extends Controller
             'user_id' => ['required', 'integer', 'exists:users,id'],
             'direction' => ['required', 'in:credit,debit'],
             'amount' => ['required', 'numeric', 'min:0.01', 'max:10000000', 'regex:/^\d+(\.\d{1,2})?$/'],
-            'type' => ['required', 'in:admin_adjustment,deposit,withdrawal'],
+            'type' => ['required', 'in:admin_adjustment,withdrawal'],
             'description' => ['required', 'string', 'min:3', 'max:500'],
             'notify_user' => ['sometimes', 'boolean'],
             'idempotency_key' => ['nullable', 'string', 'max:64'],
@@ -220,12 +220,8 @@ class TransactionController extends Controller
             'idempotency_key.max' => 'Длина ключа идемпотентности не должна превышать 64 символа.',
         ]);
 
-        if ($validated['direction'] === 'debit' && $validated['type'] === 'deposit') {
-            return back()->withErrors(['type' => 'Списание не может иметь тип «Пополнение счёта». Используйте «Корректировка администратора» или «Вывод средств».']);
-        }
-
         if ($validated['direction'] === 'credit' && $validated['type'] === 'withdrawal') {
-            return back()->withErrors(['type' => 'Начисление не может иметь тип «Вывод средств». Используйте «Корректировка администратора» или «Пополнение счёта».']);
+            return back()->withErrors(['type' => 'Начисление не может иметь тип «Вывод средств». Используйте «Корректировка администратора».']);
         }
 
         $user = User::findOrFail($validated['user_id']);
