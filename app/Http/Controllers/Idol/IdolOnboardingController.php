@@ -82,6 +82,13 @@ class IdolOnboardingController extends Controller
             abort(403, 'Только айдолы могут привязывать ИНН самозанятого.');
         }
 
+        $rawInn = trim((string) $request->input('inn', ''));
+        if ($rawInn === '') {
+            return back()->withErrors(['inn' => 'Введите ваш 12-значный ИНН физлица РФ.']);
+        }
+
+        $request->merge(['inn' => $rawInn]);
+
         $validated = $request->validate([
             'inn' => ['required', 'string', 'digits:12'],
         ], [

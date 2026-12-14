@@ -5,7 +5,7 @@ import SiteModal from '@/Components/Site/SiteModal.vue';
 import { formatMoney } from '@/Utils/money';
 import { extractErrorMessage } from '@/Utils/error';
 import { ElIcon } from 'element-plus';
-import { Lock, Clock, WarningFilled, Loading, ArrowRight } from '@element-plus/icons-vue';
+import { Clock, WarningFilled, Loading, ArrowRight } from '@element-plus/icons-vue';
 
 const props = defineProps({
     show: {
@@ -203,7 +203,7 @@ function openOrder(orderId) {
 <template>
     <SiteModal
         :show="show"
-        variant="pink"
+        variant="blue"
         compact
         fill
         no-padding
@@ -221,7 +221,7 @@ function openOrder(orderId) {
             <div class="hold-modal__header">
                 <div class="hold-modal__header-left">
                     <div class="hold-modal__icon">
-                        <el-icon><Lock /></el-icon>
+                        <el-icon><Clock /></el-icon>
                     </div>
                     <div class="hold-modal__heading-group">
                         <h2 id="hold-modal-title" class="hold-modal__title">Средства в холде</h2>
@@ -414,9 +414,9 @@ function openOrder(orderId) {
     align-items: center;
     justify-content: center;
     font-size: 1.2rem;
-    background: rgba(251, 146, 60, 0.14);
-    border: 1px solid rgba(251, 146, 60, 0.3);
-    color: #fb923c;
+    background: rgba(56, 189, 248, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    color: #38bdf8;
 }
 
 .hold-modal__heading-group {
@@ -445,8 +445,8 @@ function openOrder(orderId) {
     align-items: flex-end;
     padding: 0.5rem 0.85rem;
     border-radius: 10px;
-    background: rgba(251, 146, 60, 0.08);
-    border: 1px solid rgba(251, 146, 60, 0.22);
+    background: rgba(56, 189, 248, 0.08);
+    border: 1px solid rgba(56, 189, 248, 0.22);
 }
 
 .hold-modal__amount-label {
@@ -454,7 +454,7 @@ function openOrder(orderId) {
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: rgba(253, 186, 116, 0.8);
+    color: rgba(125, 211, 252, 0.85);
     margin-bottom: 0.1rem;
 }
 
@@ -465,7 +465,7 @@ function openOrder(orderId) {
     font-family: var(--font-receipt);
     font-size: 1.45rem;
     font-weight: 800;
-    color: #fb923c;
+    color: #38bdf8;
     letter-spacing: -0.02em;
     font-variant-numeric: tabular-nums;
     line-height: 1.15;
@@ -474,7 +474,7 @@ function openOrder(orderId) {
 .hold-modal__divider {
     flex-shrink: 0;
     height: 1px;
-    background: radial-gradient(circle, rgba(251, 146, 60, 0.32) 0%, rgba(255, 178, 239, 0.06) 80%, transparent 100%);
+    background: radial-gradient(circle, rgba(56, 189, 248, 0.32) 0%, rgba(56, 189, 248, 0.06) 80%, transparent 100%);
     margin: 0 0 1rem 0;
 }
 
@@ -492,7 +492,7 @@ function openOrder(orderId) {
 
 .hold-modal__spinner {
     font-size: 1.5rem;
-    color: #fb923c;
+    color: #38bdf8;
 }
 
 .hold-modal__error-text {
@@ -562,7 +562,7 @@ function openOrder(orderId) {
     margin-bottom: 0.85rem;
     overscroll-behavior: contain;
     scrollbar-width: thin;
-    scrollbar-color: rgba(255, 178, 239, 0.25) transparent;
+    scrollbar-color: rgba(56, 189, 248, 0.28) transparent;
     -webkit-mask-image: linear-gradient(
         to bottom,
         transparent 0%,
@@ -588,7 +588,7 @@ function openOrder(orderId) {
 }
 
 .hold-modal__body::-webkit-scrollbar-thumb {
-    background: rgba(255, 178, 239, 0.22);
+    background: rgba(56, 189, 248, 0.25);
     border-radius: 999px;
 }
 
@@ -632,8 +632,8 @@ function openOrder(orderId) {
 
 @media (hover: hover) and (pointer: fine) {
     .hold-item--interactive:hover {
-        background: rgba(251, 146, 60, 0.08);
-        border-color: rgba(251, 146, 60, 0.38);
+        background: rgba(56, 189, 248, 0.08);
+        border-color: rgba(56, 189, 248, 0.38);
         box-shadow: 0 4px 18px rgba(0, 0, 0, 0.28);
     }
 
@@ -644,7 +644,7 @@ function openOrder(orderId) {
 }
 
 .hold-item--interactive:focus-visible {
-    outline: 2px solid rgba(251, 146, 60, 0.9);
+    outline: 2px solid rgba(56, 189, 248, 0.9);
     outline-offset: 2px;
 }
 
@@ -693,7 +693,7 @@ function openOrder(orderId) {
     font-family: var(--font-receipt);
     font-size: 1.02rem;
     font-weight: 800;
-    color: #fb923c;
+    color: #38bdf8;
     font-variant-numeric: tabular-nums;
 }
 
@@ -748,9 +748,9 @@ function openOrder(orderId) {
 }
 
 .hold-badge--timer {
-    background: rgba(251, 146, 60, 0.12);
-    border: 1px solid rgba(251, 146, 60, 0.28);
-    color: #fdba74;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    color: #7dd3fc;
 }
 
 .hold-badge--releasing {
@@ -777,7 +777,7 @@ function openOrder(orderId) {
     gap: 0.25rem;
     font-size: 0.75rem;
     font-weight: 600;
-    color: rgba(255, 178, 239, 0.82);
+    color: rgba(125, 211, 252, 0.85);
 }
 
 .hold-withdrawals__heading {
@@ -801,9 +801,9 @@ function openOrder(orderId) {
     max-width: 260px;
     height: 40px;
     border-radius: 8px;
-    background: rgba(255, 178, 239, 0.12);
-    border: 1px solid rgba(255, 178, 239, 0.28);
-    color: var(--color-base-1, #ffb2ef);
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    color: #7dd3fc;
     font-size: 0.9rem;
     font-weight: 700;
     cursor: pointer;
@@ -811,13 +811,13 @@ function openOrder(orderId) {
 }
 
 .hold-modal__close-btn:hover {
-    background: rgba(255, 178, 239, 0.22);
+    background: rgba(56, 189, 248, 0.22);
     color: #ffffff;
-    border-color: rgba(255, 178, 239, 0.45);
+    border-color: rgba(56, 189, 248, 0.45);
 }
 
 .hold-modal__close-btn:focus-visible {
-    outline: 2px solid rgba(255, 178, 239, 0.9);
+    outline: 2px solid rgba(56, 189, 248, 0.9);
     outline-offset: 2px;
 }
 

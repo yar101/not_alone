@@ -40,6 +40,20 @@ class IdolOnboardingBaasTest extends TestCase
         );
     }
 
+    public function test_submitting_empty_inn_is_rejected(): void
+    {
+        $idol = User::factory()->create(['is_idol' => true]);
+
+        foreach (['', '   ', null] as $emptyValue) {
+            $response = $this->actingAs($idol)->post(route('profile.idol_onboarding.inn'), [
+                'inn' => $emptyValue,
+            ]);
+
+            $response->assertSessionHasErrors('inn');
+            $this->assertNull($idol->fresh()->inn);
+        }
+    }
+
     public function test_submitting_invalid_inn_checksum_is_rejected(): void
     {
         $idol = User::factory()->create(['is_idol' => true]);

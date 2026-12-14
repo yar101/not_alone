@@ -1,8 +1,8 @@
 <script setup>
-import { ref, computed, h } from 'vue';
+import { ref, computed, nextTick, h } from 'vue';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
-import AppSelect from '@/Components/AppSelect.vue';
+import SiteModal from '@/Components/Site/SiteModal.vue';
 import {
     Close,
     WarningFilled,
@@ -12,6 +12,8 @@ import {
     ArrowLeft,
     Wallet,
     Loading,
+    Check,
+    ArrowDown,
 } from '@element-plus/icons-vue';
 import { ElNotification, ElIcon } from 'element-plus';
 
@@ -92,14 +94,39 @@ function formatDateRu(iso) {
 }
 
 // ── Form 1: INN ──────────────────────────────────────────────
+const innInputRef = ref(null);
 const innForm = useForm({
     inn: props.inn || '',
 });
 
 const syncError = ref('');
 
+function onInnInput(e) {
+    const clean = String(e.target.value || '').replace(/\D/g, '').slice(0, 12);
+    innForm.inn = clean;
+    if (e.target.value !== clean) {
+        e.target.value = clean;
+    }
+    innForm.clearErrors('inn');
+    syncError.value = '';
+}
+
 function submitInn() {
     syncError.value = '';
+    const cleanInn = String(innForm.inn ?? '').trim();
+    if (!cleanInn) {
+        innForm.setError('inn', 'Введите ваш 12-значный ИНН физлица РФ.');
+        innInputRef.value?.focus();
+        return;
+    }
+    if (!/^\d{12}$/.test(cleanInn)) {
+        innForm.setError('inn', 'ИНН физлица должен состоять ровно из 12 цифр.');
+        innInputRef.value?.focus();
+        return;
+    }
+
+    innForm.inn = cleanInn;
+    innForm.clearErrors('inn');
     innForm.post(route('profile.idol_onboarding.inn'), {
         preserveScroll: true,
         onSuccess: () => {
@@ -112,15 +139,129 @@ function submitInn() {
 }
 
 // ── Form 2: Payout Requisites ────────────────────────────────
+function extractNationalDigits(raw) {
+    let digits = String(raw || '').replace(/\D/g, '');
+    if (digits.length >= 11 && (digits[0] === '7' || digits[0] === '8')) {
+        digits = digits.slice(1);
+    }
+    return digits.slice(0, 10);
+}
+
+function formatNationalPhone(digits) {
+    if (!digits) return '';
+    const p1 = digits.slice(0, 3);
+    const p2 = digits.slice(3, 6);
+    const p3 = digits.slice(6, 8);
+    const p4 = digits.slice(8, 10);
+    let out = `(${p1}`;
+    if (digits.length >= 3) out += ')';
+    if (p2) out += ` ${p2}`;
+    if (p3) out += `-${p3}`;
+    if (p4) out += `-${p4}`;
+    return out;
+}
+
+function caretPosForDigitIndex(formatted, digitIndex) {
+    if (digitIndex <= 0) return formatted.startsWith('(') ? 1 : 0;
+    let seen = 0;
+    for (let i = 0; i < formatted.length; i++) {
+        if (/\d/.test(formatted[i])) {
+            seen++;
+            if (seen === digitIndex) return i + 1;
+        }
+    }
+    return formatted.length;
+}
+
+const phoneDigits = ref(extractNationalDigits(props.payoutPhone));
+const phoneDisplay = computed(() => formatNationalPhone(phoneDigits.value));
+
 const requisitesForm = useForm({
-    phone: props.payoutPhone || '',
+    phone: phoneDigits.value ? `+7${phoneDigits.value}` : '',
     bank_id: props.sbpBankId || (props.sbpBanks[0]?.id || '100000000004'),
 });
 
-const sbpBankOptions = computed(() => (props.sbpBanks || []).map((bank) => ({
-    value: bank.id,
-    label: bank.name,
-})));
+function syncPhoneState(digits, inputEl, targetDigitCursor) {
+    phoneDigits.value = digits;
+    requisitesForm.phone = digits ? `+7${digits}` : '';
+    const formatted = formatNationalPhone(digits);
+    if (inputEl) {
+        inputEl.value = formatted;
+        const pos = caretPosForDigitIndex(formatted, targetDigitCursor);
+        nextTick(() => {
+            if (document.activeElement === inputEl) {
+                inputEl.setSelectionRange(pos, pos);
+            }
+        });
+    }
+}
+
+function onPhoneInput(e) {
+    const input = e.target;
+    const raw = input.value;
+    const cursor = input.selectionStart ?? raw.length;
+    const rawDigits = raw.replace(/\D/g, '');
+    const strippedCountry = rawDigits.length >= 11 && (rawDigits[0] === '7' || rawDigits[0] === '8');
+    const nextDigits = extractNationalDigits(raw);
+    const digitsBeforeCursor = strippedCountry
+        ? nextDigits.length
+        : raw.slice(0, cursor).replace(/\D/g, '').length;
+
+    syncPhoneState(nextDigits, input, Math.min(digitsBeforeCursor, nextDigits.length));
+}
+
+function onPhoneKeydown(e) {
+    if (e.key !== 'Backspace') return;
+    const input = e.target;
+    const start = input.selectionStart ?? 0;
+    const end = input.selectionEnd ?? 0;
+    if (start !== end || start <= 0) return;
+
+    const prevChar = input.value[start - 1];
+    if (!/[\s()-]/.test(prevChar)) return;
+
+    const digitsBefore = input.value.slice(0, start).replace(/\D/g, '').length;
+    if (digitsBefore <= 0) return;
+
+    e.preventDefault();
+    const removeIdx = digitsBefore - 1;
+    const nextDigits = phoneDigits.value.slice(0, removeIdx) + phoneDigits.value.slice(removeIdx + 1);
+    syncPhoneState(nextDigits, input, removeIdx);
+}
+
+const BANK_ICON_SLUGS = {
+    '100000000004': 'sberbank',
+    '100000000008': 'tbank',
+    '100000000005': 'vtb',
+    '100000000007': 'alfabank',
+    '100000000015': 'raiffeisen',
+    '100000000011': 'gazprombank',
+    '100000000027': 'ozon',
+    '100000000029': 'yandex',
+    '100000000006': 'psbank',
+    '100000000016': 'sovcombank',
+};
+
+const bankModalOpen = ref(false);
+const brokenBankIcons = ref({});
+
+function getBankIconUrl(bankId) {
+    const slug = BANK_ICON_SLUGS[String(bankId)];
+    return slug ? `https://cdn.jsdelivr.net/gh/melpnz/rblp@master/dark/svg/icon/${slug}.svg` : null;
+}
+
+function markIconBroken(bankId) {
+    brokenBankIcons.value = { ...brokenBankIcons.value, [String(bankId)]: true };
+}
+
+const selectedBank = computed(() =>
+    (props.sbpBanks || []).find((bank) => String(bank.id) === String(requisitesForm.bank_id)) || null
+);
+
+function selectBank(bankId) {
+    requisitesForm.bank_id = bankId;
+    bankModalOpen.value = false;
+}
 
 function saveRequisites() {
     requisitesForm.post(route('profile.idol_onboarding.payout_requisites'), {
@@ -190,11 +331,7 @@ const statusBadge = computed(() => {
                 icon: Close,
             };
         default:
-            return {
-                text: 'Не привязан',
-                class: 'ob-badge--neutral',
-                icon: InfoFilled,
-            };
+            return null;
     }
 });
 
@@ -222,13 +359,10 @@ const innDisplayError = computed(() => innForm.errors.inn || syncError.value);
             <!-- Header -->
             <header class="ob-header">
                 <div class="ob-header__icon">
-                    <span class="font-semibold">₽</span>
+                    <el-icon><Wallet /></el-icon>
                 </div>
                 <div class="ob-header__text">
                     <h1 class="ob-header__title">Настройка вывода средств</h1>
-                    <p class="ob-header__sub">
-                        Выплаты по СБП без комиссии • Автоматические чеки для самозанятых
-                    </p>
                 </div>
             </header>
 
@@ -255,10 +389,7 @@ const innDisplayError = computed(() => innForm.errors.inn || syncError.value);
                         <el-icon><CircleCheckFilled /></el-icon>
                     </div>
                     <div class="ob-banner__body">
-                        <h2 class="ob-banner__title">Вывод настроен и готов к работе</h2>
-                        <p class="ob-banner__text">
-                            Вы можете выводить заработок по СБП без комиссии в разделе «Вывести».
-                        </p>
+                        <h2 class="ob-banner__title">Статус самозанятого подключён</h2>
                     </div>
                 </div>
                 <Link :href="route('wallet.show')" class="ob-ready-btn">
@@ -281,7 +412,7 @@ const innDisplayError = computed(() => innForm.errors.inn || syncError.value);
                                 </p>
                             </div>
                         </div>
-                        <span class="ob-badge" :class="statusBadge.class">
+                        <span v-if="statusBadge" class="ob-badge" :class="statusBadge.class">
                             <el-icon class="ob-badge__icon"><component :is="statusBadge.icon" /></el-icon>
                             <span>{{ statusBadge.text }}</span>
                         </span>
@@ -295,20 +426,28 @@ const innDisplayError = computed(() => innForm.errors.inn || syncError.value);
                             <div class="ob-input-wrap">
                                 <input
                                     id="inn-input"
-                                    v-model="innForm.inn"
+                                    ref="innInputRef"
+                                    name="inn"
+                                    :value="innForm.inn"
                                     type="text"
                                     inputmode="numeric"
                                     maxlength="12"
+                                    autocorrect="off"
+                                    autocapitalize="none"
+                                    spellcheck="false"
                                     placeholder="Например: 500100732259"
                                     class="ob-input ob-input--mono"
                                     :class="{ 'ob-input--error': Boolean(innDisplayError) }"
+                                    :aria-invalid="Boolean(innDisplayError) || undefined"
+                                    :aria-describedby="innDisplayError ? 'inn-error' : undefined"
                                     :disabled="innForm.processing || isVerified"
+                                    @input="onInnInput"
                                 />
                                 <span v-if="isVerified" class="ob-input-verified" title="Подтверждён">
                                     <el-icon><CircleCheckFilled /></el-icon>
                                 </span>
                             </div>
-                            <p v-if="innDisplayError" class="ob-error">
+                            <p v-if="innDisplayError" id="inn-error" class="ob-error" aria-live="polite">
                                 {{ innDisplayError }}
                             </p>
                         </div>
@@ -359,57 +498,98 @@ const innDisplayError = computed(() => innForm.errors.inn || syncError.value);
                                 <h2 class="ob-card__title">Реквизиты для перевода по СБП</h2>
                             </div>
                         </div>
-                        <span class="ob-badge" :class="isPayoutReady ? 'ob-badge--success' : 'ob-badge--neutral'">
-                            <el-icon class="ob-badge__icon">
-                                <CircleCheckFilled v-if="isPayoutReady" />
-                                <InfoFilled v-else />
-                            </el-icon>
-                            <span>{{ isPayoutReady ? 'Готово к выплатам' : 'Нужно заполнить' }}</span>
+                        <span v-if="isPayoutReady" class="ob-badge ob-badge--success">
+                            <el-icon class="ob-badge__icon"><CircleCheckFilled /></el-icon>
+                            <span>Готово к выплатам</span>
                         </span>
                     </div>
 
-                    <form @submit.prevent="saveRequisites" class="ob-form">
-                        <div class="ob-grid-2">
-                            <!-- Phone -->
-                            <div class="ob-field">
-                                <label for="payout-phone-input" class="ob-label">
-                                    Телефон, привязанный к СБП
-                                </label>
-                                <input
-                                    id="payout-phone-input"
-                                    v-model="requisitesForm.phone"
-                                    type="tel"
-                                    placeholder="+79998887766"
-                                    class="ob-input ob-input--mono"
-                                    :class="{ 'ob-input--error': Boolean(requisitesForm.errors.phone) }"
-                                    :disabled="requisitesForm.processing"
-                                />
-                                <p v-if="requisitesForm.errors.phone" class="ob-error">
-                                    {{ requisitesForm.errors.phone }}
-                                </p>
-                            </div>
+                    <div class="ob-sbp-note">
+                        <el-icon class="ob-sbp-note__icon"><InfoFilled /></el-icon>
+                        <span>Укажите банк и номер телефона, к которому привязана карта с включёнными переводами по СБП</span>
+                    </div>
 
+                    <form @submit.prevent="saveRequisites" class="ob-form">
+                        <div class="ob-fields">
                             <!-- Bank Selection -->
                             <div class="ob-field">
                                 <label for="sbp-bank-select" class="ob-label">
                                     Банк получателя
                                 </label>
-                                <AppSelect
+                                <button
                                     id="sbp-bank-select"
-                                    v-model="requisitesForm.bank_id"
-                                    :options="sbpBankOptions"
+                                    type="button"
+                                    class="ob-bank-trigger"
+                                    :class="{
+                                        'ob-input--error': Boolean(requisitesForm.errors.bank_id),
+                                        'ob-bank-trigger--open': bankModalOpen,
+                                    }"
+                                    aria-haspopup="dialog"
+                                    :aria-expanded="bankModalOpen"
                                     :disabled="requisitesForm.processing"
-                                    :error="Boolean(requisitesForm.errors.bank_id)"
-                                    class="ob-select"
-                                    placeholder="Выберите банк"
-                                />
-                                <p v-if="requisitesForm.errors.bank_id" class="ob-error">
+                                    @click="bankModalOpen = true"
+                                >
+                                    <span class="ob-bank-trigger__content">
+                                        <template v-if="selectedBank">
+                                            <img
+                                                v-if="getBankIconUrl(selectedBank.id) && !brokenBankIcons[String(selectedBank.id)]"
+                                                :src="getBankIconUrl(selectedBank.id)"
+                                                alt=""
+                                                class="ob-bank-trigger__icon"
+                                                referrerpolicy="no-referrer"
+                                                @error="markIconBroken(selectedBank.id)"
+                                            />
+                                            <span v-else class="ob-bank-trigger__fallback" aria-hidden="true">
+                                                {{ selectedBank.name.charAt(0) }}
+                                            </span>
+                                            <span class="ob-bank-trigger__name">{{ selectedBank.name }}</span>
+                                        </template>
+                                        <span v-else class="ob-bank-trigger__placeholder">Выберите банк</span>
+                                    </span>
+                                    <el-icon class="ob-bank-trigger__caret"><ArrowDown /></el-icon>
+                                </button>
+                                <p v-if="requisitesForm.errors.bank_id" class="ob-error" aria-live="polite">
                                     {{ requisitesForm.errors.bank_id }}
+                                </p>
+                            </div>
+
+                            <!-- Phone -->
+                            <div class="ob-field">
+                                <label for="payout-phone-input" class="ob-label">
+                                    Телефон
+                                </label>
+                                <div
+                                    class="ob-phone-box"
+                                    :class="{
+                                        'ob-phone-box--error': Boolean(requisitesForm.errors.phone),
+                                        'ob-phone-box--disabled': requisitesForm.processing,
+                                    }"
+                                >
+                                    <span class="ob-phone-prefix" aria-hidden="true">+7</span>
+                                    <input
+                                        id="payout-phone-input"
+                                        name="phone"
+                                        :value="phoneDisplay"
+                                        type="tel"
+                                        inputmode="numeric"
+                                        autocomplete="tel-national"
+                                        maxlength="15"
+                                        placeholder="(999) 888-77-66"
+                                        class="ob-phone-input"
+                                        :aria-invalid="Boolean(requisitesForm.errors.phone) || undefined"
+                                        :aria-describedby="requisitesForm.errors.phone ? 'phone-error' : undefined"
+                                        :disabled="requisitesForm.processing"
+                                        @input="onPhoneInput"
+                                        @keydown="onPhoneKeydown"
+                                    />
+                                </div>
+                                <p v-if="requisitesForm.errors.phone" id="phone-error" class="ob-error" aria-live="polite">
+                                    {{ requisitesForm.errors.phone }}
                                 </p>
                             </div>
                         </div>
 
-                        <div class="ob-footer-row">
+                        <div class="ob-actions">
                             <button
                                 type="submit"
                                 class="ob-btn ob-btn--primary"
@@ -418,22 +598,78 @@ const innDisplayError = computed(() => innForm.errors.inn || syncError.value);
                                 <el-icon v-if="requisitesForm.processing" class="is-loading"><Loading /></el-icon>
                                 <span>Сохранить реквизиты</span>
                             </button>
-
-                            <p class="ob-hint">
-                                Выплаты отправляются каждую неделю по понедельникам (от 1 000 ₽)
-                            </p>
                         </div>
                     </form>
                 </section>
             </div>
         </div>
     </div>
+
+    <!-- Bank Picker Modal -->
+    <SiteModal
+        :show="bankModalOpen"
+        variant="pink"
+        compact
+        fill
+        no-padding
+        max-width="460px"
+        no-history
+        @close="bankModalOpen = false"
+    >
+        <div
+            class="ob-bank-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="bank-modal-title"
+        >
+            <div class="ob-bank-modal__header">
+                <h2 id="bank-modal-title" class="ob-bank-modal__title">Выберите банк получателя</h2>
+                <button
+                    type="button"
+                    class="ob-bank-modal__close"
+                    aria-label="Закрыть"
+                    @click="bankModalOpen = false"
+                >
+                    <el-icon><Close /></el-icon>
+                </button>
+            </div>
+
+            <div class="ob-bank-modal__list">
+                <button
+                    v-for="bank in sbpBanks"
+                    :key="bank.id"
+                    type="button"
+                    class="ob-bank-option"
+                    :class="{ 'ob-bank-option--active': String(requisitesForm.bank_id) === String(bank.id) }"
+                    @click="selectBank(bank.id)"
+                >
+                    <img
+                        v-if="getBankIconUrl(bank.id) && !brokenBankIcons[String(bank.id)]"
+                        :src="getBankIconUrl(bank.id)"
+                        alt=""
+                        class="ob-bank-option__icon"
+                        loading="lazy"
+                        referrerpolicy="no-referrer"
+                        @error="markIconBroken(bank.id)"
+                    />
+                    <span v-else class="ob-bank-option__fallback" aria-hidden="true">
+                        {{ bank.name.charAt(0) }}
+                    </span>
+                    <span class="ob-bank-option__name">{{ bank.name }}</span>
+                    <el-icon v-if="String(requisitesForm.bank_id) === String(bank.id)" class="ob-bank-option__check">
+                        <Check />
+                    </el-icon>
+                </button>
+            </div>
+        </div>
+    </SiteModal>
 </template>
 
 <style scoped>
 .ob-viewport {
     position: relative;
-    min-height: calc(100vh - 72px);
+    flex: 1;
+    min-height: 0;
     overflow: hidden;
     display: flex;
     flex-direction: column;
@@ -455,14 +691,14 @@ const innDisplayError = computed(() => innForm.errors.inn || syncError.value);
 .ob-wrapper {
     position: relative;
     z-index: 1;
-    max-width: 960px;
+    max-width: 640px;
     width: 100%;
     margin: 0 auto;
-    padding: 1.5rem 1.25rem calc(4.5rem + env(safe-area-inset-bottom));
+    padding: 1.25rem 1.25rem calc(1.75rem + env(safe-area-inset-bottom));
 }
 
 .ob-nav {
-    margin-bottom: 1.15rem;
+    margin-bottom: 0.85rem;
 }
 
 .ob-back-link {
@@ -483,7 +719,7 @@ const innDisplayError = computed(() => innForm.errors.inn || syncError.value);
     display: flex;
     align-items: center;
     gap: 0.95rem;
-    margin-bottom: 1.5rem;
+    margin-bottom: 1.15rem;
 }
 
 .ob-header__icon {
@@ -494,6 +730,8 @@ const innDisplayError = computed(() => innForm.errors.inn || syncError.value);
     display: flex;
     align-items: center;
     justify-content: center;
+    font-size: 1.3rem;
+    color: var(--color-base-1, #ffb2ef);
     background: rgba(244, 114, 182, 0.12);
     border: 1px solid rgba(244, 114, 182, 0.28);
 }
@@ -505,12 +743,6 @@ const innDisplayError = computed(() => innForm.errors.inn || syncError.value);
     color: rgba(245, 245, 255, 0.98);
     line-height: 1.2;
     letter-spacing: -0.015em;
-}
-
-.ob-header__sub {
-    margin: 0.25rem 0 0 0;
-    font-size: 0.85rem;
-    color: rgba(220, 220, 255, 0.62);
 }
 
 /* ── Banners ───────────────────────────────────────────────── */
@@ -608,30 +840,19 @@ const innDisplayError = computed(() => innForm.errors.inn || syncError.value);
     display: flex;
     flex-direction: column;
     gap: 1.15rem;
-    margin-bottom: 1.25rem;
+    margin-bottom: 0;
 }
 
 .ob-card {
     position: relative;
-    background: rgba(14, 10, 24, 0.72);
+    background: rgba(10, 7, 20, 0.72);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
-    border: 1px solid rgba(255, 178, 239, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.09);
     border-radius: 12px;
-    padding: 1.35rem 1.5rem;
+    padding: 1.5rem;
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08);
     overflow: hidden;
-}
-
-.ob-card::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 1px;
-    background: linear-gradient(90deg, transparent 0%, rgba(244, 114, 182, 0.4) 50%, transparent 100%);
-    pointer-events: none;
 }
 
 .ob-card__header {
@@ -714,36 +935,33 @@ const innDisplayError = computed(() => innForm.errors.inn || syncError.value);
     border: 1px solid rgba(244, 63, 94, 0.28);
 }
 
-.ob-badge--neutral {
-    background: rgba(255, 255, 255, 0.05);
-    color: rgba(220, 220, 255, 0.65);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-}
-
 /* ── Forms & Inputs ────────────────────────────────────────── */
 .ob-form {
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: 1.15rem;
 }
 
-.ob-grid-2 {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1rem;
+.ob-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 1.05rem;
 }
 
 .ob-field {
     display: flex;
     flex-direction: column;
-    gap: 0.4rem;
+    gap: 0.45rem;
     min-width: 0;
 }
 
 .ob-label {
-    font-size: 0.8rem;
+    font-size: 0.74rem;
     font-weight: 600;
-    color: rgba(220, 220, 255, 0.78);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    line-height: 1.35;
+    color: color-mix(in srgb, var(--color-base-1, #ffb2ef), white 14%);
 }
 
 .ob-input-wrap {
@@ -753,16 +971,16 @@ const innDisplayError = computed(() => innForm.errors.inn || syncError.value);
 .ob-input {
     width: 100%;
     box-sizing: border-box;
-    height: 44px;
-    padding: 0 2.5rem 0 0.95rem;
-    font-size: 0.92rem;
-    font-weight: 600;
-    background: rgba(10, 7, 20, 0.7);
-    border: 1px solid rgba(255, 178, 239, 0.2);
+    min-height: 46px;
+    padding: 0.65rem 2.5rem 0.65rem 0.9rem;
+    font-size: 1rem;
+    font-weight: 500;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 8px;
-    color: #ffffff;
+    color: rgba(255, 255, 255, 0.94);
     outline: none;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 }
 
 .ob-input--mono {
@@ -770,22 +988,24 @@ const innDisplayError = computed(() => innForm.errors.inn || syncError.value);
 }
 
 .ob-input::placeholder {
-    color: rgba(220, 220, 255, 0.32);
+    color: rgba(255, 255, 255, 0.34);
     font-weight: 400;
 }
 
-.ob-input:focus {
-    border-color: var(--color-base-1, #ffb2ef);
+.ob-input:focus-visible {
+    border-color: color-mix(in srgb, var(--color-base-1, #ffb2ef), transparent 25%);
     box-shadow: 0 0 0 3px rgba(255, 178, 239, 0.14);
+    background: rgba(255, 255, 255, 0.07);
 }
 
 .ob-input:disabled {
     opacity: 0.65;
     cursor: not-allowed;
+    background: rgba(255, 255, 255, 0.025);
 }
 
 .ob-input--error {
-    border-color: rgba(251, 113, 133, 0.6);
+    border-color: rgba(251, 113, 133, 0.65);
 }
 
 .ob-input-verified {
@@ -799,26 +1019,178 @@ const innDisplayError = computed(() => innForm.errors.inn || syncError.value);
     pointer-events: none;
 }
 
-.ob-select:deep(.app-select),
-:deep(.ob-select.app-select) {
-    height: 44px;
-    padding: 0 0.95rem;
-    background: rgba(10, 7, 20, 0.7);
-    border: 1px solid rgba(255, 178, 239, 0.2);
+.ob-sbp-note {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.6rem 0.85rem;
+    margin-bottom: 1.05rem;
     border-radius: 8px;
-    font-size: 0.92rem;
-    font-weight: 500;
-    color: #ffffff;
+    background: rgba(255, 178, 239, 0.06);
+    border: 1px solid rgba(255, 178, 239, 0.16);
+    font-size: 0.82rem;
+    line-height: 1.35;
+    color: rgba(238, 236, 255, 0.86);
 }
 
-:deep(.ob-select.app-select--open) {
-    border-color: var(--color-base-1, #ffb2ef);
+.ob-sbp-note__icon {
+    flex-shrink: 0;
+    font-size: 0.95rem;
+    color: var(--color-base-1, #ffb2ef);
+}
+
+.ob-phone-box {
+    display: flex;
+    align-items: center;
+    min-height: 46px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 8px;
+    overflow: hidden;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.ob-phone-box:focus-within {
+    border-color: color-mix(in srgb, var(--color-base-1, #ffb2ef), transparent 25%);
     box-shadow: 0 0 0 3px rgba(255, 178, 239, 0.14);
+    background: rgba(255, 255, 255, 0.07);
+}
+
+.ob-phone-box--error {
+    border-color: rgba(251, 113, 133, 0.65);
+}
+
+.ob-phone-box--disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+    background: rgba(255, 255, 255, 0.025);
+}
+
+.ob-phone-prefix {
+    flex-shrink: 0;
+    padding: 0 0.75rem 0 0.9rem;
+    font-family: var(--font-receipt);
+    font-size: 1rem;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.85);
+    border-right: 1px solid rgba(255, 255, 255, 0.12);
+    line-height: 1.4;
+    user-select: none;
+}
+
+.ob-phone-input {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.65rem 0.9rem 0.65rem 0.75rem;
+    background: transparent;
+    border: none;
+    outline: none;
+    font-family: var(--font-receipt);
+    font-size: 1rem;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.94);
+    letter-spacing: 0.02em;
+}
+
+.ob-phone-input::placeholder {
+    color: rgba(255, 255, 255, 0.34);
+    font-weight: 400;
+}
+
+.ob-phone-input:disabled {
+    cursor: not-allowed;
+}
+
+.ob-bank-trigger {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 46px;
+    padding: 0.55rem 0.9rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.94);
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.ob-bank-trigger:hover:not(:disabled) {
+    border-color: rgba(255, 255, 255, 0.24);
+    background: rgba(255, 255, 255, 0.07);
+}
+
+.ob-bank-trigger--open,
+.ob-bank-trigger:focus-visible {
+    outline: none;
+    border-color: color-mix(in srgb, var(--color-base-1, #ffb2ef), transparent 25%);
+    box-shadow: 0 0 0 3px rgba(255, 178, 239, 0.14);
+}
+
+.ob-bank-trigger:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.ob-bank-trigger__content {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+    flex: 1;
+}
+
+.ob-bank-trigger__icon,
+.ob-bank-trigger__fallback {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    flex-shrink: 0;
+}
+
+.ob-bank-trigger__icon {
+    object-fit: cover;
+    display: block;
+}
+
+.ob-bank-trigger__fallback {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 178, 239, 0.16);
+    border: 1px solid rgba(255, 178, 239, 0.3);
+    color: #ffb2ef;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.ob-bank-trigger__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ob-bank-trigger__placeholder {
+    color: rgba(255, 255, 255, 0.38);
+}
+
+.ob-bank-trigger__caret {
+    flex-shrink: 0;
+    color: rgba(255, 255, 255, 0.45);
+    font-size: 0.9rem;
 }
 
 .ob-error {
     margin: 0;
-    font-size: 0.78rem;
+    font-size: 0.82rem;
     color: #fda4af;
 }
 
@@ -827,23 +1199,15 @@ const innDisplayError = computed(() => innForm.errors.inn || syncError.value);
     align-items: center;
     flex-wrap: wrap;
     gap: 0.75rem;
-}
-
-.ob-footer-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 0.85rem;
-    padding-top: 0.2rem;
+    padding-top: 0.25rem;
 }
 
 .ob-btn {
-    height: 42px;
-    padding: 0 1.25rem;
+    min-height: 44px;
+    padding: 0.7rem 1.35rem;
     border-radius: 8px;
-    font-size: 0.84rem;
-    font-weight: 700;
+    font-size: 0.92rem;
+    font-weight: 600;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
@@ -858,34 +1222,32 @@ const innDisplayError = computed(() => innForm.errors.inn || syncError.value);
 }
 
 .ob-btn--primary {
-    background: linear-gradient(135deg, rgba(255, 178, 239, 0.18) 0%, rgba(244, 114, 182, 0.1) 100%);
-    border: 1px solid rgba(255, 178, 239, 0.38);
-    color: var(--color-base-1, #ffb2ef);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    background: color-mix(in srgb, var(--color-base-1, #ffb2ef), transparent 86%);
+    border: 1px solid color-mix(in srgb, var(--color-base-1, #ffb2ef), transparent 45%);
+    color: #ffffff;
 }
 
 .ob-btn--primary:hover:not(:disabled) {
-    background: linear-gradient(135deg, rgba(255, 178, 239, 0.26) 0%, rgba(244, 114, 182, 0.15) 100%);
-    border-color: rgba(255, 178, 239, 0.58);
-    color: #ffffff;
+    background: color-mix(in srgb, var(--color-base-1, #ffb2ef), transparent 76%);
+    border-color: color-mix(in srgb, var(--color-base-1, #ffb2ef), transparent 25%);
+}
+
+.ob-btn--primary:focus-visible,
+.ob-btn--secondary:focus-visible {
+    outline: 2px solid var(--color-base-1, #ffb2ef);
+    outline-offset: 2px;
 }
 
 .ob-btn--secondary {
     background: rgba(255, 255, 255, 0.06);
     border: 1px solid rgba(255, 255, 255, 0.14);
-    color: rgba(240, 240, 255, 0.88);
+    color: rgba(240, 240, 255, 0.9);
 }
 
 .ob-btn--secondary:hover:not(:disabled) {
     background: rgba(255, 255, 255, 0.12);
     border-color: rgba(255, 255, 255, 0.25);
     color: #ffffff;
-}
-
-.ob-hint {
-    margin: 0;
-    font-size: 0.78rem;
-    color: rgba(220, 220, 255, 0.52);
 }
 
 /* ── Pending Binding Box ───────────────────────────────────── */
@@ -941,12 +1303,7 @@ const innDisplayError = computed(() => innForm.errors.inn || syncError.value);
         padding: 1.15rem 1rem;
     }
 
-    .ob-grid-2 {
-        grid-template-columns: 1fr;
-    }
-
-    .ob-actions,
-    .ob-footer-row {
+    .ob-actions {
         flex-direction: column;
         align-items: stretch;
     }
@@ -954,5 +1311,163 @@ const innDisplayError = computed(() => innForm.errors.inn || syncError.value);
     .ob-btn {
         width: 100%;
     }
+}
+
+/* ── Bank Picker Modal ─────────────────────────────────────── */
+.ob-bank-modal {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    padding: 1.2rem 1.25rem 1.35rem;
+    color: #ffffff;
+}
+
+.ob-bank-modal__header {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-bottom: 0.9rem;
+    margin-bottom: 0.75rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ob-bank-modal__title {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: rgba(245, 245, 255, 0.96);
+}
+
+.ob-bank-modal__close {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.04);
+    color: rgba(255, 255, 255, 0.7);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.ob-bank-modal__close:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+}
+
+.ob-bank-modal__close:focus-visible {
+    outline: 2px solid var(--color-base-1, #ffb2ef);
+    outline-offset: 2px;
+}
+
+.ob-bank-modal__list {
+    --scrollbar-thumb: rgba(255, 178, 239, 0.28);
+    --scrollbar-track: transparent;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding-inline-end: 0.2rem;
+}
+
+@supports not (scrollbar-color: auto) {
+    .ob-bank-modal__list {
+        scrollbar-width: auto;
+    }
+
+    .ob-bank-modal__list::-webkit-scrollbar {
+        width: 6px;
+    }
+
+    .ob-bank-modal__list::-webkit-scrollbar-track {
+        background: var(--scrollbar-track);
+    }
+
+    .ob-bank-modal__list::-webkit-scrollbar-thumb {
+        background: var(--scrollbar-thumb);
+        border-radius: 999px;
+    }
+}
+
+.ob-bank-option {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0.65rem 0.85rem;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    color: rgba(245, 245, 255, 0.92);
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.ob-bank-option:hover {
+    background: rgba(255, 255, 255, 0.07);
+    border-color: rgba(255, 178, 239, 0.25);
+}
+
+.ob-bank-option:focus-visible {
+    outline: 2px solid var(--color-base-1, #ffb2ef);
+    outline-offset: 1px;
+}
+
+.ob-bank-option--active {
+    background: rgba(255, 178, 239, 0.12);
+    border-color: rgba(255, 178, 239, 0.42);
+    color: #ffffff;
+}
+
+.ob-bank-option__icon,
+.ob-bank-option__fallback {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    flex-shrink: 0;
+}
+
+.ob-bank-option__icon {
+    object-fit: cover;
+    display: block;
+}
+
+.ob-bank-option__fallback {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 178, 239, 0.16);
+    border: 1px solid rgba(255, 178, 239, 0.3);
+    color: #ffb2ef;
+    font-size: 0.9rem;
+    font-weight: 700;
+}
+
+.ob-bank-option__name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ob-bank-option__check {
+    flex-shrink: 0;
+    color: var(--color-base-1, #ffb2ef);
+    font-size: 1.05rem;
 }
 </style>

@@ -3,7 +3,7 @@ import { ref, computed, onUnmounted } from 'vue';
 import SiteModal from '@/Components/Site/SiteModal.vue';
 import { formatMoney } from '@/Utils/money';
 import { ElTooltip, ElIcon } from 'element-plus';
-import { BottomLeft, TopRight, Clock, Check, CopyDocument, QuestionFilled, ArrowDown } from '@element-plus/icons-vue';
+import { BottomLeft, TopRight, Check, CopyDocument, QuestionFilled, ArrowDown } from '@element-plus/icons-vue';
 
 const props = defineProps({
     transactions: {
@@ -165,20 +165,6 @@ function getTxGroup(tx) {
     return getTxPackInfo(tx);
 }
 
-function pluralize(n, forms) {
-    const mod10 = n % 10;
-    const mod100 = n % 100;
-    if (mod10 === 1 && mod100 !== 11) return forms[0];
-    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return forms[1];
-    return forms[2];
-}
-
-function formatShortDate(value) {
-    if (!value) return '';
-    const d = new Date(value);
-    return `${d.getDate()} ${SHORT_MONTHS[d.getMonth()]}`;
-}
-
 const groupedTransactions = computed(() => {
     const groups = new Map();
     const singleTxs = [];
@@ -228,19 +214,12 @@ function isBlockGroup(block) {
 }
 
 function getBlockTag(block) {
-    const count = block.txs.length;
-    const times = block.txs.map((tx) => new Date(tx.created_at).getTime());
-    const firstDate = formatShortDate(Math.min(...times));
-    const lastDate = formatShortDate(Math.max(...times));
-    const period = firstDate === lastDate ? firstDate : `${firstDate} – ${lastDate}`;
-    const opsLabel = `${count} ${pluralize(count, ['операция', 'операции', 'операций'])}`;
-
     if (block.kind === 'pack') {
         const titlePart = block.title ? ` «${block.title}»` : '';
-        return `Пак #${block.entityId}${titlePart} · ${opsLabel} · ${period}`;
+        return `Пак #${block.entityId}${titlePart}`;
     }
 
-    return `Заказ #${block.entityId} · ${opsLabel} · ${period}`;
+    return `Заказ #${block.entityId}`;
 }
 
 function formatSignedAmount(tx) {
@@ -338,33 +317,16 @@ onUnmounted(() => {
                                 {{ getStatusBadge(tx).label }}
                             </span>
                         </div>
-                        <span
-                            v-if="tx.description && tx.description !== getTxLabel(tx)"
-                            class="wallet-tx-subdesc"
-                            :title="formatTxDescription(tx.description)"
-                        >
-                            {{ formatTxDescription(tx.description) }}
-                            <span v-if="tx.metadata?.fee_covered_by_donor" style="color: #34d399; font-size: 0.75rem; margin-left: 0.25rem;">(пользователь оплатил комиссию)</span>
-                        </span>
-                        <!-- Mobile-only compact subtitle with date & non-completed status -->
-                        <div class="wallet-tx-mobile-meta">
-                            <span class="wallet-tx-mobile-date">{{ formatDate(tx.created_at) }}</span>
+                        <div class="wallet-tx-meta">
+                            <span class="wallet-tx-date-text">{{ formatDate(tx.created_at) }}</span>
                             <template v-if="tx.status !== 'completed'">
-                                <span class="wallet-tx-dot">•</span>
-                                <span class="wallet-tx-status-pill" :class="getStatusBadge(tx).class">
+                                <span class="wallet-tx-dot wallet-tx-meta__mobile-only">•</span>
+                                <span class="wallet-tx-status-pill wallet-tx-meta__mobile-only" :class="getStatusBadge(tx).class">
                                     <span class="wallet-tx-status-dot"></span>
                                     {{ getStatusBadge(tx).label }}
                                 </span>
                             </template>
                         </div>
-                    </div>
-                </div>
-
-                <!-- Col: Date -->
-                <div class="wallet-col wallet-col--date">
-                    <div class="wallet-tx-date">
-                        <el-icon class="wallet-tx-clock"><Clock /></el-icon>
-                        <span>{{ formatDate(tx.created_at) }}</span>
                     </div>
                 </div>
 
@@ -422,9 +384,6 @@ onUnmounted(() => {
                         <el-icon v-else><TopRight /></el-icon>
                     </div>
                     <h3 class="wallet-tx-modal__title">{{ getTxLabel(selectedTx) }}</h3>
-                    <p v-if="getTxExplanation(selectedTx)" class="wallet-tx-modal__note">
-                        {{ getTxExplanation(selectedTx) }}
-                    </p>
                     <div
                         class="wallet-tx-modal__amount flex items-center justify-center gap-1.5"
                         :class="{
@@ -606,10 +565,10 @@ onUnmounted(() => {
 }
 
 .wallet-tx-row {
-    display: grid;
-    grid-template-columns: minmax(260px, 1fr) 175px 170px;
-    gap: 1rem;
+    display: flex;
     align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
     padding: 0.75rem 1rem;
     border-radius: 8px;
     background: rgba(255, 255, 255, 0.025);
@@ -634,13 +593,12 @@ onUnmounted(() => {
 
 /* Order Block Group */
 .wallet-tx-group {
-    position: relative;
     display: flex;
     flex-direction: column;
     gap: 0.45rem;
-    padding: 1.6rem 0.5rem 0.5rem;
-    border: 1px solid rgba(255, 178, 239, 0.18);
-    border-radius: 8px;
+    padding: 0.6rem 0.55rem 0.55rem;
+    border: 1px solid rgba(255, 178, 239, 0.16);
+    border-radius: 10px;
     background: rgba(255, 255, 255, 0.02);
 }
 
@@ -649,13 +607,13 @@ onUnmounted(() => {
 }
 
 .wallet-tx-group__tag {
-    position: absolute;
-    top: 0.45rem;
-    left: 0.85rem;
-    font-size: 0.7rem;
-    font-weight: 600;
-    letter-spacing: 0.02em;
-    color: rgba(220, 220, 255, 0.75);
+    display: block;
+    padding: 0.1rem 0.35rem 0.15rem;
+    font-size: 0.84rem;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: 0.01em;
+    color: rgba(255, 178, 239, 0.88);
 }
 
 /* Transaction ID (receipt modal) */
@@ -692,6 +650,8 @@ onUnmounted(() => {
 
 /* Col: Type */
 .wallet-col--type {
+    flex: 1;
+    min-width: 0;
     display: flex;
     align-items: center;
     gap: 0.75rem;
@@ -748,33 +708,23 @@ onUnmounted(() => {
     text-overflow: ellipsis;
 }
 
-.wallet-tx-subdesc {
-    font-size: 0.76rem;
-    color: rgba(220, 220, 255, 0.5);
-    margin-top: 0.15rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    display: block;
-    max-width: 100%;
-}
-
-.wallet-tx-mobile-meta {
-    display: none;
-}
-
-/* Col: Date */
-.wallet-tx-date {
+.wallet-tx-meta {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
-    font-size: 0.76rem;
-    color: rgba(220, 220, 255, 0.5);
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-top: 0.2rem;
+    font-size: 0.75rem;
+    color: rgba(220, 220, 255, 0.55);
 }
 
-.wallet-tx-clock {
-    font-size: 0.78rem;
-    opacity: 0.7;
+.wallet-tx-date-text {
+    font-size: 0.75rem;
+    color: rgba(220, 220, 255, 0.55);
+}
+
+.wallet-tx-meta__mobile-only {
+    display: none;
 }
 
 /* Col: Status */
@@ -857,6 +807,7 @@ onUnmounted(() => {
 
 /* Col: Amount */
 .wallet-col--amount {
+    flex-shrink: 0;
     text-align: right;
 }
 
@@ -925,14 +876,6 @@ onUnmounted(() => {
     color: rgba(240, 240, 255, 0.95);
     margin: 0 0 0.4rem 0;
     line-height: 1.3;
-}
-
-.wallet-tx-modal__note {
-    font-size: 0.8rem;
-    line-height: 1.4;
-    color: rgba(220, 220, 255, 0.7);
-    text-align: center;
-    margin: 0 0 0.6rem 0;
 }
 
 .wallet-tx-modal__amount {
@@ -1105,31 +1048,16 @@ onUnmounted(() => {
 /* ── Responsiveness ───────────────────────────────────────── */
 @media (max-width: 860px) {
     .wallet-tx-row {
-        display: flex;
-        align-items: center;
         gap: 0.85rem;
         padding: 0.85rem 0.95rem;
-        cursor: pointer;
-    }
-
-    .wallet-col--date {
-        display: none;
     }
 
     .wallet-tx-status-pill--inline {
         display: none;
     }
 
-    .wallet-col--type {
-        flex: 1;
-        min-width: 0;
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-    }
-
-    .wallet-tx-subdesc {
-        display: none;
+    .wallet-tx-meta__mobile-only {
+        display: inline-flex;
     }
 
     .wallet-tx-title {
@@ -1141,29 +1069,18 @@ onUnmounted(() => {
         overflow-wrap: normal;
     }
 
-    .wallet-tx-mobile-meta {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 0.35rem;
+    .wallet-tx-meta {
         margin-top: 0.25rem;
         font-size: 0.74rem;
-        color: rgba(220, 220, 255, 0.5);
     }
 
-    .wallet-tx-mobile-date {
+    .wallet-tx-date-text {
         font-size: 0.74rem;
-        color: rgba(220, 220, 255, 0.55);
     }
 
     .wallet-tx-dot {
         font-size: 0.6rem;
         color: rgba(255, 255, 255, 0.25);
-    }
-
-    .wallet-col--amount {
-        flex-shrink: 0;
-        text-align: right;
     }
 
     .wallet-tx-amount {
