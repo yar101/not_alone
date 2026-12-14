@@ -3,7 +3,6 @@ import { ref, computed, h } from 'vue';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import AppSelect from '@/Components/AppSelect.vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import {
     Close,
     WarningFilled,
@@ -223,7 +222,7 @@ const innDisplayError = computed(() => innForm.errors.inn || syncError.value);
             <!-- Header -->
             <header class="ob-header">
                 <div class="ob-header__icon">
-                    <CoinIcon color="pink" size="md" />
+                    <span class="font-semibold">₽</span>
                 </div>
                 <div class="ob-header__text">
                     <h1 class="ob-header__title">Настройка вывода средств</h1>

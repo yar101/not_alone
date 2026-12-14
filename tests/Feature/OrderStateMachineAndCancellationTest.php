@@ -51,8 +51,6 @@ class OrderStateMachineAndCancellationTest extends TestCase
         $customer = User::factory()->create();
         $idol = User::factory()->create(['is_idol' => true]);
 
-        $this->walletService->deposit($customer, $customerDeposit, 'Deposit', null, [], false);
-
         $category = ServiceCategory::create(['name' => 'Категория_'.uniqid()]);
         $timeUnit = ServiceTimeUnit::create(['name' => 'Час_'.uniqid()]);
 
@@ -90,7 +88,7 @@ class OrderStateMachineAndCancellationTest extends TestCase
         $order = $data['order'];
         $customer = $data['customer'];
 
-        $this->orderService->pay($order, $customer);
+        $this->payOrderViaWebhook($order, $customer);
         $order->refresh();
         $this->assertEquals(OrderStatus::Paid, $order->status);
 
@@ -108,7 +106,7 @@ class OrderStateMachineAndCancellationTest extends TestCase
         $order = $data['order'];
         $customer = $data['customer'];
 
-        $this->orderService->pay($order, $customer);
+        $this->payOrderViaWebhook($order, $customer);
         $order->refresh();
         $this->assertEquals(OrderStatus::Paid, $order->status);
 
@@ -125,11 +123,12 @@ class OrderStateMachineAndCancellationTest extends TestCase
         $customer = $data['customer'];
         $idol = $data['idol'];
 
-        // Customer pays 1500 service price + 5% service fee (75) -> 1575 held in escrow until Closed
-        $this->orderService->pay($order, $customer);
-        $custWallet = $this->walletService->getOrCreateWallet($customer);
-        $this->assertEquals(1575.00, (float) $custWallet->fresh()->held_balance);
-        $this->assertEquals(1425.00, (float) $custWallet->fresh()->balance); // 3000 deposit - 1575 held
+        // Customer pays 1500 service price + 5% service fee (75) -> 1575 via PayAnyWay Safe Deal
+        $this->payOrderViaWebhook($order, $customer);
+        $intent = \App\Models\PaymentIntent::where('payable_type', \App\Models\PaymentIntent::TYPE_ORDER)
+            ->where('payable_id', $order->id)
+            ->firstOrFail();
+        $this->assertEquals(1575.00, (float) $intent->amount);
 
         // Idol cancels the paid order
         $this->orderService->cancel($order, $idol, 'Idol is unavailable');
@@ -138,11 +137,7 @@ class OrderStateMachineAndCancellationTest extends TestCase
         $this->assertEquals(OrderStatus::Cancelled, $order->status);
         $this->assertEquals($idol->id, $order->cancelled_by);
         $this->assertEquals('Idol is unavailable', $order->cancel_reason);
-
-        // Funds refunded to customer: 100% of held amount (1500 service + 75 fee = 1575 RUB)
-        $custWallet->refresh();
-        $this->assertEquals(0.00, (float) $custWallet->held_balance);
-        $this->assertEquals(3000.00, (float) $custWallet->balance);
+        $this->assertEquals(\App\Models\PaymentIntent::STATUS_REFUNDED, $intent->fresh()->status);
 
         // Verify OrderRefund transaction exists
         $refundTx = WalletTransaction::where('reference_type', Order::class)
@@ -214,7 +209,7 @@ class OrderStateMachineAndCancellationTest extends TestCase
         $order = $data['order'];
         $customer = $data['customer'];
 
-        $this->orderService->pay($order, $customer);
+        $this->payOrderViaWebhook($order, $customer);
         $this->orderService->adminTransition($order, OrderStatus::Refunded, $this->admin->id, 'Admin refund');
         $this->assertEquals(OrderStatus::Refunded, $order->fresh()->status);
 
@@ -241,7 +236,7 @@ class OrderStateMachineAndCancellationTest extends TestCase
         $order = $data['order'];
         $customer = $data['customer'];
 
-        $this->orderService->pay($order, $customer);
+        $this->payOrderViaWebhook($order, $customer);
         $this->orderService->confirmCompletion($order, $customer);
         $this->assertEquals(OrderStatus::Completed, $order->fresh()->status);
 
@@ -294,26 +289,27 @@ class OrderStateMachineAndCancellationTest extends TestCase
         $customer = $data['customer'];
         $idol = $data['idol'];
 
-        // Customer pays -> OrderHold created
-        $this->orderService->pay($order, $customer);
+        // Customer pays -> GatewayPayment created
+        $this->payOrderViaWebhook($order, $customer);
         $custWallet = $this->walletService->getOrCreateWallet($customer);
 
-        $holdTx = WalletTransaction::where('reference_type', Order::class)
+        $gwTx = WalletTransaction::where('reference_type', Order::class)
             ->where('reference_id', $order->id)
-            ->where('type', WalletTransactionType::OrderHold)
+            ->where('type', WalletTransactionType::GatewayPayment)
             ->latest('id')
             ->first();
-        $this->assertNotNull($holdTx);
+        $this->assertNotNull($gwTx);
 
-        // Manually record an OrderRefund after the hold
+        // Manually record an OrderRefund after payment
         WalletTransaction::create([
             'wallet_id' => $custWallet->id,
             'user_id' => $customer->id,
             'type' => WalletTransactionType::OrderRefund,
+            'currency' => 'rub',
             'amount' => 1000.00,
-            'balance_before' => $custWallet->balance,
-            'balance_after' => (float) bcadd((string) $custWallet->balance, '1000.00', 2),
-            'held_balance_before' => $custWallet->held_balance,
+            'balance_before' => 0.00,
+            'balance_after' => 0.00,
+            'held_balance_before' => 0.00,
             'held_balance_after' => 0.00,
             'status' => WalletTransactionStatus::Completed,
             'reference_type' => Order::class,

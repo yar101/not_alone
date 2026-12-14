@@ -26,7 +26,7 @@ class DashboardController extends Controller
         $walletStats = WalletTransaction::where('status', 'completed')
             ->selectRaw("
                 COALESCE(SUM(CASE WHEN type IN ('order_payout', 'pack_sale') THEN amount ELSE 0 END), 0) as turnover_total,
-                COALESCE(SUM(CASE WHEN type = 'deposit' THEN amount ELSE 0 END), 0) as deposits_total
+                COALESCE(SUM(CASE WHEN type = 'gateway_payment' THEN ABS(amount) ELSE 0 END), 0) as deposits_total
             ")
             ->first();
 

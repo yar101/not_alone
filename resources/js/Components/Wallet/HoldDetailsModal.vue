@@ -2,7 +2,6 @@
 import { ref, computed, watch, onUnmounted } from 'vue';
 import axios from 'axios';
 import SiteModal from '@/Components/Site/SiteModal.vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import { formatMoney } from '@/Utils/money';
 import { extractErrorMessage } from '@/Utils/error';
 import { ElIcon } from 'element-plus';
@@ -236,7 +235,7 @@ function openOrder(orderId) {
                     <span class="hold-modal__amount-label">Итого в холде</span>
                     <div class="hold-modal__amount">
                         <span>{{ formatMoney(displayTotal) }}</span>
-                        <CoinIcon color="pink" size="sm" />
+                        <span class="font-semibold">₽</span>
                     </div>
                 </div>
             </div>
@@ -291,7 +290,7 @@ function openOrder(orderId) {
                                 <div class="hold-item__amount-col">
                                     <div class="hold-item__net">
                                         <span>+{{ formatMoney(item.net_payout) }}</span>
-                                        <CoinIcon color="pink" size="xs" />
+                                        <span class="font-semibold">₽</span>
                                     </div>
                                 </div>
                             </div>
@@ -351,7 +350,7 @@ function openOrder(orderId) {
                                     <div class="hold-item__amount-col">
                                         <div class="hold-item__net hold-item__net--cyan">
                                             <span>{{ formatMoney(w.amount) }}</span>
-                                            <CoinIcon color="pink" size="xs" />
+                                            <span class="font-semibold">₽</span>
                                         </div>
                                     </div>
                                 </div>

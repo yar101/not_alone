@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\PaymentGatewayException;
+use App\Models\PaymentIntent;
 use App\Models\User;
 use App\Services\Payments\Drivers\PayAnyWayGateway;
 use Illuminate\Http\Client\Request;
@@ -21,12 +22,18 @@ beforeEach(function () {
 
 test('PayAnyWayGateway builds SBP-First signed payment URL', function () {
     $gateway = new PayAnyWayGateway;
-    $user = new User(['email' => 'client@test.com', 'name' => 'Test Client']);
-    $user->id = 42;
+    $intent = new PaymentIntent([
+        'user_id' => 42,
+        'payable_type' => PaymentIntent::TYPE_ORDER,
+        'payable_id' => 9,
+        'amount' => 500.00,
+        'gateway_operation_id' => 'ord_9_abc',
+    ]);
+    $intent->id = 77;
 
-    $res = $gateway->createTopUpInvoice($user, 500.00, 'https://notalone.local/wallet', ['coin_pack_id' => 3]);
+    $res = $gateway->createSafeDealPayment($intent, 'https://notalone.local/orders');
 
-    expect($res['id'])->toStartWith('topup_42_')
+    expect($res['id'])->toBe('ord_9_abc')
         ->and($res['status'])->toBe('pending')
         ->and($res['payment_url'])->toContain('https://www.payanyway.ru/assistant.htm?')
         ->and($res['payment_url'])->toContain('MNT_ID=12345678')

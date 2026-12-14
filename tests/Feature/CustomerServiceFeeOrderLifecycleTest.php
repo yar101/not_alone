@@ -128,22 +128,20 @@ class CustomerServiceFeeOrderLifecycleTest extends TestCase
         $this->assertEquals(3000.00, (float) $itemAddedMsg->metadata['service_price']);
         $this->assertEquals(3150.00, (float) $itemAddedMsg->metadata['total_price']);
 
-        // Now customer pays the order
-        $this->walletService->deposit($customer, 3150.00, 'Init deposit', null, [], false);
+        // Now customer pays the order via PayAnyWay Safe Deal
         $this->orderService->accept($order, $idol);
-        $this->orderService->pay($order, $customer);
+        $this->payOrderViaWebhook($order, $customer);
 
         $order->refresh();
         $this->assertEquals(OrderStatus::Paid, $order->status);
         $this->assertEquals(150.00, (float) $order->customer_service_fee);
 
-        // Fee is held inside held_balance until Closed
-        $holdTx = WalletTransaction::where('reference_type', Order::class)
+        $gwTx = WalletTransaction::where('reference_type', Order::class)
             ->where('reference_id', $order->id)
-            ->where('type', WalletTransactionType::OrderHold)
+            ->where('type', WalletTransactionType::GatewayPayment)
             ->first();
-        $this->assertNotNull($holdTx);
-        $this->assertEquals(-3150.00, (float) $holdTx->amount);
+        $this->assertNotNull($gwTx);
+        $this->assertEquals(-3150.00, (float) $gwTx->amount);
 
         $this->orderService->confirmCompletion($order, $customer);
         $order->forceFill(['completed_at' => now()->subMinutes(61)])->save();
@@ -179,7 +177,6 @@ class CustomerServiceFeeOrderLifecycleTest extends TestCase
             ['id' => $service->id, 'quantity' => 1],
         ]);
 
-        $this->walletService->deposit($customer, 2000.00, 'Init deposit', null, [], false);
         $this->orderService->accept($order, $idol);
 
         $admin = Admin::create([
@@ -194,10 +191,6 @@ class CustomerServiceFeeOrderLifecycleTest extends TestCase
         $this->assertEquals(OrderStatus::Paid, $order->status);
         $this->assertEquals(50.00, (float) $order->customer_service_fee);
         $this->assertEquals(5.00, (float) $order->customer_service_fee_percent);
-
-        $wallet = $customer->wallet->fresh();
-        $this->assertEquals(950.00, (float) $wallet->balance);
-        $this->assertEquals(1050.00, (float) $wallet->held_balance);
 
         $this->orderService->confirmCompletion($order, $customer);
         $order->forceFill(['completed_at' => now()->subMinutes(61)])->save();

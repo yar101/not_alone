@@ -7,7 +7,6 @@ import AdminLayout from '@/Layouts/AdminLayout.vue';
 import AdminButton from '@/Components/Admin/UI/AdminButton.vue';
 import AdminBadge from '@/Components/Admin/UI/AdminBadge.vue';
 import AdminPagination from '@/Components/Admin/AdminPagination.vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import {
     ChatDotRound, Search, User, TopRight, Close, Clock,
     Document, InfoFilled, Loading

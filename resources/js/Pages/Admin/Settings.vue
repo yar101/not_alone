@@ -342,17 +342,17 @@ function createPack() {
                         <div>
                             <AdminInput
                                 v-model.number="form.donation_min_amount"
-                                label="Минимальный донат (🪙)"
+                                label="Минимальный донат (₽)"
                                 type="number"
                                 min="1"
-                                hint="Минимальный разовый платёж (1 🪙 = 1 ₽)"
+                                hint="Минимальный разовый платёж (рекомендуется от 100 ₽)"
                                 :error="form.errors.donation_min_amount"
                             />
                         </div>
                         <div>
                             <AdminInput
                                 v-model.number="form.donation_max_amount"
-                                label="Максимальный донат (🪙)"
+                                label="Максимальный донат (₽)"
                                 type="number"
                                 min="1"
                                 hint="Предел разового перевода (ст. 115-ФЗ)"
@@ -368,162 +368,6 @@ function createPack() {
                                 hint="Макс. транзакций от 1 юзера айдолу в сутки"
                                 :error="form.errors.donation_daily_limit"
                             />
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Пакеты монет CoinPacks -->
-                <div class="bg-zinc-900/60 border border-zinc-800 rounded-xl p-5 shadow-sm space-y-4">
-                    <div class="border-b border-zinc-800 pb-3 flex items-center justify-between">
-                        <div>
-                            <h3 class="text-sm font-semibold text-zinc-100 uppercase tracking-wider flex items-center gap-2">
-                                <span class="w-2 h-2 rounded-full bg-blue-500"></span>
-                                Пакеты монет (CoinPack)
-                            </h3>
-                            <p class="text-xs text-zinc-400 mt-0.5">Пополнение доступно только фиксированными пакетами. 1 монета = 1.00 ₽ строго.</p>
-                        </div>
-                        <AdminBadge variant="info">Курс: 1 🪙 = 1.00 ₽</AdminBadge>
-                    </div>
-
-                    <!-- Packs table -->
-                    <div class="overflow-x-auto rounded-lg border border-zinc-800/80">
-                        <table class="w-full text-left border-collapse text-xs">
-                            <thead class="bg-zinc-950/60 text-zinc-400 font-semibold uppercase tracking-wider border-b border-zinc-800">
-                                <tr>
-                                    <th class="px-4 py-3">Сумма (🪙 / ₽)</th>
-                                    <th class="px-4 py-3">Видимость</th>
-                                    <th class="px-4 py-3">Тип пакета</th>
-                                    <th class="px-4 py-3">Порядок</th>
-                                    <th class="px-4 py-3 text-right">Действия</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-zinc-800/60">
-                                <tr v-for="pack in localPacks" :key="pack.id" class="hover:bg-zinc-800/20 transition-colors">
-                                    <td class="px-4 py-3">
-                                        <div class="flex items-center gap-1.5">
-                                            <input
-                                                v-model.number="pack.coins"
-                                                type="number"
-                                                min="1"
-                                                :aria-label="`Сумма монет для пакета #${pack.id}`"
-                                                class="w-28 bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1 text-xs text-zinc-100 font-mono font-medium focus:border-violet-500 outline-none"
-                                            />
-                                            <span class="text-zinc-500">🪙 ({{ pack.coins }} ₽)</span>
-                                        </div>
-                                    </td>
-
-                                    <td class="px-4 py-3">
-                                        <label class="relative inline-flex items-center cursor-pointer">
-                                            <input type="checkbox" v-model="pack.is_visible" :aria-label="`Видимость пакета #${pack.id}`" class="sr-only peer" />
-                                            <div class="w-9 h-5 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
-                                        </label>
-                                    </td>
-
-                                    <td class="px-4 py-3">
-                                        <label class="flex items-center gap-2 cursor-pointer">
-                                            <input type="checkbox" v-model="pack.is_starter" :aria-label="`Стартовый тип пакета #${pack.id}`" class="sr-only peer" />
-                                            <span
-                                                class="text-[11px] font-medium px-2 py-0.5 rounded transition-colors"
-                                                :class="pack.is_starter ? 'bg-amber-500/10 text-amber-300 border border-amber-500/20' : 'bg-zinc-800 text-zinc-400'"
-                                            >
-                                                {{ pack.is_starter ? 'Стартовый (1 раз)' : 'Обычный' }}
-                                            </span>
-                                        </label>
-                                    </td>
-
-                                    <td class="px-4 py-3">
-                                        <input
-                                            v-model.number="pack.sort_order"
-                                            type="number"
-                                            min="0"
-                                            :aria-label="`Порядок сортировки пакета #${pack.id}`"
-                                            class="w-16 bg-zinc-950 border border-zinc-800 rounded px-2 py-1 text-xs text-zinc-100 font-mono text-center focus:border-violet-500 outline-none"
-                                        />
-                                    </td>
-
-                                    <td class="px-4 py-3 text-right">
-                                        <div class="flex items-center justify-end gap-1.5">
-                                            <button
-                                                type="button"
-                                                :disabled="savingPackId === pack.id"
-                                                @click="savePack(pack)"
-                                                class="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium transition-colors"
-                                            >
-                                                {{ savingPackId === pack.id ? '...' : 'Сохранить' }}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                @click="deletePack(pack)"
-                                                class="p-1 rounded hover:bg-rose-500/20 text-zinc-400 hover:text-rose-400 transition-colors"
-                                                title="Удалить пакет"
-                                            >
-                                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                                    <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
-                                                </svg>
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-
-                                <tr v-if="!localPacks.length">
-                                    <td colspan="5" class="px-4 py-8 text-center text-xs text-zinc-500 italic">
-                                        Пакетов монет нет. Добавьте первый пакет через форму ниже.
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <!-- Create Pack inline card -->
-                    <div class="bg-zinc-950/60 border border-zinc-800/80 rounded-lg p-4 space-y-3">
-                        <div class="text-xs font-semibold uppercase text-zinc-300">Добавить новый CoinPack</div>
-                        <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end">
-                            <div>
-                                <label for="new-pack-coins" class="block text-[11px] text-zinc-400 mb-1">Сумма монет (₽)</label>
-                                <input
-                                    id="new-pack-coins"
-                                    v-model.number="newPack.coins"
-                                    type="number"
-                                    min="1"
-                                    placeholder="500"
-                                    class="w-full bg-zinc-900 border border-zinc-800 rounded px-3 py-1.5 text-xs text-zinc-100 font-mono outline-none focus:border-violet-500"
-                                />
-                            </div>
-
-                            <div>
-                                <label for="new-pack-sort-order" class="block text-[11px] text-zinc-400 mb-1">Порядковый номер</label>
-                                <input
-                                    id="new-pack-sort-order"
-                                    v-model.number="newPack.sort_order"
-                                    type="number"
-                                    min="0"
-                                    placeholder="0"
-                                    class="w-full bg-zinc-900 border border-zinc-800 rounded px-3 py-1.5 text-xs text-zinc-100 font-mono outline-none focus:border-violet-500"
-                                />
-                            </div>
-
-                            <div class="flex items-center gap-4 py-2">
-                                <label class="flex items-center gap-1.5 text-xs text-zinc-300 cursor-pointer">
-                                    <input type="checkbox" v-model="newPack.is_visible" class="rounded bg-zinc-900 border-zinc-800 text-violet-500 focus:ring-0" />
-                                    Видим
-                                </label>
-                                <label class="flex items-center gap-1.5 text-xs text-zinc-300 cursor-pointer">
-                                    <input type="checkbox" v-model="newPack.is_starter" class="rounded bg-zinc-900 border-zinc-800 text-amber-500 focus:ring-0" />
-                                    Стартовый
-                                </label>
-                            </div>
-
-                            <div>
-                                <AdminButton
-                                    variant="outline"
-                                    size="sm"
-                                    class="w-full"
-                                    :loading="isCreatingPack"
-                                    @click="createPack"
-                                >
-                                    + Добавить пакет
-                                </AdminButton>
-                            </div>
                         </div>
                     </div>
                 </div>
@@ -602,7 +446,7 @@ function createPack() {
                         <div>
                             <AdminInput
                                 v-model.number="form.content_pack_price_min"
-                                label="Минимальная цена пака (🪙)"
+                                label="Минимальная цена пака (₽)"
                                 type="number"
                                 min="1"
                                 hint="Айдол не может установить цену ниже этого предела"
@@ -613,7 +457,7 @@ function createPack() {
                         <div>
                             <AdminInput
                                 v-model.number="form.content_pack_price_max"
-                                label="Максимальная цена пака (🪙)"
+                                label="Максимальная цена пака (₽)"
                                 type="number"
                                 min="1"
                                 hint="Верхний предел стоимости для предотвращения фрода"
@@ -625,7 +469,7 @@ function createPack() {
                             <AdminInput
                                 :model-value="form.content_pack_low_rating_max_price ?? ''"
                                 @update:model-value="v => form.content_pack_low_rating_max_price = (v === '' || v === null) ? null : Number(v)"
-                                :label="`Лимит для айдолов с низким рейтингом (< ${form.rating_low_threshold} баллов) (🪙)`"
+                                :label="`Лимит для айдолов с низким рейтингом (< ${form.rating_low_threshold} баллов) (₽)`"
                                 type="number"
                                 min="1"
                                 placeholder="Не ограничено (оставьте пустым)"

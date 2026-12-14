@@ -6,8 +6,6 @@ use App\Contracts\PaymentGatewayInterface;
 use App\Enums\OrderStatus;
 use App\Enums\WalletTransactionStatus;
 use App\Enums\WalletTransactionType;
-use App\Models\CoinPack;
-use App\Models\CoinPackPurchase;
 use App\Models\ContentPack;
 use App\Models\Order;
 use App\Models\PlatformSetting;
@@ -50,9 +48,6 @@ class WalletController extends Controller
         $transactions = $page->through(fn ($tx) => $this->serializeTx($tx, $packTitles));
 
         $walletData = [
-            'balance' => (float) $wallet->balance,
-            'held_balance' => (float) $wallet->held_balance,
-            'total_balance' => $wallet->total_balance,
             'currency' => $wallet->currency,
             'is_active' => $wallet->is_active,
         ];
@@ -65,19 +60,7 @@ class WalletController extends Controller
             $walletData['chargeback_debt'] = (float) $user->chargeback_debt;
         }
 
-        $coinPacks = CoinPack::visible()->get()->map(fn ($pack) => [
-            'id' => $pack->id,
-            'coins' => (float) $pack->coins,
-            'is_starter' => (bool) $pack->is_starter,
-            'sort_order' => (int) $pack->sort_order,
-        ]);
-
-        $starterUsed = CoinPackPurchase::where('user_id', $user->id)
-            ->where('is_starter', true)
-            ->exists();
-
         $minPayout = (float) PlatformSetting::get('payout_min_threshold', 1000.0);
-        $depositFeePercent = (float) PlatformSetting::get('deposit_fee_percent', config('services.payments.deposit_fee_percent', 0.0));
         $withdrawalFeePercent = (float) PlatformSetting::get('withdrawal_fee_percent', config('services.payments.withdrawal_fee_percent', 0.0));
 
         return Inertia::render('Wallet/Index', [
@@ -85,7 +68,6 @@ class WalletController extends Controller
             'transactions' => $transactions,
             'displayTransactions' => collect($display)->map(fn ($tx) => $this->serializeTx($tx, $packTitles))->values()->all(),
             'activeFilter' => $filter,
-            'canDeposit' => app()->environment('local', 'testing') || (config('services.payments.mock_purchases', false) && ! app()->environment('production')),
             'isIdol' => (bool) $user->is_idol,
             'canWithdraw' => (bool) $user->is_idol,
             'taxStatus' => $user->tax_status,
@@ -93,11 +75,8 @@ class WalletController extends Controller
             'payoutPhone' => $user->payout_phone,
             'sbpBankId' => $user->sbp_bank_id,
             'minPayoutThreshold' => $minPayout,
-            'depositFeePercent' => $depositFeePercent,
             'withdrawalFeePercent' => $withdrawalFeePercent,
             'holdMinutes' => (int) PlatformSetting::get('order_dispute_window_minutes', 60),
-            'coinPacks' => $coinPacks,
-            'starterUsed' => $starterUsed,
         ]);
     }
 
@@ -285,9 +264,6 @@ class WalletController extends Controller
         $transactions = $rows->map(fn ($tx) => $this->serializeTx($tx, $packTitles));
 
         $walletData = [
-            'balance' => (float) $wallet->balance,
-            'held_balance' => (float) $wallet->held_balance,
-            'total_balance' => $wallet->total_balance,
             'currency' => $wallet->currency,
             'is_active' => $wallet->is_active,
         ];
@@ -300,53 +276,29 @@ class WalletController extends Controller
             $walletData['chargeback_debt'] = (float) $user->chargeback_debt;
         }
 
-        $coinPacks = CoinPack::visible()->get()->map(fn ($pack) => [
-            'id' => $pack->id,
-            'coins' => (float) $pack->coins,
-            'is_starter' => (bool) $pack->is_starter,
-            'sort_order' => (int) $pack->sort_order,
-        ]);
-
-        $starterUsed = CoinPackPurchase::where('user_id', $user->id)
-            ->where('is_starter', true)
-            ->exists();
-
         return response()->json([
             'wallet' => $walletData,
             'transactions' => $transactions,
             'isIdol' => (bool) $user->is_idol,
             'canWithdraw' => (bool) $user->is_idol,
-            'coinPacks' => $coinPacks,
-            'starterUsed' => $starterUsed,
         ]);
     }
 
     private function applyTransactionFilters(Builder $query, string $filter, ?string $currencyFilter): void
     {
-        if ($currencyFilter && in_array($currencyFilter, ['blue', 'pink'], true)) {
+        if ($currencyFilter && in_array($currencyFilter, ['rub', 'pink'], true)) {
             $query->where('currency', $currencyFilter);
         }
 
-        if ($filter === 'deposit' || $filter === 'deposits') {
-            $query->where('type', \App\Enums\WalletTransactionType::Deposit);
-        } elseif ($filter === 'holds') {
-            $query->where(function ($q) {
-                $q->where('type', \App\Enums\WalletTransactionType::OrderHold)
-                    ->orWhere('type', \App\Enums\WalletTransactionType::OrderHoldRelease)
-                    ->orWhere('type', \App\Enums\WalletTransactionType::OrderHoldCancelled)
-                    ->orWhere(function ($sub) {
-                        $sub->where('type', \App\Enums\WalletTransactionType::OrderPayout)
-                            ->where('status', \App\Enums\WalletTransactionStatus::Pending);
-                    });
-            });
+        if ($filter === 'holds') {
+            $query->where('type', \App\Enums\WalletTransactionType::OrderPayout)
+                ->where('status', \App\Enums\WalletTransactionStatus::Pending);
         } elseif ($filter === 'orders') {
             $query->where(function ($q) {
                 $q->whereIn('type', [
-                    \App\Enums\WalletTransactionType::OrderHold,
+                    \App\Enums\WalletTransactionType::GatewayPayment,
                     \App\Enums\WalletTransactionType::OrderPayout,
                     \App\Enums\WalletTransactionType::OrderRefund,
-                    \App\Enums\WalletTransactionType::OrderHoldRelease,
-                    \App\Enums\WalletTransactionType::OrderHoldCancelled,
                     \App\Enums\WalletTransactionType::OrderClawback,
                     \App\Enums\WalletTransactionType::CustomerServiceFee,
                 ])->orWhere(function ($sub) {
@@ -372,54 +324,8 @@ class WalletController extends Controller
             ]);
         } elseif ($filter === 'withdrawal' || $filter === 'withdrawals') {
             $query->where('type', \App\Enums\WalletTransactionType::Withdrawal);
-        }
-    }
-
-    public function deposit(Request $request): JsonResponse
-    {
-        if (! (app()->environment('local', 'testing') || (config('services.payments.mock_purchases', false) && ! app()->environment('production')))) {
-            return response()->json(['error' => 'Прямое пополнение доступно только в тестовом режиме'], 403);
-        }
-
-        $data = $request->validate([
-            'amount' => ['required', 'numeric', 'min:10', 'max:100000', 'regex:/^\d+(\.\d{1,2})?$/'],
-            'idempotency_key' => ['nullable', 'string', 'max:64'],
-        ]);
-
-        $rawKey = $request->header('X-Idempotency-Key') ?? $request->input('idempotency_key');
-        if (is_array($rawKey)) {
-            $rawKey = reset($rawKey);
-        }
-        if ($rawKey !== null && (! is_string($rawKey) || strlen($rawKey) > 64)) {
-            return response()->json([
-                'message' => 'The given data was invalid.',
-                'errors' => ['idempotency_key' => ['Длина ключа идемпотентности не должна превышать 64 символа.']],
-                'error' => 'Длина ключа идемпотентности не должна превышать 64 символа.',
-            ], 422);
-        }
-        $idempotencyKey = $rawKey ? (string) $rawKey : null;
-
-        try {
-            $tx = $this->walletService->deposit(
-                $request->user(),
-                (float) $data['amount'],
-                'Пополнение через тестовую панель',
-                $idempotencyKey
-            );
-
-            return response()->json([
-                'success' => true,
-                'transaction' => $tx,
-                'balance' => (float) $tx->balance_after,
-            ]);
-        } catch (\DomainException $e) {
-            if (str_contains(mb_strtolower($e->getMessage()), 'идемпотентност')) {
-                return response()->json(['error' => $e->getMessage()], 409);
-            }
-
-            return response()->json(['error' => $e->getMessage()], 403);
-        } catch (\InvalidArgumentException $e) {
-            return response()->json(['error' => $e->getMessage()], 422);
+        } elseif ($filter === 'frames') {
+            $query->where('type', \App\Enums\WalletTransactionType::FramePurchase);
         }
     }
 
@@ -485,7 +391,6 @@ class WalletController extends Controller
             return response()->json([
                 'success' => true,
                 'transaction' => $this->serializeTx($tx),
-                'balance' => (float) $user->wallet->fresh()->balance,
                 'pink_balance' => (float) $tx->balance_after,
                 'available_for_payout' => (float) $user->wallet->fresh()->available_for_payout,
             ]);
@@ -497,134 +402,6 @@ class WalletController extends Controller
             return response()->json(['error' => $e->getMessage()], 403);
         } catch (\App\Exceptions\InsufficientFundsException $e) {
             return response()->json(['error' => $e->getMessage()], 422);
-        } catch (\InvalidArgumentException $e) {
-            return response()->json(['error' => $e->getMessage()], 422);
-        }
-    }
-
-    public function coinPacks(Request $request): JsonResponse
-    {
-        $user = $request->user();
-        $coinPacks = CoinPack::visible()->get()->map(fn ($pack) => [
-            'id' => $pack->id,
-            'coins' => (float) $pack->coins,
-            'is_starter' => (bool) $pack->is_starter,
-            'sort_order' => (int) $pack->sort_order,
-        ]);
-
-        $starterUsed = CoinPackPurchase::where('user_id', $user->id)
-            ->where('is_starter', true)
-            ->exists();
-
-        return response()->json([
-            'coinPacks' => $coinPacks,
-            'starterUsed' => $starterUsed,
-        ]);
-    }
-
-    public function depositPack(Request $request): JsonResponse
-    {
-        $data = $request->validate([
-            'coin_pack_id' => ['required', 'integer', 'exists:coin_packs,id'],
-            'idempotency_key' => ['nullable', 'string', 'max:64'],
-        ]);
-
-        $pack = CoinPack::findOrFail($data['coin_pack_id']);
-
-        if (! $pack->is_visible) {
-            return response()->json(['error' => 'Выбранный пакет недоступен для покупки.'], 422);
-        }
-
-        $user = $request->user();
-
-        if ($pack->is_starter) {
-            $hasBoughtStarter = CoinPackPurchase::where('user_id', $user->id)
-                ->where('is_starter', true)
-                ->exists();
-
-            if ($hasBoughtStarter) {
-                return response()->json(['error' => 'Стартовый пакет можно приобрести только один раз.'], 422);
-            }
-        }
-
-        $rawKey = $request->header('X-Idempotency-Key') ?? $request->input('idempotency_key');
-        if (is_array($rawKey)) {
-            $rawKey = reset($rawKey);
-        }
-        if ($rawKey !== null && (! is_string($rawKey) || strlen($rawKey) > 64)) {
-            return response()->json([
-                'message' => 'The given data was invalid.',
-                'errors' => ['idempotency_key' => ['Длина ключа идемпотентности не должна превышать 64 символа.']],
-                'error' => 'Длина ключа идемпотентности не должна превышать 64 символа.',
-            ], 422);
-        }
-        $idempotencyKey = $rawKey ? (string) $rawKey : null;
-
-        try {
-            $feePercent = (float) PlatformSetting::get('deposit_fee_percent', config('services.payments.deposit_fee_percent', 0.0));
-            $feeAmount = $this->walletService->roundFee((float) $pack->coins, $feePercent);
-            $totalPaidRub = (float) bcadd((string) $pack->coins, (string) $feeAmount, 2);
-
-            $invoice = $this->paymentGateway->createTopUpInvoice(
-                $user,
-                (float) $pack->coins,
-                route('wallet.show'),
-                [
-                    'coin_pack_id' => $pack->id,
-                    'is_starter' => (bool) $pack->is_starter,
-                ]
-            );
-
-            $tx = $this->walletService->deposit(
-                user: $user,
-                amount: (float) $pack->coins,
-                description: $pack->is_starter ? 'Пополнение: Стартовый пакет' : "Пополнение: Пакет {$pack->coins} монет",
-                idempotencyKey: $idempotencyKey,
-                metadata: [
-                    'coin_pack_id' => $pack->id,
-                    'coins' => (float) $pack->coins,
-                    'is_starter' => (bool) $pack->is_starter,
-                    'fee_percent' => $feePercent,
-                    'fee_amount' => $feeAmount,
-                    'total_paid_rub' => $totalPaidRub,
-                    'gateway' => config('services.payment_gateway.driver', 'payanyway'),
-                    'gateway_operation_id' => $invoice['id'] ?? null,
-                ],
-                applyFee: false
-            );
-
-            CoinPackPurchase::firstOrCreate(
-                [
-                    'transaction_id' => $tx->id,
-                ],
-                [
-                    'user_id' => $user->id,
-                    'coin_pack_id' => $pack->id,
-                    'coins' => $pack->coins,
-                    'fee_amount' => $feeAmount,
-                    'net_amount' => $pack->coins,
-                    'is_starter' => (bool) $pack->is_starter,
-                ]
-            );
-
-            $starterUsed = CoinPackPurchase::where('user_id', $user->id)
-                ->where('is_starter', true)
-                ->exists();
-
-            return response()->json([
-                'success' => true,
-                'transaction' => $this->serializeTx($tx),
-                'balance' => (float) $tx->balance_after,
-                'starter_used' => $starterUsed,
-                'payment_url' => $invoice['payment_url'] ?? null,
-                'invoice_id' => $invoice['id'] ?? null,
-            ]);
-        } catch (\DomainException $e) {
-            if (str_contains(mb_strtolower($e->getMessage()), 'идемпотентност')) {
-                return response()->json(['error' => $e->getMessage()], 409);
-            }
-
-            return response()->json(['error' => $e->getMessage()], 403);
         } catch (\InvalidArgumentException $e) {
             return response()->json(['error' => $e->getMessage()], 422);
         }

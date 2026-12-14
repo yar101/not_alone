@@ -18,7 +18,6 @@ import { Check, Lock } from "@element-plus/icons-vue";
 import ServiceOfferModal from "@/Components/Chat/ServiceOfferModal.vue";
 import ReviewForm from "@/Components/Chat/ReviewForm.vue";
 import RepeatOrderModal from "@/Components/Chat/RepeatOrderModal.vue";
-import CoinIcon from "@/Components/Common/CoinIcon.vue";
 import { useTranslations } from "@/composables/useTranslations";
 import { useModalHistory } from "@/composables/useModalHistory";
 import { extractErrorMessage } from "@/Utils/error";
@@ -326,14 +325,6 @@ const orderTotalToPay = computed(() => {
     return roundHalfUp(orderAmountWithCoverage.value + orderCustomerFee.value, 2);
 });
 
-const currentUserBalance = computed(() => {
-    return Number(page.props.auth?.user?.wallet?.balance ?? page.props.auth?.user?.balance ?? 0);
-});
-
-const orderHasSufficientBalance = computed(() => {
-    return currentUserBalance.value >= orderTotalToPay.value;
-});
-
 function openPayModal() {
     orderFeeCovered.value = false;
     payModal.value = true;
@@ -343,18 +334,20 @@ async function payOrder() {
     if (
         !activeOrderData.value ||
         activeOrderData.value.status !== "accepted" ||
-        orderAction.value ||
-        !orderHasSufficientBalance.value
+        orderAction.value
     )
         return;
     orderAction.value = "pay";
     try {
         const shouldCover = orderNominalPrice.value > 0 && orderFeeCovered.value;
-        await axios.patch(route("orders.pay", activeOrderData.value.id), {
+        const { data } = await axios.patch(route("orders.pay", activeOrderData.value.id), {
             fee_covered_platform: shouldCover,
             fee_covered_withdrawal: shouldCover,
         });
         payModal.value = false;
+        if (data?.payment_url) {
+            window.location.href = data.payment_url;
+        }
     } catch (e) {
         ElNotification({
             title: "Ошибка оплаты",
@@ -2395,7 +2388,7 @@ function formatDate(iso) {
                                             </span>
                                             <span class="order-stub__total inline-flex items-center gap-1">
                                                 <span>{{ formatMoney(orderTotal(order)) }}</span>
-                                                <CoinIcon color="blue" size="xs" />
+                                                <span class="font-semibold">₽</span>
                                             </span>
                                         </div>
                                     </button> </template
@@ -2737,7 +2730,7 @@ function formatDate(iso) {
                                                                     class="sc-line__price inline-flex items-center gap-1"
                                                                 >
                                                                     <span>{{ formatMoney((s.price ?? 0) * (s.quantity ?? 1)) }}</span>
-                                                                    <CoinIcon color="blue" size="xs" />
+                                                                    <span class="font-semibold">₽</span>
                                                                     <template v-if="s.time_unit">&thinsp;/&thinsp;{{ s.time_unit }}</template>
                                                                 </span>
                                                             </div>
@@ -2749,7 +2742,7 @@ function formatDate(iso) {
                                                                 <span class="sc-line__dots"></span>
                                                                 <span class="sc-line__price inline-flex items-center gap-1">
                                                                     <span>{{ formatMoney(getSystemMessageFee(item.msg)) }}</span>
-                                                                    <CoinIcon color="blue" size="xs" />
+                                                                    <span class="font-semibold">₽</span>
                                                                 </span>
                                                             </div>
                                                         </div>
@@ -2760,7 +2753,7 @@ function formatDate(iso) {
                                                                     <span class="sc-total__label">{{ __("chat.msg.total") }}</span>
                                                                     <span class="sc-total__value inline-flex items-center gap-1">
                                                                         <span>{{ formatMoney(getSystemMessageTotal(item.msg)) }}</span>
-                                                                        <CoinIcon color="blue" size="xs" />
+                                                                        <span class="font-semibold">₽</span>
                                                                     </span>
                                                                 </div>
                                                         <p class="sc-date">
@@ -2970,7 +2963,7 @@ function formatDate(iso) {
                                                                     class="sc-line__price inline-flex items-center gap-1"
                                                                     >
                                                                         <span>{{ formatMoney((s.price ?? 0) * (s.quantity ?? 1)) }}</span>
-                                                                        <CoinIcon color="blue" size="xs" />
+                                                                        <span class="font-semibold">₽</span>
                                                                         <template v-if="s.time_unit">&thinsp;/&thinsp;{{ s.time_unit }}</template>
                                                                     </span>
                                                             </div>
@@ -2982,7 +2975,7 @@ function formatDate(iso) {
                                                                 <span class="sc-line__dots"></span>
                                                                 <span class="sc-line__price inline-flex items-center gap-1">
                                                                     <span>{{ formatMoney(getSystemMessageFee(item.msg)) }}</span>
-                                                                    <CoinIcon color="blue" size="xs" />
+                                                                    <span class="font-semibold">₽</span>
                                                                 </span>
                                                             </div>
                                                         </div>
@@ -3006,7 +2999,7 @@ function formatDate(iso) {
                                                                 <span>{{
                                                                     formatMoney(getSystemMessageTotal(item.msg))
                                                                 }}</span>
-                                                                <CoinIcon color="blue" size="xs" />
+                                                                <span class="font-semibold">₽</span>
                                                             </span>
                                                         </div>
                                                         <p class="sc-date">
@@ -4055,7 +4048,7 @@ function formatDate(iso) {
                 <div class="confirm-add__item-bottom">
                     <span class="confirm-add__item-price inline-flex items-center gap-1.5">
                         <span>{{ formatMoney(svc.price || 0) }}</span>
-                        <CoinIcon color="blue" size="xs" />
+                        <span class="font-semibold">₽</span>
                         <template v-if="svc.time_unit">
                             <span class="confirm-add__item-unit">&thinsp;/&thinsp;{{ svc.time_unit }}</span>
                         </template>
@@ -4072,7 +4065,7 @@ function formatDate(iso) {
             <span class="confirm-add__total-label">{{ __("chat.msg.total") }}</span>
             <span class="confirm-add__total-value inline-flex items-center gap-1.5">
                 <span>{{ formatMoney(confirmOfferServicesSum) }}</span>
-                <CoinIcon color="blue" size="xs" />
+                <span class="font-semibold">₽</span>
             </span>
         </div>
         
@@ -4150,7 +4143,7 @@ function formatDate(iso) {
                 <span class="pay-modal-label">Стоимость услуг:</span>
                 <span class="pay-modal-val inline-flex items-center gap-1 font-semibold text-slate-100">
                     <span>{{ formatMoney(orderNominalPrice) }}</span>
-                    <CoinIcon color="blue" size="xs" />
+                    <span class="font-semibold">₽</span>
                 </span>
             </div>
 
@@ -4158,7 +4151,7 @@ function formatDate(iso) {
                 <span class="pay-modal-label">Сервисный сбор клиента ({{ activeOrderData?.customer_service_fee_percent ?? 5 }}%):</span>
                 <span class="pay-modal-val inline-flex items-center gap-1 text-slate-300">
                     <span>{{ formatMoney(orderCustomerFee) }}</span>
-                    <CoinIcon color="blue" size="xs" />
+                    <span class="font-semibold">₽</span>
                 </span>
             </div>
 
@@ -4182,19 +4175,10 @@ function formatDate(iso) {
             </div>
 
             <div class="pay-modal-total">
-                <span class="pay-modal-total__label">Списание:</span>
+                <span class="pay-modal-total__label">К оплате:</span>
                 <span class="pay-modal-total__val inline-flex items-center gap-1 font-bold text-lg text-sky-400">
-                    <span>{{ formatMoney(orderTotalToPay) }}</span>
-                    <CoinIcon color="blue" size="sm" />
+                    <span>{{ formatMoney(orderTotalToPay) }} ₽</span>
                 </span>
-            </div>
-
-            <div v-if="!orderHasSufficientBalance" class="pay-modal-warn">
-                <span class="inline-flex items-center gap-1">
-                    <span>Недостаточно средств. Ваш баланс: {{ formatMoney(currentUserBalance) }}</span>
-                    <CoinIcon color="blue" size="xs" />
-                </span>
-                <a href="/wallet" class="underline text-sky-400 ml-1.5" target="_blank">Пополнить</a>
             </div>
         </div>
 
@@ -4211,7 +4195,7 @@ function formatDate(iso) {
             </button>
             <button
                 class="cm-btn cm-btn--confirm-blue"
-                :disabled="orderAction === 'pay' || !orderHasSufficientBalance"
+                :disabled="orderAction === 'pay'"
                 @click="payOrder"
             >
                 <span v-if="orderAction === 'pay'" class="order-btn-spinner" />

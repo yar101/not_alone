@@ -6,7 +6,6 @@ import AdminLayout from '@/Layouts/AdminLayout.vue';
 import AdminButton from '@/Components/Admin/UI/AdminButton.vue';
 import AdminBadge from '@/Components/Admin/UI/AdminBadge.vue';
 import IdolBadge from '@/Components/IdolBadge.vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import { formatMoney } from '@/Utils/money';
 import {
     ArrowLeft, User, Warning, Check, Close, Wallet, TopRight,
@@ -333,7 +332,7 @@ function submitRating() {
                                     <td class="py-2.5 text-right font-mono">
                                         <span class="inline-flex items-center gap-1 justify-end">
                                             <span>{{ formatMoney(s.price) }}</span>
-                                            <CoinIcon color="blue" size="xs" />
+                                            <span class="font-semibold">₽</span>
                                         </span>
                                     </td>
                                     <td class="py-2.5 text-center">
@@ -387,7 +386,7 @@ function submitRating() {
                             <div class="text-[11px] text-zinc-400 mb-1">Синий баланс (потребительский)</div>
                             <div class="flex items-baseline gap-1.5 text-lg font-bold font-mono text-zinc-100">
                                 <span>{{ formatMoney(user.wallet.balance) }}</span>
-                                <CoinIcon color="blue" size="xs" />
+                                <span class="font-semibold">₽</span>
                             </div>
                         </div>
 
@@ -395,7 +394,7 @@ function submitRating() {
                             <div class="text-[11px] text-amber-400 mb-1">Заморожено в эскроу (холд)</div>
                             <div class="flex items-baseline gap-1.5 text-lg font-bold font-mono text-amber-300">
                                 <span>{{ formatMoney(user.wallet.held_balance) }}</span>
-                                <CoinIcon color="blue" size="xs" />
+                                <span class="font-semibold">₽</span>
                             </div>
                         </div>
 
@@ -403,7 +402,7 @@ function submitRating() {
                             <div class="text-[11px] text-pink-400 mb-1">Розовый баланс (заработок)</div>
                             <div class="flex items-baseline gap-1.5 text-lg font-bold font-mono text-pink-300">
                                 <span>{{ formatMoney(user.wallet.pink_balance) }}</span>
-                                <CoinIcon color="pink" size="xs" />
+                                <span class="font-semibold">₽</span>
                             </div>
                         </div>
                     </div>

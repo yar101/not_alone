@@ -8,7 +8,6 @@ import AdminBadge from '@/Components/Admin/UI/AdminBadge.vue';
 import AdminDrawer from '@/Components/Admin/UI/AdminDrawer.vue';
 import AdminModal from '@/Components/Admin/UI/AdminModal.vue';
 import AdminPagination from '@/Components/Admin/AdminPagination.vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import { formatMoney } from '@/Utils/money';
 import {
     Coin, Plus, Search, Setting, Close, Check, Loading,
@@ -185,9 +184,9 @@ const submitButtonLabel = computed(() => {
     if (!parsedAmount.value || parsedAmount.value <= 0) return 'Провести операцию';
     const formatted = formatMoney(parsedAmount.value);
     if (createForm.direction === 'credit') {
-        return `Начислить ${formatted} 🪙`;
+        return `Начислить ${formatted} ₽`;
     } else {
-        return `Списать ${formatted} 🪙`;
+        return `Списать ${formatted} ₽`;
     }
 });
 
@@ -380,7 +379,7 @@ function isCredit(tx) {
                 </div>
                 <div class="flex items-baseline gap-1.5 text-xl font-bold font-mono text-emerald-500">
                     <span>+{{ formatMoney(kpi?.total_deposits ?? 0) }}</span>
-                    <CoinIcon color="blue" size="xs" />
+                    <span class="font-semibold">₽</span>
                 </div>
                 <div class="text-[11px] text-admin-muted mt-1">Ввод на синий баланс клиентов</div>
             </div>
@@ -392,7 +391,7 @@ function isCredit(tx) {
                 </div>
                 <div class="flex items-baseline gap-1.5 text-xl font-bold font-mono text-pink-500">
                     <span>−{{ formatMoney(kpi?.total_withdrawals ?? 0) }}</span>
-                    <CoinIcon color="pink" size="xs" />
+                    <span class="font-semibold">₽</span>
                 </div>
                 <div class="text-[11px] text-admin-muted mt-1">Выплаты самозанятым айдолам</div>
             </div>
@@ -404,7 +403,7 @@ function isCredit(tx) {
                 </div>
                 <div class="flex items-baseline gap-1.5 text-xl font-bold font-mono text-admin-accent">
                     <span>{{ formatMoney(kpi?.total_fees ?? 0) }}</span>
-                    <CoinIcon color="blue" size="xs" />
+                    <span class="font-semibold">₽</span>
                 </div>
                 <div class="text-[11px] text-admin-muted mt-1">Сбор 5% + комиссия с заказов 12%</div>
             </div>
@@ -438,12 +437,12 @@ function isCredit(tx) {
                         <span class="text-xs text-zinc-400 font-mono">({{ selectedUser.email }})</span>
                     </div>
                     <div class="flex items-center gap-3 text-xs text-zinc-400 mt-0.5">
-                        <span>Синий: <strong class="text-zinc-200 font-mono">{{ formatMoney(selectedUser.balance) }} 🪙</strong></span>
+                        <span>Синий: <strong class="text-zinc-200 font-mono">{{ formatMoney(selectedUser.balance) }} ₽</strong></span>
                         <span v-if="selectedUser.pink_balance !== undefined" class="text-pink-400">
-                            Розовый: <strong class="font-mono">{{ formatMoney(selectedUser.pink_balance) }} 🪙</strong>
+                            Розовый: <strong class="font-mono">{{ formatMoney(selectedUser.pink_balance) }} ₽</strong>
                         </span>
                         <span v-if="selectedUser.held_balance > 0" class="text-amber-400">
-                            Холд: <strong class="font-mono">{{ formatMoney(selectedUser.held_balance) }} 🪙</strong>
+                            Холд: <strong class="font-mono">{{ formatMoney(selectedUser.held_balance) }} ₽</strong>
                         </span>
                     </div>
                 </div>
@@ -629,7 +628,7 @@ function isCredit(tx) {
                             >
                                 <span class="inline-flex items-center gap-1 justify-end">
                                     <span>{{ isCredit(tx) ? '+' : '' }}{{ formatMoney(tx.amount) }}</span>
-                                    <CoinIcon :color="tx.currency === 'pink' ? 'pink' : 'blue'" size="xs" />
+                                    <span class="font-semibold">₽</span>
                                 </span>
                             </td>
                             <td class="py-3 px-4 text-right font-mono whitespace-nowrap">
@@ -637,7 +636,7 @@ function isCredit(tx) {
                                     <span>{{ formatMoney(tx.balance_before) }}</span>
                                     <span class="text-admin-muted">→</span>
                                     <strong class="text-admin-main">{{ formatMoney(tx.balance_after) }}</strong>
-                                    <CoinIcon :color="tx.currency === 'pink' ? 'pink' : 'blue'" size="xs" />
+                                    <span class="font-semibold">₽</span>
                                 </div>
                                 <div v-if="tx.held_balance_before !== tx.held_balance_after" class="text-[10px] text-amber-500 font-medium">
                                     холд: {{ formatMoney(tx.held_balance_before) }} → {{ formatMoney(tx.held_balance_after) }}
@@ -712,7 +711,7 @@ function isCredit(tx) {
                             :class="isCredit(selectedTx) ? 'text-emerald-400' : 'text-rose-400'"
                         >
                             <span>{{ isCredit(selectedTx) ? '+' : '' }}{{ formatMoney(selectedTx.amount) }}</span>
-                            <CoinIcon :color="selectedTx.currency === 'pink' ? 'pink' : 'blue'" size="xs" />
+                            <span class="font-semibold">₽</span>
                             <span class="text-xs font-normal text-zinc-500">({{ formatMoney(selectedTx.amount) }} ₽)</span>
                         </div>
                     </div>
@@ -753,7 +752,7 @@ function isCredit(tx) {
                             <span class="text-zinc-400">{{ formatMoney(selectedTx.balance_before) }}</span>
                             <span class="text-zinc-600">→</span>
                             <strong class="text-white">{{ formatMoney(selectedTx.balance_after) }}</strong>
-                            <CoinIcon :color="selectedTx.currency === 'pink' ? 'pink' : 'blue'" size="xs" />
+                            <span class="font-semibold">₽</span>
                         </div>
                     </div>
 
@@ -763,7 +762,7 @@ function isCredit(tx) {
                             <span class="text-zinc-400">{{ formatMoney(selectedTx.held_balance_before) }}</span>
                             <span class="text-zinc-600">→</span>
                             <strong class="text-amber-300">{{ formatMoney(selectedTx.held_balance_after) }}</strong>
-                            <CoinIcon :color="selectedTx.currency === 'pink' ? 'pink' : 'blue'" size="xs" />
+                            <span class="font-semibold">₽</span>
                         </div>
                     </div>
 
@@ -846,7 +845,7 @@ function isCredit(tx) {
                                     <AdminBadge v-if="selectedUserForCreate.is_idol" variant="primary" size="sm">Айдол</AdminBadge>
                                 </div>
                                 <div class="text-[11px] text-zinc-400">
-                                    Баланс: <strong class="text-zinc-200 font-mono">{{ formatMoney(currentSelectedUserBalance) }} 🪙</strong>
+                                    Баланс: <strong class="text-zinc-200 font-mono">{{ formatMoney(currentSelectedUserBalance) }} ₽</strong>
                                 </div>
                             </div>
                         </div>
@@ -887,7 +886,7 @@ function isCredit(tx) {
                                     <span class="font-medium text-zinc-200">{{ u.name }}</span>
                                     <span class="text-zinc-500 text-[11px]">({{ u.email }})</span>
                                 </div>
-                                <span class="font-mono text-zinc-300">{{ formatMoney(u.balance ?? 0) }} 🪙</span>
+                                <span class="font-mono text-zinc-300">{{ formatMoney(u.balance ?? 0) }} ₽</span>
                             </div>
                         </div>
                     </div>
@@ -953,7 +952,7 @@ function isCredit(tx) {
                             Сумма операции <span class="text-rose-400">*</span>
                         </label>
                         <span v-if="selectedUserForCreate" class="text-zinc-500 font-mono">
-                            Доступно: {{ formatMoney(currentSelectedUserBalance) }} 🪙
+                            Доступно: {{ formatMoney(currentSelectedUserBalance) }} ₽
                         </span>
                     </div>
 
@@ -967,7 +966,7 @@ function isCredit(tx) {
                             class="w-full h-9 px-3 pr-10 rounded-lg border bg-zinc-950 text-xs text-zinc-100 font-mono focus:outline-none focus:border-violet-500"
                             :class="isInsufficientBalance ? 'border-rose-500' : 'border-zinc-800'"
                         />
-                        <span class="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 text-xs">🪙</span>
+                        <span class="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 text-xs">₽</span>
                     </div>
 
                     <div class="flex items-center gap-1.5 pt-1">
@@ -989,7 +988,7 @@ function isCredit(tx) {
                     <div v-if="isInsufficientBalance" class="p-2.5 rounded-lg border border-rose-900/40 bg-rose-950/20 text-xs text-rose-300 flex items-start gap-2">
                         <el-icon class="mt-0.5 shrink-0"><Warning /></el-icon>
                         <span>
-                            Недостаточно средств: на балансе пользователя {{ formatMoney(currentSelectedUserBalance) }} 🪙. Овердрафт строго запрещён.
+                            Недостаточно средств: на балансе пользователя {{ formatMoney(currentSelectedUserBalance) }} ₽. Овердрафт строго запрещён.
                         </span>
                     </div>
 
@@ -997,7 +996,7 @@ function isCredit(tx) {
                     <div v-else-if="selectedUserForCreate && parsedAmount > 0" class="p-2.5 rounded-lg border border-zinc-800 bg-zinc-950/60 text-xs flex items-center justify-between">
                         <span class="text-zinc-400">Баланс после операции:</span>
                         <div class="font-mono text-zinc-200">
-                            {{ formatMoney(currentSelectedUserBalance) }} → <strong class="text-emerald-400">{{ formatMoney(projectedBalance) }} 🪙</strong>
+                            {{ formatMoney(currentSelectedUserBalance) }} → <strong class="text-emerald-400">{{ formatMoney(projectedBalance) }} ₽</strong>
                         </div>
                     </div>
                 </div>

@@ -6,8 +6,6 @@ import { useModalHistory } from "@/composables/useModalHistory";
 const { __, locale } = useTranslations();
 import axios from "axios";
 import SiteModal from "./SiteModal.vue";
-import CoinIcon from "@/Components/Common/CoinIcon.vue";
-
 const props = defineProps({
     show: {
         type: Boolean,
@@ -341,7 +339,7 @@ async function submitDispute() {
                                         <span class="dispute-order-card__idol">{{ o.idol_name }}</span>
                                         <span class="dispute-order-card__total inline-flex items-center gap-1">
                                             <span>{{ o.total }}</span>
-                                            <CoinIcon color="blue" size="xs" />
+                                            <span class="font-semibold">₽</span>
                                         </span>
                                         <span class="dispute-order-card__timer">{{ orderTimeLeft(o) }}</span>
                                     </div>

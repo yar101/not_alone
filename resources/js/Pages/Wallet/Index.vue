@@ -4,8 +4,6 @@ import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import SiteModal from '@/Components/Site/SiteModal.vue';
 import AppSelect from '@/Components/AppSelect.vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
-import CoinStack from '@/Components/Common/CoinStack.vue';
 import TransactionLedger from '@/Components/Wallet/TransactionLedger.vue';
 import HoldDetailsModal from '@/Components/Wallet/HoldDetailsModal.vue';
 import axios from 'axios';
@@ -48,10 +46,6 @@ const props = defineProps({
         type: String,
         default: 'all',
     },
-    canDeposit: {
-        type: Boolean,
-        default: false,
-    },
     isIdol: {
         type: Boolean,
         default: false,
@@ -60,10 +54,6 @@ const props = defineProps({
         type: Boolean,
         default: false,
     },
-    depositFeePercent: {
-        type: Number,
-        default: 0,
-    },
     withdrawalFeePercent: {
         type: Number,
         default: 0,
@@ -71,14 +61,6 @@ const props = defineProps({
     holdMinutes: {
         type: Number,
         default: 60,
-    },
-    coinPacks: {
-        type: Array,
-        default: () => [],
-    },
-    starterUsed: {
-        type: Boolean,
-        default: false,
     },
     minPayoutThreshold: {
         type: Number,
@@ -103,18 +85,14 @@ const props = defineProps({
 });
 
 const page = usePage();
+const pageTitle = computed(() => (props.isIdol ? 'Финансы' : 'Платежи'));
 const currentWallet = ref({ ...props.wallet });
-const isDepositing = ref(false);
 const isWithdrawing = ref(false);
-let lastDepositTime = 0;
 
 watch(
     () => props.wallet,
     (newWallet) => {
         if (newWallet) {
-            if (isDepositing.value && Number(newWallet.balance) < Number(currentWallet.value.balance)) {
-                return;
-            }
             currentWallet.value = { ...newWallet };
         }
     },
@@ -123,51 +101,28 @@ watch(
 
 function onWalletUpdated(e) {
     if (e.detail) {
-        const prevBal = Number(currentWallet.value.balance || 0);
-        const newBal = Number(e.detail.balance);
-        const diff = newBal - prevBal;
-
         const prevPink = Number(currentWallet.value.pink_balance || 0);
         const hasPink = e.detail.pink_balance !== undefined;
         const newPink = hasPink ? Number(e.detail.pink_balance) : prevPink;
         const pinkDiff = newPink - prevPink;
 
-        const isStaleBalance = isDepositing.value && newBal < prevBal;
-        const targetBalance = isStaleBalance ? prevBal : newBal;
-        const targetTotal = isStaleBalance ? Number(currentWallet.value.total_balance) : Number(e.detail.total_balance);
-
         currentWallet.value = {
             ...currentWallet.value,
-            balance: targetBalance,
-            held_balance: Number(e.detail.held_balance),
-            total_balance: targetTotal,
             pink_balance: hasPink ? newPink : currentWallet.value.pink_balance,
             pink_held_balance: e.detail.pink_held_balance !== undefined ? Number(e.detail.pink_held_balance) : currentWallet.value.pink_held_balance,
             pink_total_balance: e.detail.pink_total_balance !== undefined ? Number(e.detail.pink_total_balance) : currentWallet.value.pink_total_balance,
         };
 
-        if (!isDepositing.value && !isWithdrawing.value && Math.abs(diff) > 0.001) {
-            const isRecentDeposit = (Date.now() - lastDepositTime) < 4000;
-            if (!(isRecentDeposit && diff < 0)) {
-                const isPlus = diff > 0;
-                showWalletToast({
-                    type: isPlus ? 'deposit' : 'admin',
-                    title: 'Баланс обновлён',
-                    message: `${isPlus ? '+' : '−'}${formatMoney(Math.abs(diff))}`,
-                });
-            }
-        }
-
         const isIdolUser = Boolean(props.isIdol || page.props.auth?.user?.is_idol);
         if (isIdolUser && e.detail.pink_held_balance !== undefined) {
             holdRefreshKey.value += 1;
         }
-        if (isIdolUser && !isDepositing.value && !isWithdrawing.value && Math.abs(pinkDiff) > 0.001) {
+        if (isIdolUser && !isWithdrawing.value && Math.abs(pinkDiff) > 0.001) {
             const isPlus = pinkDiff > 0;
             showWalletToast({
                 type: isPlus ? 'deposit' : 'admin',
                 title: 'Заработок обновлён',
-                message: `${isPlus ? '+' : '−'}${formatMoney(Math.abs(pinkDiff))}`,
+                message: `${isPlus ? '+' : '−'}${formatMoney(Math.abs(pinkDiff))} ₽`,
             });
         }
     }
@@ -186,9 +141,6 @@ onMounted(() => {
             .listen('.wallet.updated', (data) => {
                 onWalletUpdated({
                     detail: {
-                        balance: data.balance,
-                        held_balance: data.held_balance,
-                        total_balance: data.total_balance,
                         pink_balance: data.pink_balance,
                         pink_held_balance: data.pink_held_balance,
                         pink_total_balance: data.pink_total_balance,
@@ -208,6 +160,7 @@ onUnmounted(() => {
 
 // ── Navigation View ──────────────────────────────────────────
 const getInitialView = () => {
+    if (!props.isIdol) return 'history';
     if (typeof window === 'undefined') return 'overview';
     const params = new URLSearchParams(window.location.search);
     const tabParam = params.get('tab') || params.get('view');
@@ -218,7 +171,7 @@ const getInitialView = () => {
 };
 
 const activeView = ref(getInitialView()); // 'overview' | 'history'
-const actionTab = ref('deposit'); // 'deposit' | 'withdraw'
+const actionTab = ref('withdraw');
 const showHoldModal = ref(false);
 const holdRefreshKey = ref(0);
 
@@ -275,69 +228,8 @@ onUnmounted(() => {
     window.removeEventListener('popstate', syncViewFromUrl);
 });
 
-// ── Financial Actions & Coin Packs ────────────────────────────
-const selectedPackId = ref(null);
+// ── Financial Actions ─────────────────────────────────────────
 const withdrawAmount = ref('');
-
-const availablePacks = computed(() => {
-    return (props.coinPacks || []).filter(pack => {
-        if (pack.is_starter && props.starterUsed) {
-            return false;
-        }
-        return true;
-    });
-});
-
-const starterPack = computed(() => {
-    if (props.starterUsed) return null;
-    return (props.coinPacks || []).find(pack => pack.is_starter) || null;
-});
-
-const regularPacks = computed(() => {
-    return (props.coinPacks || []).filter(pack => !pack.is_starter);
-});
-
-const displayPacks = computed(() => {
-    const list = [];
-    if (starterPack.value) {
-        list.push(starterPack.value);
-    }
-    regularPacks.value.forEach(p => list.push(p));
-    return list;
-});
-
-const selectedPack = computed(() => {
-    if (!displayPacks.value.length) return null;
-    return displayPacks.value.find(p => p.id === selectedPackId.value) || displayPacks.value[0];
-});
-
-const getPackCoinCount = (coins) => {
-    const amount = Number(coins) || 0;
-    if (amount >= 1000) return 4;
-    if (amount >= 700) return 3;
-    if (amount >= 500) return 2;
-    return 1;
-};
-
-watch(
-    () => displayPacks.value,
-    (packs) => {
-        if (packs.length > 0 && (!selectedPackId.value || !packs.some(p => p.id === selectedPackId.value))) {
-            const starter = packs.find(p => p.is_starter);
-            selectedPackId.value = starter ? starter.id : packs[0].id;
-        }
-    },
-    { immediate: true }
-);
-
-// ── Fee & Total Payment Calculations (Fee added to rubles to pay) ──
-const totalPriceRub = computed(() => {
-    if (!selectedPack.value) return 0;
-    const coins = Number(selectedPack.value.coins) || 0;
-    const feePct = Number(props.depositFeePercent) || 0;
-    const fee = Math.round(coins * (feePct / 100) * 100) / 100;
-    return Math.round((coins + fee) * 100) / 100;
-});
 
 const withdrawFeeAmount = computed(() => {
     const amt = Number(withdrawAmount.value) || 0;
@@ -458,54 +350,6 @@ function showWalletToast({
     });
 }
 
-// ── Deposit ──────────────────────────────────────────────────
-async function handleDeposit() {
-    if (isDepositing.value) return;
-    if (!selectedPack.value) {
-        showWalletToast({
-            type: 'warning',
-            title: 'Выберите пакет',
-            message: 'Пожалуйста, выберите пакет монет для пополнения',
-        });
-        return;
-    }
-
-    isDepositing.value = true;
-    lastDepositTime = Date.now();
-    try {
-        const { data } = await axios.post(route('wallet.deposit_pack'), {
-            coin_pack_id: selectedPack.value.id,
-        });
-
-        currentWallet.value.balance = Number(data.balance);
-        currentWallet.value.total_balance = Number(data.balance) + Number(currentWallet.value.held_balance || 0);
-
-        if (page.props.auth?.user?.wallet) {
-            page.props.auth.user.wallet.balance = Number(data.balance);
-        }
-
-        showWalletToast({
-            type: 'deposit',
-            title: 'Пополнение счёта',
-            message: `+${formatMoney(selectedPack.value.coins)} зачислено на баланс`,
-        });
-
-        router.reload({
-            only: ['transactions', 'displayTransactions', 'wallet', 'auth', 'starterUsed', 'coinPacks'],
-            onFinish: () => {
-                isDepositing.value = false;
-            },
-        });
-    } catch (e) {
-        showWalletToast({
-            type: 'danger',
-            title: 'Ошибка пополнения',
-            message: extractErrorMessage(e, 'Не удалось выполнить пополнение'),
-        });
-        isDepositing.value = false;
-    }
-}
-
 // ── Withdraw ─────────────────────────────────────────────────
 async function handleWithdraw() {
     const amt = Number(withdrawAmount.value);
@@ -574,7 +418,7 @@ function formatInteger(val) {
 </script>
 
 <template>
-    <Head title="Кошелёк" />
+    <Head :title="pageTitle" />
     <AppLayout>
         <div class="wallet-viewport">
             <!-- Background Ambient Lighting -->
@@ -586,12 +430,12 @@ function formatInteger(val) {
                     <div class="wallet-brand">
                         <h1 class="wallet-brand__title">
                             <el-icon class="wallet-brand__title-icon"><Wallet /></el-icon>
-                            <span>Кошелёк</span>
+                            <span>{{ pageTitle }}</span>
                         </h1>
                     </div>
 
-                    <!-- 2 Main Tabs: Balance Overview vs History -->
-                    <div class="wallet-views">
+                    <!-- 2 Main Tabs (Idol): Balance Overview vs History; Client sees History directly -->
+                    <div v-if="isIdol" class="wallet-views">
                         <button
                             type="button"
                             class="wallet-view-btn"
@@ -599,7 +443,7 @@ function formatInteger(val) {
                             @click="setView('overview')"
                         >
                             <el-icon><Wallet /></el-icon>
-                            <span>Баланс</span>
+                            <span>Заработок</span>
                         </button>
 
                         <button
@@ -614,198 +458,77 @@ function formatInteger(val) {
                     </div>
                 </div>
 
-                <!-- ════════════ VIEW 1: MY BALANCE (100% ONE-SCREEN FIT) ════════════ -->
-                <div v-if="activeView === 'overview'" class="wallet-overview">
-                    <!-- SECTION 1 (IDOL ONLY): PINK COINS ACCOUNT (EARNINGS) -->
-                    <template v-if="isIdol">
-                        <div class="wallet-section-header">
-                            <div class="wallet-section-title">
-                                <CoinIcon color="pink" size="sm" />
-                                <span>Счёт заработка</span>
-                            </div>
-                        </div>
-
-                        <div class="wallet-cards-grid">
-                            <!-- Idol Pink Card 1: Available -->
-                            <div
-                                class="wcard wcard--pink-available"
-                                aria-label="Карточка: Заработанный баланс"
-                            >
-                                <div class="wcard__watermark wcard__watermark--pink">
-                                    <i class="fa-solid fa-coins"></i>
-                                </div>
-                                <div class="wcard__top">
-                                    <div class="wcard__badge wcard__badge--pink">
-                                        <el-icon class="wcard__badge-icon"><WalletFilled /></el-icon>
-                                        Заработано
-                                    </div>
-                                </div>
-                                <div class="wcard__amount-row">
-                                    <span class="wcard__amount wcard__amount--pink">
-                                        {{ formatMoney(currentWallet.pink_balance) }}
-                                    </span>
-                                    <CoinIcon color="pink" size="sm" />
-                                </div>
-                            </div>
-
-                            <!-- Idol Pink Card 2: Frozen / Held -->
-                            <button
-                                type="button"
-                                class="wcard wcard--pink-frozen wcard--button"
-                                :class="{ 'wcard--active': showHoldModal }"
-                                aria-label="Карточка: В холде — открыть список заказов"
-                                @click="showHoldModal = true"
-                            >
-                                <div class="wcard__watermark wcard__watermark--orange">
-                                    <i class="fa-solid fa-clock"></i>
-                                </div>
-                                <div class="wcard__top">
-                                    <div class="wcard__badge wcard__badge--orange">
-                                        <el-icon class="wcard__badge-icon"><Lock /></el-icon>
-                                        В холде
-                                    </div>
-                                    <span class="wcard__details-cta" aria-hidden="true">
-                                        <span>Детали</span>
-                                        <el-icon class="wcard__details-cta-icon"><ArrowRight /></el-icon>
-                                    </span>
-                                </div>
-                                <div class="wcard__amount-row">
-                                    <span class="wcard__amount wcard__amount--orange">
-                                        {{ formatMoney(currentWallet.pink_held_balance) }}
-                                    </span>
-                                    <CoinIcon color="pink" size="sm" />
-                                </div>
-                            </button>
-                        </div>
-                    </template>
-
-                    <!-- SECTION 2: BLUE COINS ACCOUNT (PURCHASES) -->
-                    <div class="wallet-section-header" :style="isIdol ? 'margin-top: 1.5rem;' : ''">
+                <!-- ════════════ VIEW 1: IDOL EARNINGS OVERVIEW ════════════ -->
+                <div v-if="isIdol && activeView === 'overview'" class="wallet-overview">
+                    <div class="wallet-section-header">
                         <div class="wallet-section-title">
-                            <CoinIcon color="blue" size="sm" />
-                            <span>{{ isIdol ? 'Счёт покупок' : 'Баланс' }}</span>
+                            <span>Счёт заработка (₽)</span>
                         </div>
                     </div>
 
                     <div class="wallet-cards-grid">
-                        <!-- Card 1: Available Blue -->
+                        <!-- Idol Card 1: Available -->
                         <div
-                            class="wcard wcard--available"
-                            aria-label="Карточка: Доступный баланс"
+                            class="wcard wcard--pink-available"
+                            aria-label="Карточка: Заработанный баланс"
                         >
-                            <div class="wcard__watermark wcard__watermark--blue">
-                                <i class="fa-solid fa-wallet"></i>
+                            <div class="wcard__watermark wcard__watermark--pink">
+                                <i class="fa-solid fa-ruble-sign"></i>
                             </div>
                             <div class="wcard__top">
-                                <div class="wcard__badge wcard__badge--blue">
+                                <div class="wcard__badge wcard__badge--pink">
                                     <el-icon class="wcard__badge-icon"><WalletFilled /></el-icon>
-                                    Доступно
+                                    Заработано
                                 </div>
                             </div>
                             <div class="wcard__amount-row">
-                                <span class="wcard__amount wcard__amount--blue">
-                                    {{ formatMoney(currentWallet.balance) }}
+                                <span class="wcard__amount wcard__amount--pink">
+                                    {{ formatMoney(currentWallet.pink_balance) }} ₽
                                 </span>
-                                <CoinIcon color="blue" size="sm" />
                             </div>
                         </div>
+
+                        <!-- Idol Card 2: Frozen / Held -->
+                        <button
+                            type="button"
+                            class="wcard wcard--pink-frozen wcard--button"
+                            :class="{ 'wcard--active': showHoldModal }"
+                            aria-label="Карточка: В холде — открыть список заказов"
+                            @click="showHoldModal = true"
+                        >
+                            <div class="wcard__watermark wcard__watermark--orange">
+                                <i class="fa-solid fa-clock"></i>
+                            </div>
+                            <div class="wcard__top">
+                                <div class="wcard__badge wcard__badge--orange">
+                                    <el-icon class="wcard__badge-icon"><Lock /></el-icon>
+                                    В холде
+                                </div>
+                                <span class="wcard__details-cta" aria-hidden="true">
+                                    <span>Детали</span>
+                                    <el-icon class="wcard__details-cta-icon"><ArrowRight /></el-icon>
+                                </span>
+                            </div>
+                            <div class="wcard__amount-row">
+                                <span class="wcard__amount wcard__amount--orange">
+                                    {{ formatMoney(currentWallet.pink_held_balance) }} ₽
+                                </span>
+                            </div>
+                        </button>
                     </div>
 
                     <!-- Deactivated Wallet Warning Banner -->
                     <div v-if="currentWallet && currentWallet.is_active === false" class="wallet-deactivated-banner">
                         <el-icon class="wallet-deactivated-banner__icon"><CircleCloseFilled /></el-icon>
                         <div class="wallet-deactivated-banner__content">
-                            <span class="wallet-deactivated-banner__title">Кошелёк деактивирован</span>
+                            <span class="wallet-deactivated-banner__title">Счёт деактивирован</span>
                             <span class="wallet-deactivated-banner__text">Финансовые операции временно недоступны. Обратитесь в службу поддержки для уточнения статуса.</span>
                         </div>
                     </div>
 
-                    <!-- Financial Actions Panel (Deposit / Withdraw) -->
-                    <div
-                        class="wallet-action-box"
-                        :class="isIdol && actionTab === 'withdraw' ? 'wallet-action-box--withdraw' : 'wallet-action-box--deposit'"
-                    >
-                        <!-- Idol Role Selector (Deposit / Withdraw) -->
-                        <div v-if="isIdol" class="wallet-role-tabs">
-                            <button
-                                type="button"
-                                class="wallet-role-tab flex items-center justify-center gap-1.5"
-                                :class="{ 'wallet-role-tab--active-deposit': actionTab === 'deposit' }"
-                                @click="actionTab = 'deposit'"
-                            >
-                                <span>Пополнить</span>
-                                <CoinIcon color="blue" size="xs" />
-                            </button>
-                            <button
-                                type="button"
-                                class="wallet-role-tab flex items-center justify-center gap-1.5"
-                                :class="{ 'wallet-role-tab--active-withdraw': actionTab === 'withdraw' }"
-                                @click="actionTab = 'withdraw'"
-                            >
-                                <span>Вывести</span>
-                                <CoinIcon color="pink" size="xs" />
-                            </button>
-                        </div>
-
-                        <!-- DEPOSIT SECTION (Blue Coins Packs) -->
-                        <div v-if="!isIdol || actionTab === 'deposit'" class="wallet-deposit-section">
-                            <!-- Unified Vertical Coin Packs Grid -->
-                            <div v-if="displayPacks.length" class="coin-packs-grid">
-                                <button
-                                    v-for="pack in displayPacks"
-                                    :key="pack.id"
-                                    type="button"
-                                    class="coin-pack-card"
-                                    :class="{
-                                        'coin-pack-card--active': selectedPackId === pack.id,
-                                        'coin-pack-card--starter': pack.is_starter,
-                                    }"
-                                    @click="selectedPackId = pack.id"
-                                >
-                                    <!-- Starter Badge Ribbon -->
-                                    <span v-if="pack.is_starter" class="coin-pack-ribbon">1 раз</span>
-
-                                    <!-- Centered Coin Icon with Quantity Gradation -->
-                                    <div class="coin-pack-card__icon-wrap">
-                                        <CoinStack :count="getPackCoinCount(pack.coins)" color="blue" size="md" />
-                                    </div>
-
-                                    <!-- Bold Coins Amount (No rubles, no word 'монет') -->
-                                    <div class="coin-pack-card__amount">
-                                        {{ formatInteger(pack.coins) }}
-                                    </div>
-                                </button>
-                            </div>
-
-                            <!-- Empty state if no packs configured -->
-                            <div v-else class="text-sm text-slate-400 py-4 text-center">
-                                Нет доступных пакетов пополнения.
-                            </div>
-
-                            <!-- Footer Bar: Summary on Left, Compact Button on Right -->
-                            <div class="wallet-deposit-footer-bar">
-                                <div class="wallet-deposit-summary">
-                                    <span class="wallet-deposit-summary__label">К зачислению:</span>
-                                    <div class="wallet-deposit-summary__value">
-                                        <span class="wallet-deposit-summary__amount">{{ formatInteger(selectedPack?.coins || 0) }}</span>
-                                        <CoinIcon color="blue" size="sm" />
-                                        <span class="wallet-deposit-summary__amount">(₽)</span>
-                                    </div>
-                                </div>
-                                <button
-                                    type="button"
-                                    class="wallet-primary-btn wallet-primary-btn--deposit wallet-primary-btn--pack-compact"
-                                    :disabled="isDepositing || currentWallet.is_active === false || !selectedPack"
-                                    @click="handleDeposit"
-                                >
-                                    <el-icon v-if="isDepositing" class="is-loading"><Loading /></el-icon>
-                                    <span>{{ isDepositing ? 'Обработка...' : `Оплатить ${selectedPack ? `${formatInteger(selectedPack.coins)} ₽` : ''}` }}</span>
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- WITHDRAW SECTION (Idol Only - Pink Coins / SBP) -->
-                        <div v-else-if="isIdol && actionTab === 'withdraw'" class="wallet-withdraw-section">
+                    <!-- Withdraw Panel (Idol Only) -->
+                    <div class="wallet-action-box wallet-action-box--withdraw">
+                        <div class="wallet-withdraw-section">
                             <!-- Gate: Self-Employed Not Verified -->
                             <div v-if="taxStatus !== 'self_employed' || !isPayoutReady" class="wallet-onboarding-callout mb-4">
                                 <div class="wallet-onboarding-callout__inner">
@@ -837,8 +560,7 @@ function formatInteger(val) {
                                         </span>
                                     </div>
                                     <span class="flex items-center gap-1 font-semibold text-pink-400">
-                                        {{ formatMoney(currentWallet.available_for_payout ?? currentWallet.pink_balance) }}
-                                        <CoinIcon color="pink" size="xs" />
+                                        {{ formatMoney(currentWallet.available_for_payout ?? currentWallet.pink_balance) }} ₽
                                     </span>
                                 </div>
 
@@ -863,7 +585,7 @@ function formatInteger(val) {
                                             @keydown.enter.prevent="handleWithdraw"
                                         />
                                         <div class="wallet-input-currency-coin">
-                                            <CoinIcon color="pink" size="sm" />
+                                            <span class="font-bold text-sm text-pink-400">₽</span>
                                         </div>
                                     </div>
                                     <button

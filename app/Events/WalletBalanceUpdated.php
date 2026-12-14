@@ -19,12 +19,9 @@ class WalletBalanceUpdated implements ShouldBroadcast
 
     public function __construct(
         public int $userId,
-        public float $balance,
-        public float $heldBalance,
-        public float $totalBalance,
-        public ?float $pinkBalance = null,
-        public ?float $pinkHeldBalance = null,
-        public ?float $pinkTotalBalance = null,
+        public float $pinkBalance,
+        public float $pinkHeldBalance,
+        public float $pinkTotalBalance,
     ) {}
 
     public function broadcastOn(): array
@@ -39,19 +36,11 @@ class WalletBalanceUpdated implements ShouldBroadcast
 
     public function broadcastWith(): array
     {
-        $payload = [
+        return [
             'user_id' => $this->userId,
-            'balance' => $this->balance,
-            'held_balance' => $this->heldBalance,
-            'total_balance' => $this->totalBalance,
+            'pink_balance' => $this->pinkBalance,
+            'pink_held_balance' => $this->pinkHeldBalance,
+            'pink_total_balance' => $this->pinkTotalBalance,
         ];
-
-        if ($this->pinkBalance !== null) {
-            $payload['pink_balance'] = $this->pinkBalance;
-            $payload['pink_held_balance'] = $this->pinkHeldBalance ?? 0.0;
-            $payload['pink_total_balance'] = $this->pinkTotalBalance ?? 0.0;
-        }
-
-        return $payload;
     }
 }

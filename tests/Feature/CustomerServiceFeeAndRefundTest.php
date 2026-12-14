@@ -43,8 +43,7 @@ class CustomerServiceFeeAndRefundTest extends TestCase
         $customer = User::factory()->create();
         $idol = User::factory()->create(['is_idol' => true]);
 
-        // Customer deposits 1050
-        $this->walletService->deposit($customer, 1050.00, 'Init', null, [], false);
+        // Pay order directly via PayAnyWay Safe Deal
 
         $category = ServiceCategory::create(['name' => 'Категория']);
         $timeUnit = ServiceTimeUnit::create(['name' => 'Час']);
@@ -65,8 +64,8 @@ class CustomerServiceFeeAndRefundTest extends TestCase
 
         $this->orderService->accept($order, $idol);
 
-        // Pay order: 1000 service + 5% fee (50) = 1050 total
-        $this->orderService->pay($order, $customer);
+        // Pay order: 1000 service + 5% fee (50) = 1050 total via PayAnyWay Safe Deal
+        $this->payOrderViaWebhook($order, $customer);
 
         $order->refresh();
         $this->assertEquals(OrderStatus::Paid, $order->status);
@@ -74,10 +73,10 @@ class CustomerServiceFeeAndRefundTest extends TestCase
         $this->assertEquals(5.00, (float) $order->customer_service_fee_percent);
         $this->assertEquals(1050.00, (float) $order->total_with_fee);
 
-        $custWallet = $this->walletService->getOrCreateWallet($customer);
-        // Balance was 1050, held 1000 service + 50 fee = 1050 -> available 0, held 1050
-        $this->assertEquals(0.00, (float) $custWallet->balance);
-        $this->assertEquals(1050.00, (float) $custWallet->held_balance);
+        $intent = \App\Models\PaymentIntent::where('payable_type', \App\Models\PaymentIntent::TYPE_ORDER)
+            ->where('payable_id', $order->id)
+            ->firstOrFail();
+        $this->assertEquals(1050.00, (float) $intent->amount);
 
         // Deferred CustomerServiceFee is not recognized until Closed
         $feeTx = WalletTransaction::where('reference_type', Order::class)
@@ -112,8 +111,6 @@ class CustomerServiceFeeAndRefundTest extends TestCase
         $customer = User::factory()->create();
         $idol = User::factory()->create(['is_idol' => true, 'rating' => 50.00]);
 
-        $this->walletService->deposit($customer, 1050.00, 'Init', null, [], false);
-
         $category = ServiceCategory::create(['name' => 'Категория']);
         $timeUnit = ServiceTimeUnit::create(['name' => 'Час']);
 
@@ -132,7 +129,7 @@ class CustomerServiceFeeAndRefundTest extends TestCase
         ]);
 
         $this->orderService->accept($order, $idol);
-        $this->orderService->pay($order, $customer);
+        $this->payOrderViaWebhook($order, $customer);
 
         // Open dispute
         $this->orderService->dispute($order, $customer, 'service_not_provided', str_repeat('Описание спора ', 10));
@@ -148,12 +145,13 @@ class CustomerServiceFeeAndRefundTest extends TestCase
         $order->refresh();
         $this->assertEquals(OrderStatus::Refunded, $order->status);
 
-        $custWallet = $this->walletService->getOrCreateWallet($customer);
-        // Customer held balance reset to 0, available balance returned 1050 (100% of services + customer service fee)
-        $this->assertEquals(0.00, (float) $custWallet->held_balance);
-        $this->assertEquals(1050.00, (float) $custWallet->balance);
+        $refundTx = WalletTransaction::where('reference_type', Order::class)
+            ->where('reference_id', $order->id)
+            ->where('type', WalletTransactionType::OrderRefund)
+            ->firstOrFail();
+        $this->assertEquals(1050.00, (float) $refundTx->amount);
 
-        // 50 service fee was retained by platform
+        // 50 service fee was retained on order record before refund
         $this->assertEquals(50.00, (float) $order->customer_service_fee);
 
         // Idol rating penalized by -10.0 (from 50.00 to 40.00)
@@ -242,8 +240,6 @@ class CustomerServiceFeeAndRefundTest extends TestCase
             'is_active' => true,
             'status' => 'approved',
         ]);
-        $this->walletService->deposit($customer, 1000.00);
-
         [$order] = $this->orderService->createOrder($customer, $idol, [['id' => $service->id, 'quantity' => 1]]);
         expect((float) $order->customer_service_fee_percent)->toBe(0.0);
         expect((float) $order->customer_service_fee)->toBe(0.0);
@@ -252,13 +248,14 @@ class CustomerServiceFeeAndRefundTest extends TestCase
         PlatformSetting::set('order_customer_service_fee_percent', 5.0);
 
         $this->orderService->accept($order, $idol);
-        $this->orderService->pay($order, $customer);
+        $this->payOrderViaWebhook($order, $customer);
 
         $order->refresh();
         expect((float) $order->customer_service_fee_percent)->toBe(0.0);
         expect((float) $order->customer_service_fee)->toBe(0.0);
-        // Only 1000.00 (service price) was held, no 5% fee charged
-        expect((float) $customer->wallet->fresh()->balance)->toBe(0.0);
-        expect((float) $customer->wallet->fresh()->held_balance)->toBe(1000.0);
+        $intent = \App\Models\PaymentIntent::where('payable_type', \App\Models\PaymentIntent::TYPE_ORDER)
+            ->where('payable_id', $order->id)
+            ->firstOrFail();
+        expect((float) $intent->amount)->toBe(1000.0);
     }
 }

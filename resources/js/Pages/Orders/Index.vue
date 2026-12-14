@@ -4,7 +4,6 @@ import { usePage, Head, Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import SiteModal from '@/Components/Site/SiteModal.vue';
 import UserAvatar from '@/Components/UserAvatar.vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import axios from 'axios';
 import { ElNotification } from 'element-plus';
 import { extractErrorMessage } from '@/Utils/error';
@@ -366,7 +365,7 @@ onUnmounted(() => {
                             <span v-if="(item.quantity ?? 1) > 1" class="ocard__item-qty">×{{ item.quantity }}</span>
                             <span class="ocard__item-price inline-flex items-center gap-1">
                                 <span>{{ formatMoney((item.service?.price ?? 0) * (item.quantity ?? 1)) }}</span>
-                                <CoinIcon color="blue" size="xs" />
+                                <span class="font-semibold">₽</span>
                             </span>
                         </div>
                         <div v-if="!order.items || !order.items.length" class="text-xs text-white/40 italic py-1">
@@ -379,7 +378,7 @@ onUnmounted(() => {
                         <span class="ocard__count">{{ servicesNoun(order.items.length) }}</span>
                         <span class="ocard__total inline-flex items-center gap-1">
                             <span>{{ formatMoney(orderTotal(order)) }}</span>
-                            <CoinIcon color="blue" size="xs" />
+                            <span class="font-semibold">₽</span>
                         </span>
                     </div>
 
@@ -456,7 +455,7 @@ onUnmounted(() => {
                             </div>
                             <span class="opanel__line-price inline-flex items-center gap-1">
                                 <span>{{ formatMoney((item.service?.price ?? 0) * (item.quantity ?? 1)) }}</span>
-                                <CoinIcon color="blue" size="xs" />
+                                <span class="font-semibold">₽</span>
                                 <template v-if="item.service?.time_unit">&thinsp;/&thinsp;{{ item.service.time_unit }}</template>
                             </span>
                         </div>
@@ -470,7 +469,7 @@ onUnmounted(() => {
                         <span class="opanel__total-label">{{ __('order.total') }}</span>
                         <span class="opanel__total-value inline-flex items-center gap-1 font-bold">
                             <span>{{ formatMoney(orderTotal(selectedOrder)) }}</span>
-                            <CoinIcon color="blue" size="sm" />
+                            <span class="font-semibold">₽</span>
                         </span>
                     </div>
 

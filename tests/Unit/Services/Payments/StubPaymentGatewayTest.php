@@ -2,6 +2,7 @@
 
 use App\Contracts\PaymentGatewayInterface;
 use App\Exceptions\PaymentGatewayException;
+use App\Models\PaymentIntent;
 use App\Models\User;
 use App\Services\Payments\StubPaymentGateway;
 
@@ -13,26 +14,34 @@ test('container resolves StubPaymentGateway in testing environment', function ()
     expect($gateway)->toBeInstanceOf(StubPaymentGateway::class);
 });
 
-test('createTopUpInvoice returns mock payment and qr urls', function () {
+test('createSafeDealPayment returns mock payment and qr urls', function () {
     $gateway = new StubPaymentGateway;
-    $user = new User(['email' => 'client@test.com', 'name' => 'Test Client']);
-    $user->id = 123;
+    $intent = new PaymentIntent([
+        'user_id' => 123,
+        'payable_type' => PaymentIntent::TYPE_ORDER,
+        'payable_id' => 1,
+        'amount' => 1000.00,
+        'gateway_operation_id' => 'stub_op_test_1',
+    ]);
 
-    $invoice = $gateway->createTopUpInvoice($user, 1000.00, 'https://example.com/return', ['coin_pack_id' => 4]);
+    $invoice = $gateway->createSafeDealPayment($intent, 'https://example.com/return');
 
-    expect($invoice['id'])->toStartWith('stub_inv_')
-        ->and($invoice['payment_url'])->toContain('/stub-payments/pay/')
-        ->and($invoice['qr_code_url'])->toContain('/stub-payments/qr/')
-        ->and($invoice['status'])->toBe('pending')
-        ->and($invoice['amount'])->toBe(1000.00);
+    expect($invoice['id'])->toBe('stub_op_test_1')
+        ->and($invoice['payment_url'])->toContain('/stub-payments/pay/stub_op_test_1')
+        ->and($invoice['qr_code_url'])->toContain('/stub-payments/qr/stub_op_test_1')
+        ->and($invoice['status'])->toBe('pending');
 });
 
-test('createTopUpInvoice throws exception for non-positive amount', function () {
+test('createSafeDealPayment throws exception for non-positive amount', function () {
     $gateway = new StubPaymentGateway;
-    $user = new User;
-    $user->id = 123;
+    $intent = new PaymentIntent([
+        'user_id' => 123,
+        'payable_type' => PaymentIntent::TYPE_ORDER,
+        'payable_id' => 1,
+        'amount' => 0.00,
+    ]);
 
-    $gateway->createTopUpInvoice($user, 0.00, 'https://example.com/return');
+    $gateway->createSafeDealPayment($intent, 'https://example.com/return');
 })->throws(PaymentGatewayException::class);
 
 test('bindSelfEmployedInn validates 12 digits and binds INN', function () {
@@ -83,7 +92,6 @@ test('registerSelfEmployedReceipt generates valid mock FNS receipt url', functio
     );
 
     expect($receipt['receipt_url'])->toContain('https://npd.nalog.ru/receipt/stub-')
-        ->and($receipt['amount'])->toBe(1500.00)
         ->and($receipt['receipt_id'])->toStartWith('stub_rcpt_');
 });
 
@@ -108,7 +116,7 @@ test('getOperationStatus and refundTopUp return valid structures', function () {
     $status = $gateway->getOperationStatus('op_pending_123');
     expect($status['status'])->toBe('pending_bank');
 
-    $refund = $gateway->refundTopUp('inv_123', 500.00, 'Возврат по ст. 32 ЗОЗПП');
+    $refund = $gateway->refundPayment('inv_123', 500.00, 'Возврат по заказу');
     expect($refund['status'])->toBe('succeeded')
         ->and($refund['refund_id'])->toStartWith('stub_ref_');
 });

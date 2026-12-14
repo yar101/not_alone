@@ -4,6 +4,7 @@ namespace App\Services\Payments\Drivers;
 
 use App\Contracts\PaymentGatewayInterface;
 use App\Exceptions\PaymentGatewayException;
+use App\Models\PaymentIntent;
 use App\Models\User;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -11,7 +12,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
- * Драйвер платёжного шлюза PayAnyWay (НКО «МОНЕТА.РУ» + облачная касса kassa.payanyway.ru).
+ * Драйвер платёжного шлюза PayAnyWay (НКО «МОНЕТА.РУ» + БПА ПА ООО «ПЭЙ ЭНИ ВЭЙ» + MonetaNPD).
  */
 class PayAnyWayGateway implements PaymentGatewayInterface
 {
@@ -25,6 +26,16 @@ class PayAnyWayGateway implements PaymentGatewayInterface
 
     protected string $apiToken;
 
+    protected string $bpaUrl;
+
+    protected string $bpaKey;
+
+    protected string $bpaSecret;
+
+    protected string $bpaTransitAccount;
+
+    protected string $npdApiUrl;
+
     protected bool $isSandbox;
 
     public function __construct()
@@ -35,21 +46,63 @@ class PayAnyWayGateway implements PaymentGatewayInterface
         $this->assistantUrl = rtrim((string) ($cfg['assistant_url'] ?? 'https://www.payanyway.ru/assistant.htm'), '/');
         $this->apiUrl = rtrim((string) ($cfg['api_url'] ?? 'https://api.moneta.ru'), '/');
         $this->apiToken = (string) ($cfg['api_token'] ?? '');
+        $this->bpaUrl = rtrim((string) ($cfg['bpa_url'] ?? 'https://bpa.payanyway.ru/api'), '/');
+        $this->bpaKey = (string) ($cfg['bpa_key'] ?? '');
+        $this->bpaSecret = (string) ($cfg['bpa_secret'] ?? '');
+        $this->bpaTransitAccount = (string) ($cfg['bpa_transit_account'] ?? '');
+        $this->npdApiUrl = rtrim((string) ($cfg['npd_api_url'] ?? 'https://my.payanyway.ru/npdapi'), '/');
         $this->isSandbox = (bool) ($cfg['is_sandbox'] ?? true);
     }
 
-    /**
-     * Формирование платёжной ссылки PayAnyWay (SBP-First + карта) с подписью целостности.
-     *
-     * {@inheritdoc}
-     */
-    public function createTopUpInvoice(User $user, float $amount, string $returnUrl, array $metadata = []): array
+    public function createSafeDealPayment(PaymentIntent $intent, string $returnUrl): array
     {
-        if ($amount <= 0) {
-            throw new PaymentGatewayException('Сумма пополнения должна быть больше 0', 422);
+        return $this->createAssistantCheckout($intent, $returnUrl, 'Оплата заказа Not Alone (Безопасная сделка)');
+    }
+
+    public function closeSafeDealSplit(PaymentIntent $intent, float $netIdolPayout, float $platformReward): array
+    {
+        if (empty($this->apiToken)) {
+            return [
+                'split_id' => 'paw_split_'.Str::lower(Str::random(12)),
+                'status' => 'settled',
+            ];
         }
 
-        $transactionId = 'topup_'.$user->id.'_'.Str::lower(Str::random(12));
+        $response = $this->request('POST', "{$this->apiUrl}/v2/merchant/payment", [
+            'payer' => $this->bpaTransitAccount ?: $this->mntId,
+            'amount' => number_format($netIdolPayout, 2, '.', ''),
+            'clientTransaction' => 'split_'.$intent->id.'_'.$intent->gateway_operation_id,
+            'operationInfo' => [
+                'attribute' => [
+                    ['key' => 'PARENTID', 'value' => (string) ($intent->safe_deal_id ?: $intent->gateway_operation_id)],
+                ],
+            ],
+        ]);
+
+        return [
+            'split_id' => (string) ($response['id'] ?? $intent->gateway_operation_id),
+            'status' => (string) ($response['status'] ?? 'settled'),
+        ];
+    }
+
+    public function createDirectSplitPayment(PaymentIntent $intent, string $returnUrl): array
+    {
+        return $this->createAssistantCheckout($intent, $returnUrl, 'Прямая оплата Not Alone');
+    }
+
+    public function createPlatformPayment(PaymentIntent $intent, string $returnUrl): array
+    {
+        return $this->createAssistantCheckout($intent, $returnUrl, 'Оплата цифрового оформления Not Alone');
+    }
+
+    protected function createAssistantCheckout(PaymentIntent $intent, string $returnUrl, string $description): array
+    {
+        $amount = (float) $intent->amount;
+        if ($amount <= 0) {
+            throw new PaymentGatewayException('Сумма оплаты должна быть больше 0', 422);
+        }
+
+        $transactionId = $intent->gateway_operation_id ?: ('paw_'.$intent->id.'_'.Str::lower(Str::random(12)));
         $formattedAmount = number_format($amount, 2, '.', '');
         $currency = 'RUB';
         $testMode = $this->isSandbox ? '1' : '0';
@@ -72,10 +125,15 @@ class PayAnyWayGateway implements PaymentGatewayInterface
             'MNT_SIGNATURE' => $signature,
             'MNT_SUCCESS_URL' => $returnUrl,
             'MNT_FAIL_URL' => $returnUrl,
-            'MNT_DESCRIPTION' => 'Пополнение баланса Not Alone',
-            'MNT_SUBSCRIBER_ID' => (string) $user->id,
+            'MNT_DESCRIPTION' => $description,
+            'MNT_SUBSCRIBER_ID' => (string) $intent->user_id,
             'paymentSystem.unitId' => 'sbp', // SBP-First
-            'MNT_CUSTOM1' => json_encode(array_merge($metadata, ['user_id' => $user->id]), JSON_UNESCAPED_UNICODE),
+            'MNT_CUSTOM1' => json_encode([
+                'payment_intent_id' => $intent->id,
+                'payable_type' => $intent->payable_type,
+                'payable_id' => $intent->payable_id,
+                'user_id' => $intent->user_id,
+            ], JSON_UNESCAPED_UNICODE),
         ]);
 
         return [
@@ -86,11 +144,6 @@ class PayAnyWayGateway implements PaymentGatewayInterface
         ];
     }
 
-    /**
-     * Запрос на привязку ИНН самозанятого через партнёрский модуль ФНС / Монета.
-     *
-     * {@inheritdoc}
-     */
     public function bindSelfEmployedInn(string $inn, ?string $callbackUrl = null): array
     {
         $cleanInn = trim($inn);
@@ -98,7 +151,6 @@ class PayAnyWayGateway implements PaymentGatewayInterface
             throw new PaymentGatewayException('ИНН физлица РФ должен содержать ровно 12 цифр', 422);
         }
 
-        // Проверяем актуальный статус НПД через публичный реестр ФНС (бесплатно)
         $status = $this->checkSelfEmployedStatus($cleanInn);
         if (! $status['is_self_employed']) {
             throw new PaymentGatewayException('Указанный ИНН не зарегистрирован в ФНС как плательщик НПД (самозанятый).', 422);
@@ -112,11 +164,6 @@ class PayAnyWayGateway implements PaymentGatewayInterface
         ];
     }
 
-    /**
-     * Бесплатная проверка статуса самозанятого через открытое API ФНС (statusnpd.nalog.ru).
-     *
-     * {@inheritdoc}
-     */
     public function checkSelfEmployedStatus(string $inn): array
     {
         $cleanInn = trim($inn);
@@ -163,11 +210,6 @@ class PayAnyWayGateway implements PaymentGatewayInterface
         }
     }
 
-    /**
-     * Регистрация чека 422-ФЗ через партнёрский шлюз (если подключён в Монета НПД).
-     *
-     * {@inheritdoc}
-     */
     public function registerSelfEmployedReceipt(
         string $inn,
         float $amount,
@@ -204,11 +246,27 @@ class PayAnyWayGateway implements PaymentGatewayInterface
         ];
     }
 
-    /**
-     * Выплата айдолу по СБП через НКО «МОНЕТА» (B2COther).
-     *
-     * {@inheritdoc}
-     */
+    public function cancelSelfEmployedReceipt(string $receiptId, string $inn, string $reason): array
+    {
+        if (empty($this->apiToken)) {
+            return [
+                'cancelled' => true,
+                'receipt_id' => $receiptId,
+            ];
+        }
+
+        $response = $this->request('POST', "{$this->npdApiUrl}/cancelreceipt", [
+            'inn' => trim($inn),
+            'receiptid' => $receiptId,
+            'reason' => $reason,
+        ]);
+
+        return [
+            'cancelled' => (bool) ($response['success'] ?? true),
+            'receipt_id' => $receiptId,
+        ];
+    }
+
     public function executePayout(User $idol, float $amount, array $requisites, string $idempotencyKey): array
     {
         $response = $this->request('POST', "{$this->apiUrl}/v2/payouts/sbp", [
@@ -232,11 +290,6 @@ class PayAnyWayGateway implements PaymentGatewayInterface
         ];
     }
 
-    /**
-     * Опрос статуса операции в НКО «МОНЕТА».
-     *
-     * {@inheritdoc}
-     */
     public function getOperationStatus(string $gatewayOperationId): array
     {
         $response = $this->request('GET', "{$this->apiUrl}/v2/operations/{$gatewayOperationId}");
@@ -254,14 +307,22 @@ class PayAnyWayGateway implements PaymentGatewayInterface
         ];
     }
 
-    /**
-     * Возврат средств клиенту по ст. 32 ЗОЗПП через PayAnyWay.
-     *
-     * {@inheritdoc}
-     */
-    public function refundTopUp(string $invoiceId, float $amount, string $reason): array
+    public function refundPayment(string $gatewayOperationId, float $amount, string $reason, bool $isCardHold = false): array
     {
-        $response = $this->request('POST', "{$this->apiUrl}/v2/operations/{$invoiceId}/refund", [
+        if ($isCardHold && ! empty($this->bpaKey)) {
+            $signature = md5($gatewayOperationId.$this->bpaSecret);
+            $response = $this->request('POST', "{$this->bpaUrl}/canceloperation?key={$this->bpaKey}", [
+                'signature' => $signature,
+                'operation' => $gatewayOperationId,
+            ]);
+
+            return [
+                'refund_id' => (string) ($response['id'] ?? $gatewayOperationId),
+                'status' => (string) ($response['status'] ?? 'succeeded'),
+            ];
+        }
+
+        $response = $this->request('POST', "{$this->apiUrl}/v2/operations/{$gatewayOperationId}/refund", [
             'amount' => number_format($amount, 2, '.', ''),
             'description' => $reason,
         ]);

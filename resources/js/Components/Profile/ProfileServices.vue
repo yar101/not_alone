@@ -18,7 +18,6 @@ import CreateButton from "@/Components/CreateButton.vue";
 import SiteModal from "@/Components/Site/SiteModal.vue";
 import ServiceRemarksModal from "@/Components/Profile/ServiceRemarksModal.vue";
 import ServiceStatusBadge from "@/Components/Profile/ServiceStatusBadge.vue";
-import CoinIcon from "@/Components/Common/CoinIcon.vue";
 import IdolPayoutHint from "@/Components/Common/IdolPayoutHint.vue";
 import PriceLimitHint from "@/Components/Common/PriceLimitHint.vue";
 import { useTranslations, localeLoading } from "@/composables/useTranslations";
@@ -1156,17 +1155,17 @@ watch(selectedCategory, (cat) => {
                                 <div class="svc-card__price-block" :class="{'svc-card__price-block--trial': !isOwner && item.is_trial}">
                                     <template v-if="!isOwner && item.is_trial">
                                         <div class="svc-card__price-main inline-flex items-center gap-1">
-                                            <span class="svc-card__amount">0</span><CoinIcon color="blue" size="xs" /><span class="svc-card__sep">/</span><span class="svc-card__unit">{{ localUnitName(item.time_unit) }}</span>
+                                            <span class="svc-card__amount">0</span><span class="font-semibold">₽</span><span class="svc-card__sep">/</span><span class="svc-card__unit">{{ localUnitName(item.time_unit) }}</span>
                                         </div>
                                         <div class="svc-card__old-price inline-flex items-center gap-1">
                                             <span>{{ formatDisplayMoney(item.price) }}</span>
-                                            <CoinIcon color="blue" size="xs" />
+                                            <span class="font-semibold">₽</span>
                                         </div>
                                     </template>
                                     <template v-else>
                                         <div class="svc-card__price-main inline-flex items-center gap-1">
                                             <span class="svc-card__amount">{{ formatDisplayMoney(item.price) }}</span>
-                                            <CoinIcon color="blue" size="xs" />
+                                            <span class="font-semibold">₽</span>
                                             <span class="svc-card__sep">/</span>
                                             <span class="svc-card__unit">{{ localUnitName(item.time_unit) }}</span>
                                         </div>

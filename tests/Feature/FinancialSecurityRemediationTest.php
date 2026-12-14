@@ -22,16 +22,14 @@ beforeEach(function () {
     config(['services.payments.mock_purchases' => false]);
 });
 
-function createSecurityTestOrder(float $orderAmount = 1000.00, float $customerBalance = 5000.00): array
+function createSecurityTestOrder(float $orderAmount = 1000.00): array
 {
     $customer = User::factory()->create();
     $idol = User::factory()->create(['is_idol' => true]);
 
     $walletService = app(WalletService::class);
-    $customerWallet = $walletService->getOrCreateWallet($customer);
-    $idolWallet = $walletService->getOrCreateWallet($idol);
-
-    $customerWallet->forceFill(['balance' => $customerBalance])->save();
+    $walletService->getOrCreateWallet($customer);
+    $walletService->getOrCreateWallet($idol);
 
     $category = ServiceCategory::create(['name' => 'Тест_'.uniqid()]);
     $timeUnit = ServiceTimeUnit::create(['name' => 'Час_'.uniqid()]);
@@ -78,13 +76,13 @@ it('prevents account deletion when user has active debt', function () {
     expect($user->fresh())->not->toBeNull();
 });
 
-it('prevents account deletion when user has funds in held_balance', function () {
-    $user = User::factory()->create();
+it('prevents account deletion when idol has funds in pink_held_balance', function () {
+    $user = User::factory()->create(['is_idol' => true]);
     $wallet = Wallet::firstOrCreate(
         ['user_id' => $user->id],
         ['currency' => 'RUB', 'is_active' => true]
     );
-    $wallet->forceFill(['balance' => 500.00, 'held_balance' => 200.00])->save();
+    $wallet->forceFill(['pink_balance' => 500.00, 'pink_held_balance' => 200.00])->save();
 
     $response = $this->actingAs($user)->delete(route('settings.destroy'), [
         'password' => 'password',
@@ -113,27 +111,30 @@ it('prevents account deletion when user has active orders', function () {
 });
 
 it('prevents customer from cancelling paid order, allows idol cancellation, and blocks admin transition from cancelled back to Paid', function () {
-    $data = createSecurityTestOrder(1000.00, 5000.00);
+    $data = createSecurityTestOrder(1000.00);
     $customer = $data['customer'];
     $idol = $data['idol'];
     $order = $data['order'];
 
-    $walletService = app(WalletService::class);
     $orderService = app(OrderService::class);
 
-    // 1. Pay order -> 1000 held
-    $orderService->pay($order, $customer);
-    expect((float) $customer->wallet->fresh()->held_balance)->toBe(1000.00);
-    expect($walletService->hasActiveHold($order))->toBeTrue();
+    // 1. Pay order via direct gateway webhook
+    test()->payOrderViaWebhook($order, $customer);
+    expect($order->fresh()->status)->toBe(OrderStatus::Paid);
 
     // 2. Customer cannot cancel paid order
     expect(fn () => $orderService->cancel($order, $customer, 'Changed mind'))
         ->toThrow(\DomainException::class, 'Отмена оплаченного заказа клиентом не разрешена. Откройте спор, если услуга не была оказана.');
 
-    // 3. Idol can cancel paid order -> 1000 refunded
+    // 3. Idol can cancel paid order -> 1000 refunded via gateway
     $orderService->cancel($order, $idol, 'Idol refused');
-    expect((float) $customer->wallet->fresh()->held_balance)->toBe(0.00);
-    expect($walletService->hasActiveHold($order))->toBeFalse();
+    expect($order->fresh()->status)->toBe(OrderStatus::Cancelled);
+    $refundTx = WalletTransaction::where('reference_type', Order::class)
+        ->where('reference_id', $order->id)
+        ->where('type', WalletTransactionType::OrderRefund)
+        ->first();
+    expect($refundTx)->not->toBeNull();
+    expect((float) $refundTx->amount)->toBe(1000.00);
 
     // 4. Admin cannot transition from Cancelled to Paid (terminal status)
     $admin = \App\Models\Admin::create([
@@ -144,26 +145,23 @@ it('prevents customer from cancelling paid order, allows idol cancellation, and 
     expect(fn () => $orderService->adminTransition($order, OrderStatus::Paid, $admin->id, 'Reopened'))
         ->toThrow(\DomainException::class, 'Недопустимый переход статуса заказа из cancelled в paid.');
 
-    expect((float) $customer->wallet->fresh()->held_balance)->toBe(0.00);
-    expect($walletService->hasActiveHold($order))->toBeFalse();
-
-    // Total OrderHold transactions remains 1
-    $holdsCount = WalletTransaction::where('reference_type', Order::class)
+    // Total GatewayPayment transactions remains 1
+    $paymentsCount = WalletTransaction::where('reference_type', Order::class)
         ->where('reference_id', $order->id)
-        ->where('type', WalletTransactionType::OrderHold)
+        ->where('type', WalletTransactionType::GatewayPayment)
         ->count();
-    expect($holdsCount)->toBe(1);
+    expect($paymentsCount)->toBe(1);
 });
 
 it('releases idol hold payout using forceFill without mass assignment exception', function () {
-    $data = createSecurityTestOrder(1000.00, 2000.00);
+    $data = createSecurityTestOrder(1000.00);
     $customer = $data['customer'];
     $order = $data['order'];
 
     $walletService = app(WalletService::class);
     $orderService = app(OrderService::class);
 
-    $orderService->pay($order, $customer);
+    test()->payOrderViaWebhook($order, $customer);
     $orderService->confirmCompletion($order, $customer);
 
     $order->refresh();
@@ -181,8 +179,7 @@ it('prevents double purchase of content packs and enforces transaction locking',
     $seller = User::factory()->create(['is_idol' => true]);
     $buyer = User::factory()->create();
     $walletService = app(WalletService::class);
-
-    $walletService->deposit($buyer, 1000.00);
+    $directPaymentService = app(\App\Services\Payments\DirectPaymentService::class);
 
     $pack = ContentPack::create([
         'user_id' => $seller->id,
@@ -191,14 +188,14 @@ it('prevents double purchase of content packs and enforces transaction locking',
         'status' => 'published',
     ]);
 
-    $purchase = $walletService->purchaseContentPack($buyer, $pack, 10.0);
-    expect($purchase)->not->toBeNull();
+    $intent = $directPaymentService->createContentPackIntent($buyer, collect([$pack]));
+    test()->settlePaymentIntent($intent);
 
     // Second purchase attempt must fail with DomainException
-    expect(fn () => $walletService->purchaseContentPack($buyer, $pack, 10.0))
-        ->toThrow(\DomainException::class, 'Контент-пак уже приобретён.');
+    expect(fn () => $directPaymentService->createContentPackIntent($buyer, collect([$pack])))
+        ->toThrow(\DomainException::class, 'Один или несколько контент-паков уже приобретены.');
 
-    // Buyer balance: 1000 (from deposit) - 200 = 800
-    expect((float) $buyer->wallet->fresh()->balance)->toBe(800.00);
+    // Seller received net 95% (190.00) into pink_balance
+    expect((float) $seller->wallet->fresh()->pink_balance)->toBe(190.00);
     expect(ContentPackPurchase::where('content_pack_id', $pack->id)->count())->toBe(1);
 });

@@ -4,7 +4,6 @@ import { computed } from 'vue';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import AdminPageHeader from '@/Components/Admin/AdminPageHeader.vue';
 import AdminStatsCard from '@/Components/Admin/AdminStatsCard.vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import AdminBadge from '@/Components/Admin/UI/AdminBadge.vue';
 import { formatMoney } from '@/Utils/money';
 import {
@@ -253,7 +252,7 @@ function getTargetLink(type, id) {
                     :href="route('admin.transactions.index', { type: 'platform_fee' })"
                 >
                     <template #icon>
-                        <CoinIcon color="blue" size="sm" />
+                        <span class="font-semibold">₽</span>
                     </template>
                 </AdminStatsCard>
 
@@ -265,7 +264,7 @@ function getTargetLink(type, id) {
                     :href="route('admin.transactions.index')"
                 >
                     <template #icon>
-                        <CoinIcon color="pink" size="sm" />
+                        <span class="font-semibold">₽</span>
                     </template>
                 </AdminStatsCard>
 
@@ -277,7 +276,7 @@ function getTargetLink(type, id) {
                     :href="route('admin.transactions.index', { type: 'deposit' })"
                 >
                     <template #icon>
-                        <CoinIcon color="blue" size="sm" />
+                        <span class="font-semibold">₽</span>
                     </template>
                 </AdminStatsCard>
 
@@ -289,7 +288,7 @@ function getTargetLink(type, id) {
                     :href="route('admin.transactions.index', { type: 'donation_sent' })"
                 >
                     <template #icon>
-                        <CoinIcon color="pink" size="sm" />
+                        <span class="font-semibold">₽</span>
                     </template>
                 </AdminStatsCard>
 

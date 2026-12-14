@@ -8,7 +8,6 @@ import AdminPageHeader from '@/Components/Admin/AdminPageHeader.vue';
 import AdminBadge from '@/Components/Admin/UI/AdminBadge.vue';
 import AdminButton from '@/Components/Admin/UI/AdminButton.vue';
 import AdminModal from '@/Components/Admin/UI/AdminModal.vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import { formatMoney } from '@/Utils/money';
 
 defineOptions({ layout: AdminLayout });
@@ -203,7 +202,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleLbKey));
                 <span class="text-[11px] uppercase tracking-wider text-zinc-500 block">Стоимость пака</span>
                 <div class="flex items-center gap-1.5 font-bold text-base text-zinc-100">
                     <span>{{ formatMoney(pack.price) }}</span>
-                    <CoinIcon color="blue" size="xs" />
+                    <span class="font-semibold">₽</span>
                 </div>
             </div>
         </div>

@@ -3,7 +3,6 @@ import { ref, computed, watch, h } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 import SiteModal from '@/Components/Site/SiteModal.vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import UserAvatar from '@/Components/UserAvatar.vue';
 import { roundHalfUp } from '@/Utils/money';
 import { ElNotification, ElIcon } from 'element-plus';
@@ -27,18 +26,13 @@ const props = defineProps({
 const emit = defineEmits(['close', 'donated']);
 const page = usePage();
 
-const PRESET_AMOUNTS = [50, 150, 250, 550];
+const PRESET_AMOUNTS = [100, 150, 250, 550];
 
 const amount = ref(150);
 const feeCovered = ref(false);
 const message = ref('');
 const loading = ref(false);
 const errorMessage = ref('');
-
-const user = computed(() => page.props.auth?.user);
-const userBalance = computed(() => {
-    return Number(user.value?.wallet?.balance ?? user.value?.balance ?? 0);
-});
 
 const platformFeePercent = computed(() => Number(page.props.platform_fee_percent ?? props.feePercent ?? 5));
 const withdrawalFeePercent = computed(() => Number(page.props.withdrawal_fee_percent ?? 0));
@@ -56,15 +50,10 @@ const amountCharged = computed(() => {
     return roundHalfUp(val / factor, 2);
 });
 
-const hasSufficientBalance = computed(() => {
-    return userBalance.value >= amountCharged.value;
-});
-
 const canSubmit = computed(() => {
     return (
-        amount.value > 0 &&
-        amountCharged.value > 0 &&
-        hasSufficientBalance.value &&
+        amount.value >= 100 &&
+        amountCharged.value >= 100 &&
         !loading.value &&
         message.value.length <= 200
     );
@@ -107,6 +96,11 @@ async function submitDonation() {
                 },
             }
         );
+
+        if (response.data?.payment_url) {
+            window.location.href = response.data.payment_url;
+            return;
+        }
 
         if (response.data.ok) {
             ElNotification({
@@ -170,26 +164,25 @@ async function submitDonation() {
                     :class="{ 'donation-modal__preset-btn--active': amount === preset }"
                     @click="selectPreset(preset)"
                 >
-                    <span class="donation-modal__preset-num">{{ preset }}</span>
-                    <CoinIcon color="pink" size="xs" />
+                    <span class="donation-modal__preset-num">{{ preset }} ₽</span>
                 </button>
             </div>
 
             <!-- Custom amount input -->
             <div class="donation-modal__field">
-                <label class="donation-modal__label">Сумма пожертвования</label>
+                <label class="donation-modal__label">Сумма пожертвования (от 100 ₽)</label>
                 <div class="donation-modal__input-wrap">
                     <input
                         v-model.number="amount"
                         type="number"
-                        min="1"
+                        min="100"
                         max="15000"
                         step="1"
                         class="donation-modal__input"
                         placeholder="Введите сумму"
                     />
                     <div class="donation-modal__input-coin">
-                        <CoinIcon color="pink" size="sm" />
+                        <span class="font-bold text-sm text-pink-400">₽</span>
                     </div>
                 </div>
             </div>
@@ -212,10 +205,9 @@ async function submitDonation() {
                 <!-- Summary row if fee covered -->
                 <div v-if="feeCovered && amountCharged > amount" class="donation-modal__summary-card">
                     <div class="donation-modal__summary-row">
-                        <span class="donation-modal__summary-label">Списание:</span>
+                        <span class="donation-modal__summary-label">К оплате:</span>
                         <span class="donation-modal__summary-val inline-flex items-center gap-1 font-semibold text-white">
-                            <span>{{ amountCharged }}</span>
-                            <CoinIcon color="blue" size="xs" />
+                            <span>{{ amountCharged }} ₽</span>
                         </span>
                     </div>
                 </div>
@@ -236,11 +228,6 @@ async function submitDonation() {
                     class="donation-modal__textarea"
                     placeholder="Напишите тёплые слова..."
                 ></textarea>
-            </div>
-
-            <!-- Insufficient funds warning if any -->
-            <div v-if="!hasSufficientBalance && amount > 0" class="donation-modal__balance-warn">
-                Недостаточно средств. <a href="/wallet" class="donation-modal__link">Пополнить баланс</a>
             </div>
 
             <!-- Error message if any -->

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Contracts\PaymentGatewayInterface;
 use App\Enums\OrderStatus;
 use App\Enums\WalletTransactionStatus;
 use App\Enums\WalletTransactionType;
@@ -10,16 +11,17 @@ use App\Events\NewNotification;
 use App\Exceptions\InsufficientFundsException;
 use App\Jobs\ReleaseIdolOrderHoldJob;
 use App\Models\Admin;
+use App\Models\AvatarFrame;
 use App\Models\ContentPack;
 use App\Models\ContentPackPurchase;
 use App\Models\Order;
+use App\Models\PaymentIntent;
 use App\Models\PlatformSetting;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
 use App\Notifications\IdolPayoutReleasedNotification;
 use App\Traits\SafeBroadcast;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -83,7 +85,7 @@ class WalletService
     }
 
     /**
-     * Get the user's wallet or create one if it doesn't exist.
+     * Get the user's wallet (idol earnings ledger & client payment history) or create one if it doesn't exist.
      */
     public function getOrCreateWallet(User $user): Wallet
     {
@@ -97,340 +99,48 @@ class WalletService
     }
 
     /**
-     * Deposit funds into a user's wallet.
+     * Record a direct gateway payment on the customer's transaction history when an order enters Paid.
      */
-    public function deposit(
-        User $user,
-        float $amount,
-        ?string $description = null,
-        ?string $idempotencyKey = null,
-        array $metadata = [],
-        bool $applyFee = true
-    ): WalletTransaction {
-        $amount = round($amount, 2);
-
-        if ($amount <= 0) {
-            throw new \InvalidArgumentException('Сумма пополнения должна быть больше 0');
-        }
-
-        if (method_exists($user, 'isActiveBanned') && $user->isActiveBanned()) {
-            throw new \DomainException('Операция недоступна для заблокированного аккаунта.');
-        }
-
-        $wallet = $this->getOrCreateWallet($user);
-
-        if ($idempotencyKey) {
-            $existing = $this->findExistingIdempotentTransaction($wallet, $idempotencyKey, WalletTransactionType::Deposit, $amount);
-            if ($existing) {
-                return $existing;
-            }
-        }
-
-        try {
-            return DB::transaction(function () use ($user, $amount, $description, $idempotencyKey, $metadata, $applyFee, $wallet) {
-                $lockedWallet = Wallet::where('id', $wallet->id)->lockForUpdate()->first();
-
-                if (! $lockedWallet->is_active) {
-                    throw new \DomainException('Кошелёк деактивирован.');
-                }
-
-                if ($idempotencyKey) {
-                    $existing = $this->findExistingIdempotentTransaction($lockedWallet, $idempotencyKey, WalletTransactionType::Deposit, $amount);
-                    if ($existing) {
-                        return $existing;
-                    }
-                }
-
-                $feePercent = $applyFee
-                    ? (float) PlatformSetting::get('deposit_fee_percent', config('services.payments.deposit_fee_percent', 0.0))
-                    : 0.0;
-                $feeAmount = $this->roundFee($amount, $feePercent);
-                $netAmount = (float) bcsub((string) $amount, (string) $feeAmount, 2);
-
-                if ($feeAmount > 0) {
-                    $metadata = array_merge($metadata, [
-                        'gross_amount' => $amount,
-                        'fee_percent' => $feePercent,
-                        'fee_amount' => $feeAmount,
-                        'net_amount' => $netAmount,
-                    ]);
-                }
-
-                $balanceBefore = $lockedWallet->balance;
-                $balanceAfter = (float) bcadd((string) $balanceBefore, (string) $netAmount, 2);
-
-                $lockedWallet->forceFill(['balance' => $balanceAfter])->save();
-
-                return WalletTransaction::create([
-                    'wallet_id' => $lockedWallet->id,
-                    'user_id' => $user->id,
-                    'type' => WalletTransactionType::Deposit,
-                    'currency' => 'blue',
-                    'amount' => $netAmount,
-                    'balance_before' => $balanceBefore,
-                    'balance_after' => $balanceAfter,
-                    'held_balance_before' => $lockedWallet->held_balance,
-                    'held_balance_after' => $lockedWallet->held_balance,
-                    'status' => WalletTransactionStatus::Completed,
-                    'idempotency_key' => $idempotencyKey,
-                    'description' => $description ?? 'Пополнение',
-                    'metadata' => $metadata,
-                ]);
-            });
-        } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
-            return $this->handleIdempotencyConflict(
-                $e,
-                $wallet,
-                $idempotencyKey,
-                WalletTransactionType::Deposit,
-                $amount
-            );
-        }
-    }
-
-    /**
-     * Check if an order currently has an active escrow hold.
-     */
-    public function hasActiveHold(Order $order): bool
+    public function recordOrderGatewayPayment(Order $order, PaymentIntent $intent): WalletTransaction
     {
-        $latestHoldId = WalletTransaction::where('reference_type', Order::class)
-            ->where('reference_id', $order->id)
-            ->where('type', WalletTransactionType::OrderHold)
-            ->where('status', WalletTransactionStatus::Completed)
-            ->max('id');
-
-        if (! $latestHoldId) {
-            return false;
-        }
-
-        $latestClosingId = WalletTransaction::where('reference_type', Order::class)
-            ->where('reference_id', $order->id)
-            ->whereIn('type', [
-                WalletTransactionType::OrderRefund,
-                WalletTransactionType::OrderPayout,
-                WalletTransactionType::OrderHoldRelease,
-            ])
-            ->max('id');
-
-        if (! $latestClosingId) {
-            return true;
-        }
-
-        return $latestHoldId > $latestClosingId;
-    }
-
-    /**
-     * Hold funds in escrow for an order or operation.
-     */
-    public function hold(
-        User $user,
-        float $amount,
-        Model $reference,
-        ?string $description = null,
-        ?string $idempotencyKey = null,
-        array $metadata = []
-    ): ?WalletTransaction {
-        $amount = round($amount, 2);
-
-        if ($amount <= 0) {
-            return null;
-        }
-
-        if (method_exists($user, 'isActiveBanned') && $user->isActiveBanned()) {
-            throw new \DomainException('Операция недоступна для заблокированного аккаунта.');
-        }
-
-        $wallet = $this->getOrCreateWallet($user);
-
-        if ($reference instanceof Order) {
-            if ($this->hasActiveHold($reference)) {
-                return WalletTransaction::where('wallet_id', $wallet->id)
-                    ->where('reference_type', Order::class)
-                    ->where('reference_id', $reference->getKey())
-                    ->where('type', WalletTransactionType::OrderHold)
-                    ->where('status', WalletTransactionStatus::Completed)
-                    ->latest('id')
-                    ->first();
-            }
-            $existingCount = WalletTransaction::where('reference_type', Order::class)
-                ->where('reference_id', $reference->getKey())
-                ->where('type', WalletTransactionType::OrderHold)
-                ->count();
-            $effectiveIdempotencyKey = $idempotencyKey
-                ? ($existingCount > 0 ? "{$idempotencyKey}_{$existingCount}" : $idempotencyKey)
-                : "order_hold_{$reference->getKey()}".($existingCount > 0 ? "_{$existingCount}" : '');
-        } else {
-            $effectiveIdempotencyKey = $idempotencyKey;
-        }
-
-        if ($effectiveIdempotencyKey) {
-            $existing = $this->findExistingIdempotentTransaction($wallet, $effectiveIdempotencyKey, WalletTransactionType::OrderHold, $amount);
-            if ($existing) {
-                return $existing;
-            }
-        }
-
-        try {
-            return DB::transaction(function () use ($user, $amount, $reference, $description, $effectiveIdempotencyKey, $metadata, $wallet) {
-                if ($reference instanceof Order && $this->hasActiveHold($reference)) {
-                    return WalletTransaction::where('wallet_id', $wallet->id)
-                        ->where('reference_type', Order::class)
-                        ->where('reference_id', $reference->getKey())
-                        ->where('type', WalletTransactionType::OrderHold)
-                        ->where('status', WalletTransactionStatus::Completed)
-                        ->latest('id')
-                        ->first();
-                }
-
-                $lockedWallet = Wallet::where('id', $wallet->id)->lockForUpdate()->first();
-
-                if (! $lockedWallet->is_active) {
-                    throw new \DomainException('Кошелёк деактивирован.');
-                }
-
-                if ($effectiveIdempotencyKey) {
-                    $existing = $this->findExistingIdempotentTransaction($lockedWallet, $effectiveIdempotencyKey, WalletTransactionType::OrderHold, $amount);
-                    if ($existing) {
-                        return $existing;
-                    }
-                }
-
-                if (! $lockedWallet->hasSufficientBalance($amount)) {
-                    throw new InsufficientFundsException(
-                        "Недостаточно средств. Требуется {$amount} руб., доступно {$lockedWallet->balance} руб."
-                    );
-                }
-
-                $balanceBefore = $lockedWallet->balance;
-                $balanceAfter = (float) bcsub((string) $balanceBefore, (string) $amount, 2);
-
-                $heldBefore = $lockedWallet->held_balance;
-                $heldAfter = (float) bcadd((string) $heldBefore, (string) $amount, 2);
-
-                $lockedWallet->forceFill([
-                    'balance' => $balanceAfter,
-                    'held_balance' => $heldAfter,
-                ])->save();
-
-                return WalletTransaction::create([
-                    'wallet_id' => $lockedWallet->id,
-                    'user_id' => $user->id,
-                    'type' => WalletTransactionType::OrderHold,
-                    'amount' => -$amount,
-                    'balance_before' => $balanceBefore,
-                    'balance_after' => $balanceAfter,
-                    'held_balance_before' => $heldBefore,
-                    'held_balance_after' => $heldAfter,
-                    'status' => WalletTransactionStatus::Completed,
-                    'reference_type' => get_class($reference),
-                    'reference_id' => $reference->getKey(),
-                    'idempotency_key' => $effectiveIdempotencyKey,
-                    'description' => $description ?? "Холд средств по заказу #{$reference->getKey()}",
-                    'metadata' => $metadata,
-                ]);
-            });
-        } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
-            return $this->handleIdempotencyConflict(
-                $e,
-                $wallet,
-                $effectiveIdempotencyKey,
-                WalletTransactionType::OrderHold,
-                $amount
-            );
-        }
-    }
-
-    /**
-     * Hold order service price in escrow and charge customer service fee.
-     *
-     * @throws InsufficientFundsException
-     */
-    public function holdOrderWithFee(
-        User $customer,
-        Order $order,
-        float $servicePrice,
-        float $serviceFee,
-        float $feePercent,
-        float $idolFeeCovered = 0.0
-    ): array {
-        $servicePrice = round($servicePrice, 2);
-        $serviceFee = round($serviceFee, 2);
-        $idolFeeCovered = round(max(0.0, $idolFeeCovered), 2);
-        // Замораживаем тело заказа + покрытие комиссий + сервисный сбор в held_balance до Closed (54-ФЗ / 100% возврат при отмене)
-        $holdAmount = (float) bcadd(
-            bcadd((string) $servicePrice, (string) $idolFeeCovered, 2),
-            (string) $serviceFee,
-            2
-        );
-
-        $totalRequired = $holdAmount;
+        $customer = $order->customer;
         $wallet = $this->getOrCreateWallet($customer);
+        $idempotencyKey = "order_gw_pay_{$order->id}_{$intent->id}";
 
-        return DB::transaction(function () use ($customer, $order, $servicePrice, $serviceFee, $feePercent, $idolFeeCovered, $holdAmount, $totalRequired, $wallet) {
-            $lockedWallet = Wallet::where('id', $wallet->id)->lockForUpdate()->first();
+        $existing = WalletTransaction::where('idempotency_key', $idempotencyKey)->first();
+        if ($existing) {
+            return $existing;
+        }
 
-            if (! $lockedWallet->is_active) {
-                throw new \DomainException('Кошелёк деактивирован.');
-            }
-
-            if (! $lockedWallet->hasSufficientBalance($totalRequired)) {
-                throw new InsufficientFundsException(
-                    "Недостаточно средств для оплаты заказа. Требуется: {$totalRequired}, доступно: {$lockedWallet->balance}"
-                );
-            }
-
-            // Hold service price + covered fee + customer service fee in escrow until Closed
-            $holdTx = null;
-            if ($holdAmount > 0) {
-                $balBeforeHold = (float) $lockedWallet->balance;
-                $balAfterHold = (float) bcsub((string) $balBeforeHold, (string) $holdAmount, 2);
-
-                $heldBeforeHold = (float) $lockedWallet->held_balance;
-                $heldAfterHold = (float) bcadd((string) $heldBeforeHold, (string) $holdAmount, 2);
-
-                $lockedWallet->forceFill([
-                    'balance' => $balAfterHold,
-                    'held_balance' => $heldAfterHold,
-                ])->save();
-
-                $desc = $idolFeeCovered > 0
-                    ? "Оплата услуг по заказу #{$order->id} (с покрытием комиссий айдола)"
-                    : "Оплата услуг по заказу #{$order->id}";
-
-                $holdTx = WalletTransaction::create([
-                    'wallet_id' => $lockedWallet->id,
-                    'user_id' => $customer->id,
-                    'type' => WalletTransactionType::OrderHold,
-                    'currency' => 'blue',
-                    'amount' => -$holdAmount,
-                    'balance_before' => $balBeforeHold,
-                    'balance_after' => $balAfterHold,
-                    'held_balance_before' => $heldBeforeHold,
-                    'held_balance_after' => $heldAfterHold,
-                    'status' => WalletTransactionStatus::Completed,
-                    'reference_type' => Order::class,
-                    'reference_id' => $order->id,
-                    'idempotency_key' => "order_hold_{$order->id}",
-                    'description' => $desc,
-                    'metadata' => [
-                        'order_id' => $order->id,
-                        'service_price' => $servicePrice,
-                        'idol_fee_covered' => $idolFeeCovered,
-                        'customer_service_fee' => $serviceFee,
-                        'customer_service_fee_percent' => $feePercent,
-                        'held_amount' => $holdAmount,
-                        'fee_covered_platform' => (bool) $order->fee_covered_platform,
-                        'fee_covered_withdrawal' => (bool) $order->fee_covered_withdrawal,
-                    ],
-                ]);
-            }
-
-            return ['fee_transaction' => null, 'hold_transaction' => $holdTx];
-        });
+        return WalletTransaction::create([
+            'wallet_id' => $wallet->id,
+            'user_id' => $customer->id,
+            'type' => WalletTransactionType::GatewayPayment,
+            'currency' => 'rub',
+            'amount' => -(float) $intent->amount,
+            'balance_before' => 0.00,
+            'balance_after' => 0.00,
+            'held_balance_before' => 0.00,
+            'held_balance_after' => 0.00,
+            'status' => WalletTransactionStatus::Completed,
+            'reference_type' => Order::class,
+            'reference_id' => $order->id,
+            'idempotency_key' => $idempotencyKey,
+            'description' => "Прямая оплата заказа #{$order->id}",
+            'metadata' => [
+                'order_id' => $order->id,
+                'payment_intent_id' => $intent->id,
+                'gateway_operation_id' => $intent->gateway_operation_id,
+                'payment_method' => $intent->payment_method,
+                'service_price' => (float) $intent->service_amount,
+                'customer_service_fee' => (float) $intent->customer_service_fee,
+                'idol_fee_covered' => (float) $intent->idol_fee_covered,
+            ],
+        ]);
     }
 
     /**
-     * Release held escrow funds: deduct from customer's held balance and payout to idol.
+     * Enter 60-minute dispute window upon Order::Completed: credit idol's pink_held_balance and create Pending fees.
      */
     public function releaseHold(Order $order, ?float $platformFeePercent = null): array
     {
@@ -444,34 +154,26 @@ class WalletService
                 return [];
             }
 
-            // Find latest active hold transaction
-            $holdTx = WalletTransaction::where('reference_type', Order::class)
-                ->where('reference_id', $lockedOrder->id)
-                ->where('type', WalletTransactionType::OrderHold)
-                ->where('status', WalletTransactionStatus::Completed)
-                ->latest('id')
-                ->first();
+            $servicePrice = (float) $lockedOrder->total_price;
+            $idolFeeCovered = (float) ($lockedOrder->idol_fee_covered ?? 0.00);
+            $grossAmount = (float) bcadd((string) $servicePrice, (string) $idolFeeCovered, 2);
 
-            if (! $holdTx) {
-                return [];
+            if ($grossAmount <= 0) {
+                return []; // Trial order (0 ₽)
             }
 
-            // Check if already refunded for this hold
             $existingRefund = WalletTransaction::where('reference_type', Order::class)
                 ->where('reference_id', $lockedOrder->id)
                 ->where('type', WalletTransactionType::OrderRefund)
-                ->where('id', '>', $holdTx->id)
                 ->first();
 
             if ($existingRefund) {
-                return []; // Нельзя выплачивать за заказ, по которому оформлен возврат!
+                return [];
             }
 
-            // Check if already paid out for this hold
             $existingPayout = WalletTransaction::where('reference_type', Order::class)
                 ->where('reference_id', $lockedOrder->id)
                 ->where('type', WalletTransactionType::OrderPayout)
-                ->where('id', '>', $holdTx->id)
                 ->where('status', '!=', WalletTransactionStatus::Cancelled)
                 ->first();
 
@@ -479,207 +181,144 @@ class WalletService
                 $existingFee = WalletTransaction::where('reference_type', Order::class)
                     ->where('reference_id', $lockedOrder->id)
                     ->where('type', WalletTransactionType::PlatformFee)
-                    ->where('id', '>', $holdTx->id)
                     ->where('status', '!=', WalletTransactionStatus::Cancelled)
                     ->first();
 
                 return ['payout' => $existingPayout, 'fee' => $existingFee];
             }
 
-            $heldAmount = abs((float) $holdTx->amount);
-            if ($heldAmount <= 0) {
-                return [];
+            if (! $lockedOrder->idol) {
+                throw new \DomainException('Исполнитель заказа не найден.');
             }
 
-            if (! $lockedOrder->customer || ! $lockedOrder->idol) {
-                throw new \DomainException('Заказчик или исполнитель не найден.');
-            }
-
-            $customerWallet = $this->getOrCreateWallet($lockedOrder->customer);
             $idolWallet = $this->getOrCreateWallet($lockedOrder->idol);
+            $lockedIdolWallet = Wallet::where('id', $idolWallet->id)->lockForUpdate()->first();
 
-            // Lock wallets in ascending ID order to prevent deadlock
-            $firstId = min($customerWallet->id, $idolWallet->id);
-            $secondId = max($customerWallet->id, $idolWallet->id);
-
-            $firstLocked = Wallet::where('id', $firstId)->lockForUpdate()->first();
-            $secondLocked = ($firstId !== $secondId)
-                ? Wallet::where('id', $secondId)->lockForUpdate()->first()
-                : $firstLocked;
-
-            $lockedCustWallet = $customerWallet->id === $firstLocked->id ? $firstLocked : $secondLocked;
-            $lockedIdolWallet = $idolWallet->id === $firstLocked->id ? $firstLocked : $secondLocked;
-
-            if (! $lockedCustWallet->is_active || ! $lockedIdolWallet->is_active) {
-                throw new \DomainException('Один из кошельков деактивирован.');
+            if (! $lockedIdolWallet->is_active) {
+                throw new \DomainException('Счёт исполнителя деактивирован.');
             }
-
-            // 1. Release from customer's held_balance
-            $custHeldBefore = $lockedCustWallet->held_balance;
-            $custHeldAfter = max(0.00, (float) bcsub((string) $custHeldBefore, (string) $heldAmount, 2));
-            $lockedCustWallet->forceFill(['held_balance' => $custHeldAfter])->save();
-
-            WalletTransaction::create([
-                'wallet_id' => $lockedCustWallet->id,
-                'user_id' => $lockedOrder->customer_id,
-                'type' => WalletTransactionType::OrderHoldRelease,
-                'currency' => 'blue',
-                'amount' => 0.00,
-                'balance_before' => $lockedCustWallet->balance,
-                'balance_after' => $lockedCustWallet->balance,
-                'held_balance_before' => $custHeldBefore,
-                'held_balance_after' => $custHeldAfter,
-                'status' => WalletTransactionStatus::Completed,
-                'reference_type' => Order::class,
-                'reference_id' => $lockedOrder->id,
-                'idempotency_key' => "order_hold_release_{$lockedOrder->id}_{$holdTx->id}",
-                'description' => "Оплата заказа #{$lockedOrder->id} (списание из заморозки)",
-                'metadata' => [
-                    'order_id' => $lockedOrder->id,
-                    'held_amount' => $heldAmount,
-                ],
-            ]);
-
-            // 2. Calculate fee and payout on service gross (excluding deferred customer_service_fee)
-            $holdMeta = $holdTx->metadata ?? [];
-            $customerServiceFee = (float) ($holdMeta['customer_service_fee'] ?? 0.0);
-            $customerFeePercent = (float) ($holdMeta['customer_service_fee_percent'] ?? $lockedOrder->customer_service_fee_percent ?? 0.0);
-            $serviceGrossAmount = max(0.00, (float) bcsub((string) $heldAmount, (string) $customerServiceFee, 2));
 
             $feePercent = $platformFeePercent ?? (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 5.0));
-            $feeAmount = $this->roundFee($serviceGrossAmount, $feePercent);
-            $netPayout = (float) bcsub((string) $serviceGrossAmount, (string) $feeAmount, 2);
+            $feeAmount = $this->roundFee($grossAmount, $feePercent);
+            $netPayout = (float) bcsub((string) $grossAmount, (string) $feeAmount, 2);
+
+            $pinkBalBefore = (float) $lockedIdolWallet->pink_balance;
+            $pinkHeldBefore = (float) $lockedIdolWallet->pink_held_balance;
+            $pinkHeldAfter = (float) bcadd((string) $pinkHeldBefore, (string) $netPayout, 2);
+
+            $lockedIdolWallet->forceFill([
+                'pink_held_balance' => $pinkHeldAfter,
+            ])->save();
 
             $windowMinutes = (int) PlatformSetting::get('order_dispute_window_minutes', 60);
             $heldUntil = now()->addMinutes($windowMinutes);
-
-            // Record deferred CustomerServiceFee as Pending until Closed
-            if ($customerServiceFee > 0) {
-                $existingCustFee = WalletTransaction::where('idempotency_key', "cust_fee_order_{$lockedOrder->id}")->first();
-                if (! $existingCustFee) {
-                    WalletTransaction::create([
-                        'wallet_id' => $lockedCustWallet->id,
-                        'user_id' => $lockedOrder->customer_id,
-                        'type' => WalletTransactionType::CustomerServiceFee,
-                        'currency' => 'blue',
-                        'amount' => -$customerServiceFee,
-                        'balance_before' => $lockedCustWallet->balance,
-                        'balance_after' => $lockedCustWallet->balance,
-                        'held_balance_before' => $custHeldAfter,
-                        'held_balance_after' => $custHeldAfter,
-                        'status' => WalletTransactionStatus::Pending,
-                        'reference_type' => Order::class,
-                        'reference_id' => $lockedOrder->id,
-                        'idempotency_key' => "cust_fee_order_{$lockedOrder->id}",
-                        'description' => "Сервисный сбор по заказу #{$lockedOrder->id} ({$customerFeePercent}%)",
-                        'metadata' => [
-                            'order_id' => $lockedOrder->id,
-                            'service_price' => (float) ($holdMeta['service_price'] ?? $lockedOrder->total_price),
-                            'fee_percent' => $customerFeePercent,
-                            'fee_amount' => $customerServiceFee,
-                            'held' => true,
-                        ],
-                    ]);
-                }
-            }
-
-            // 3. Credit net payout into idol's pink_held_balance (held during dispute window)
-            $idolPinkBalBefore = (float) $lockedIdolWallet->pink_balance;
-            $idolPinkHeldBefore = (float) $lockedIdolWallet->pink_held_balance;
-            $idolPinkHeldAfter = (float) bcadd((string) $idolPinkHeldBefore, (string) $netPayout, 2);
-
-            $lockedIdolWallet->forceFill(['pink_held_balance' => $idolPinkHeldAfter])->save();
 
             $payoutTx = WalletTransaction::create([
                 'wallet_id' => $lockedIdolWallet->id,
                 'user_id' => $lockedOrder->idol_id,
                 'type' => WalletTransactionType::OrderPayout,
                 'currency' => 'pink',
-                'amount' => $serviceGrossAmount,
-                'balance_before' => $idolPinkBalBefore,
-                'balance_after' => $idolPinkBalBefore,
-                'held_balance_before' => $idolPinkHeldBefore,
-                'held_balance_after' => (float) bcadd((string) $idolPinkHeldBefore, (string) $serviceGrossAmount, 2),
+                'amount' => $grossAmount,
+                'balance_before' => $pinkBalBefore,
+                'balance_after' => $pinkBalBefore,
+                'held_balance_before' => $pinkHeldBefore,
+                'held_balance_after' => $pinkHeldAfter,
                 'status' => WalletTransactionStatus::Pending,
                 'reference_type' => Order::class,
                 'reference_id' => $lockedOrder->id,
-                'idempotency_key' => "order_payout_{$lockedOrder->id}_{$holdTx->id}",
-                'description' => "Оплата за заказ #{$lockedOrder->id} (холд)",
+                'idempotency_key' => "order_payout_{$lockedOrder->id}",
+                'description' => "Оплата за заказ #{$lockedOrder->id} (удержание {$windowMinutes} мин.)",
                 'metadata' => [
                     'order_id' => $lockedOrder->id,
-                    'gross_amount' => $serviceGrossAmount,
+                    'gross_amount' => $grossAmount,
+                    'service_price' => $servicePrice,
+                    'idol_fee_covered' => $idolFeeCovered,
                     'fee_percent' => $feePercent,
                     'fee_amount' => $feeAmount,
                     'net_payout' => $netPayout,
                     'held' => true,
-                    'held_until' => $heldUntil->toISOString(),
+                    'held_until' => $heldUntil->toIso8601String(),
                 ],
             ]);
 
-            $feeTx = null;
-            if ($feeAmount > 0) {
-                $feeTx = WalletTransaction::create([
-                    'wallet_id' => $lockedIdolWallet->id,
-                    'user_id' => $lockedOrder->idol_id,
-                    'type' => WalletTransactionType::PlatformFee,
-                    'currency' => 'pink',
-                    'amount' => -$feeAmount,
-                    'balance_before' => $idolPinkBalBefore,
-                    'balance_after' => $idolPinkBalBefore,
-                    'held_balance_before' => (float) bcadd((string) $idolPinkHeldBefore, (string) $serviceGrossAmount, 2),
-                    'held_balance_after' => $idolPinkHeldAfter,
-                    'status' => WalletTransactionStatus::Pending,
-                    'reference_type' => Order::class,
-                    'reference_id' => $lockedOrder->id,
-                    'idempotency_key' => "platform_fee_{$lockedOrder->id}_{$holdTx->id}",
-                    'description' => "Комиссия по заказу #{$lockedOrder->id}",
-                    'metadata' => [
-                        'order_id' => $lockedOrder->id,
-                        'fee_percent' => $feePercent,
-                        'gross_amount' => $serviceGrossAmount,
-                        'held' => true,
-                    ],
-                ]);
+            $feeTx = WalletTransaction::create([
+                'wallet_id' => $lockedIdolWallet->id,
+                'user_id' => $lockedOrder->idol_id,
+                'type' => WalletTransactionType::PlatformFee,
+                'currency' => 'pink',
+                'amount' => -$feeAmount,
+                'balance_before' => $pinkBalBefore,
+                'balance_after' => $pinkBalBefore,
+                'held_balance_before' => $pinkHeldAfter,
+                'held_balance_after' => $pinkHeldAfter,
+                'status' => WalletTransactionStatus::Pending,
+                'reference_type' => Order::class,
+                'reference_id' => $lockedOrder->id,
+                'idempotency_key' => "order_fee_{$lockedOrder->id}",
+                'description' => "Комиссия платформы ({$feePercent}%) по заказу #{$lockedOrder->id}",
+                'metadata' => [
+                    'order_id' => $lockedOrder->id,
+                    'fee_percent' => $feePercent,
+                    'gross_amount' => $grossAmount,
+                    'held' => true,
+                ],
+            ]);
+
+            $customerFee = (float) ($lockedOrder->customer_service_fee ?? 0.00);
+            if ($customerFee > 0 && $lockedOrder->customer) {
+                $customerWallet = $this->getOrCreateWallet($lockedOrder->customer);
+                WalletTransaction::firstOrCreate(
+                    ['idempotency_key' => "order_cust_fee_{$lockedOrder->id}"],
+                    [
+                        'wallet_id' => $customerWallet->id,
+                        'user_id' => $lockedOrder->customer_id,
+                        'type' => WalletTransactionType::CustomerServiceFee,
+                        'currency' => 'rub',
+                        'amount' => -$customerFee,
+                        'balance_before' => 0.00,
+                        'balance_after' => 0.00,
+                        'held_balance_before' => 0.00,
+                        'held_balance_after' => 0.00,
+                        'status' => WalletTransactionStatus::Pending,
+                        'reference_type' => Order::class,
+                        'reference_id' => $lockedOrder->id,
+                        'description' => "Сервисный сбор по заказу #{$lockedOrder->id}",
+                        'metadata' => [
+                            'order_id' => $lockedOrder->id,
+                            'fee_percent' => (float) ($lockedOrder->customer_service_fee_percent ?? 0.0),
+                            'held' => true,
+                        ],
+                    ]
+                );
             }
 
             DB::afterCommit(function () use ($lockedOrder, $heldUntil) {
                 ReleaseIdolOrderHoldJob::dispatch($lockedOrder)->delay($heldUntil);
             });
 
-            return [
-                'payout' => $payoutTx,
-                'fee' => $feeTx,
-            ];
+            return ['payout' => $payoutTx, 'fee' => $feeTx];
         });
     }
 
     /**
-     * Release held payout funds to the idol's available balance after dispute window expires.
+     * Release held payout funds to the idol's available pink_balance after dispute window expires (Closed).
      */
     public function releaseIdolPayout(Order $order): ?WalletTransaction
     {
         return DB::transaction(function () use ($order) {
             $lockedOrder = Order::where('id', $order->id)->lockForUpdate()->first();
-            if (! $lockedOrder) {
+            if (! $lockedOrder || $lockedOrder->status !== OrderStatus::Completed) {
                 return null;
             }
 
-            // Must be completed
-            if ($lockedOrder->status !== OrderStatus::Completed) {
-                return null;
-            }
-
-            // Idempotency: already released
             if ($lockedOrder->payout_released_at !== null) {
                 return null;
             }
 
-            // Cannot release if there is an open dispute
             if ($lockedOrder->disputes()->where('status', 'open')->exists()) {
                 return null;
             }
 
-            // Выплата заморожена до конца окна спора: клиент должен иметь возможность оспорить заказ всё окно целиком.
             if (! $lockedOrder->completed_at) {
                 return null;
             }
@@ -690,7 +329,6 @@ class WalletService
                 return null;
             }
 
-            // Find the pending payout transaction
             $payoutTx = WalletTransaction::where('reference_type', Order::class)
                 ->where('reference_id', $lockedOrder->id)
                 ->where('type', WalletTransactionType::OrderPayout)
@@ -715,7 +353,6 @@ class WalletService
             }
 
             if (! $lockedOrder->idol) {
-                Log::warning("Idol user missing for order #{$lockedOrder->id}; locking payout release");
                 $lockedOrder->forceFill(['payout_released_at' => now()])->save();
 
                 return null;
@@ -725,7 +362,6 @@ class WalletService
             $lockedIdolWallet = Wallet::where('id', $idolWallet->id)->lockForUpdate()->first();
 
             if (! $lockedIdolWallet->is_active) {
-                Log::warning("Idol wallet #{$lockedIdolWallet->id} is deactivated; locking payout release for order #{$lockedOrder->id}");
                 $lockedOrder->forceFill(['payout_released_at' => now()])->save();
 
                 return null;
@@ -744,7 +380,6 @@ class WalletService
             $payoutMeta['held'] = false;
             $payoutMeta['released_at'] = now()->toISOString();
 
-            // If there's a pending platform fee transaction for this order, complete it as well
             $feeTx = WalletTransaction::where('reference_type', Order::class)
                 ->where('reference_id', $lockedOrder->id)
                 ->where('type', WalletTransactionType::PlatformFee)
@@ -780,7 +415,6 @@ class WalletService
                 ]);
             }
 
-            // Recognize deferred CustomerServiceFee at Closed (54-FZ / КУДиР)
             $custFeeTx = WalletTransaction::where('reference_type', Order::class)
                 ->where('reference_id', $lockedOrder->id)
                 ->where('type', WalletTransactionType::CustomerServiceFee)
@@ -797,6 +431,18 @@ class WalletService
                 ]);
             }
 
+            $intent = PaymentIntent::where('payable_type', PaymentIntent::TYPE_ORDER)
+                ->where('payable_id', $lockedOrder->id)
+                ->where('status', PaymentIntent::STATUS_HELD_SAFE_DEAL)
+                ->first();
+
+            if ($intent) {
+                $intent->update([
+                    'status' => PaymentIntent::STATUS_SETTLED,
+                    'settled_at' => now(),
+                ]);
+            }
+
             $lockedOrder->forceFill([
                 'payout_released_at' => now(),
                 'status' => OrderStatus::Closed,
@@ -810,35 +456,46 @@ class WalletService
                 'Автоматическое закрытие сделки по истечении 60 минут (ст. 720 ГК РФ)'
             );
 
-            DB::afterCommit(function () use ($lockedOrder, $netPayout, $grossAmount) {
+            $customerFeeAmt = (float) ($lockedOrder->customer_service_fee ?? 0.0);
+            $platformReward = (float) bcadd((string) $feeAmount, (string) $customerFeeAmt, 2);
+
+            DB::afterCommit(function () use ($lockedOrder, $netPayout, $grossAmount, $intent, $platformReward) {
                 try {
                     $lockedOrder->idol?->notify(new IdolPayoutReleasedNotification($lockedOrder, $netPayout));
                     $this->safeBroadcast(new NewNotification('private', $lockedOrder->idol_id));
 
-                    // Автофискализация чека самозанятого по 422-ФЗ в ФНС («Мой налог») + проверка статуса НПД
+                    $gateway = app(PaymentGatewayInterface::class);
+
+                    if ($intent) {
+                        try {
+                            $gateway->closeSafeDealSplit($intent, $netPayout, $platformReward);
+                        } catch (\Throwable $splitEx) {
+                            Log::warning("Safe Deal split call failed for order #{$lockedOrder->id}: {$splitEx->getMessage()}");
+                        }
+                    }
+
                     if ($lockedOrder->idol?->isSelfEmployedVerified() && $lockedOrder->idol->inn) {
                         try {
-                            $gateway = app(\App\Contracts\PaymentGatewayInterface::class);
                             $npdActive = app(TaxStatusGuardService::class)->verifyAndSyncBeforeOperation($lockedOrder->idol, $gateway);
 
                             if ($npdActive) {
                                 $receipt = $gateway->registerSelfEmployedReceipt(
-                                    $lockedOrder->idol->inn,
-                                    $grossAmount,
-                                    "Оказание услуг по заказу #{$lockedOrder->id}",
-                                    $lockedOrder->customer?->email,
-                                    "order_{$lockedOrder->id}"
+                                    inn: $lockedOrder->idol->inn,
+                                    amount: (float) ($grossAmount ?: $lockedOrder->total_price),
+                                    serviceName: "Услуга по заказу #{$lockedOrder->id}",
+                                    clientContact: $lockedOrder->customer?->email,
+                                    operationId: "order_{$lockedOrder->id}"
                                 );
-                                Log::channel('payments')->info("Registered 422-FZ receipt for order #{$lockedOrder->id}", $receipt);
-                            } else {
-                                Log::channel('payments')->warning("Skipped 422-FZ receipt for order #{$lockedOrder->id}: idol #{$lockedOrder->idol_id} lost NPD status or exceeded 2.4M limit");
+                                if (! empty($receipt['receipt_url'])) {
+                                    $lockedOrder->forceFill(['npd_receipt_url' => $receipt['receipt_url']])->save();
+                                }
                             }
-                        } catch (\Throwable $e) {
-                            Log::channel('payments')->error("Failed to register 422-FZ receipt for order #{$lockedOrder->id}: {$e->getMessage()}");
+                        } catch (\Throwable $npdEx) {
+                            Log::warning("422-FZ receipt registration skipped/failed for order #{$lockedOrder->id}: {$npdEx->getMessage()}");
                         }
                     }
                 } catch (\Throwable $e) {
-                    Log::warning("Failed to dispatch IdolPayoutReleasedNotification for order #{$lockedOrder->id}: {$e->getMessage()}");
+                    Log::warning("Failed post-release actions for order #{$lockedOrder->id}: {$e->getMessage()}");
                 }
             });
 
@@ -847,249 +504,22 @@ class WalletService
     }
 
     /**
-     * Refund held funds back to the customer's available balance upon cancellation/refund.
+     * Direct refund to customer's original card/SBP via PaymentGatewayInterface before Closed.
      */
     public function refundHold(Order $order, ?string $reason = null): ?WalletTransaction
     {
-        try {
-            return DB::transaction(function () use ($order, $reason) {
-                $lockedOrder = Order::where('id', $order->id)->lockForUpdate()->first();
-                if (! $lockedOrder) {
-                    return null;
-                }
+        return DB::transaction(function () use ($order, $reason) {
+            $lockedOrder = Order::where('id', $order->id)->lockForUpdate()->first();
+            if (! $lockedOrder) {
+                return null;
+            }
 
-                // Find latest active hold transaction
-                $latestHold = WalletTransaction::where('reference_type', Order::class)
-                    ->where('reference_id', $lockedOrder->id)
-                    ->where('type', WalletTransactionType::OrderHold)
-                    ->where('status', WalletTransactionStatus::Completed)
-                    ->latest('id')
-                    ->first();
+            if ($lockedOrder->payout_released_at !== null) {
+                throw new \DomainException('Сделка по заказу уже закрыта (ст. 720 ГК РФ), возврат средств невозможен.');
+            }
 
-                if (! $latestHold) {
-                    return null;
-                }
-
-                // Check if already refunded for this hold
-                $latestRefund = WalletTransaction::where('reference_type', Order::class)
-                    ->where('reference_id', $lockedOrder->id)
-                    ->where('type', WalletTransactionType::OrderRefund)
-                    ->latest('id')
-                    ->first();
-
-                if ($latestRefund && $latestRefund->id > $latestHold->id) {
-                    return $latestRefund;
-                }
-
-                $heldAmount = abs((float) $latestHold->amount);
-                if ($heldAmount <= 0) {
-                    return null;
-                }
-
-                // Инвариант (AGENTS.md §3.3): клиенту возвращается 100% стоимости услуг из холда.
-                $netRefund = $heldAmount;
-
-                $refundMetadata = [
-                    'order_id' => $lockedOrder->id,
-                    'reason' => $reason,
-                    'gross_amount' => $heldAmount,
-                    'net_refund' => $netRefund,
-                ];
-
-                // Check if payout occurred for this hold
-                $payoutTx = WalletTransaction::where('reference_type', Order::class)
-                    ->where('reference_id', $lockedOrder->id)
-                    ->where('type', WalletTransactionType::OrderPayout)
-                    ->where('id', '>', $latestHold->id)
-                    ->latest('id')
-                    ->first();
-
-                if (! $lockedOrder->customer) {
-                    throw new \DomainException('Клиент заказа не найден.');
-                }
-
-                $customerWallet = $this->getOrCreateWallet($lockedOrder->customer);
-
-                if ($payoutTx && $payoutTx->status !== WalletTransactionStatus::Cancelled) {
-                    // Completed order refund: claw back funds from idol, return funds to customer
-                    if (! $lockedOrder->idol) {
-                        throw new \DomainException('Айдол заказа не найден.');
-                    }
-
-                    $idolWallet = $this->getOrCreateWallet($lockedOrder->idol);
-
-                    // Lock wallets in ascending ID order to avoid deadlocks
-                    $firstId = min($customerWallet->id, $idolWallet->id);
-                    $secondId = max($customerWallet->id, $idolWallet->id);
-
-                    $firstLocked = Wallet::where('id', $firstId)->lockForUpdate()->first();
-                    $secondLocked = ($firstId !== $secondId)
-                        ? Wallet::where('id', $secondId)->lockForUpdate()->first()
-                        : $firstLocked;
-
-                    $lockedCustomerWallet = $customerWallet->id === $firstLocked->id ? $firstLocked : $secondLocked;
-                    $lockedIdolWallet = $idolWallet->id === $firstLocked->id ? $firstLocked : $secondLocked;
-
-                    if (! $lockedCustomerWallet->is_active) {
-                        throw new \DomainException('Кошелёк клиента деактивирован.');
-                    }
-
-                    $feeTx = WalletTransaction::where('reference_type', Order::class)
-                        ->where('reference_id', $lockedOrder->id)
-                        ->where('type', WalletTransactionType::PlatformFee)
-                        ->where('id', '>', $latestHold->id)
-                        ->first();
-
-                    $grossAmount = $heldAmount;
-                    $payoutMeta = $payoutTx->metadata ?? [];
-                    $feeAmount = $feeTx ? abs((float) $feeTx->amount) : (float) ($payoutMeta['fee_amount'] ?? 0.0);
-                    $netIdolDeduction = (float) ($payoutMeta['net_payout'] ?? bcsub((string) $grossAmount, (string) $feeAmount, 2));
-
-                    $isStillHeld = ($payoutTx->status === WalletTransactionStatus::Pending);
-
-                    $idolPinkBalBefore = (float) $lockedIdolWallet->pink_balance;
-                    $idolPinkHeldBefore = (float) $lockedIdolWallet->pink_held_balance;
-
-                    if ($isStillHeld) {
-                        // Payout is still in pink_held_balance: deduct from pink_held_balance!
-                        $idolPinkHeldAfter = max(0.00, (float) bcsub((string) $idolPinkHeldBefore, (string) $netIdolDeduction, 2));
-                        $idolPinkBalAfter = $idolPinkBalBefore;
-                        $lockedIdolWallet->forceFill(['pink_held_balance' => $idolPinkHeldAfter])->save();
-
-                        // Cancel the pending payout transaction
-                        $payoutTxMeta = $payoutTx->metadata ?? [];
-                        $payoutTxMeta['refunded'] = true;
-                        $payoutTxMeta['held'] = false;
-                        $payoutTx->update([
-                            'status' => WalletTransactionStatus::Cancelled,
-                            'metadata' => $payoutTxMeta,
-                        ]);
-
-                        // Also cancel the pending fee transaction
-                        if ($feeTx) {
-                            $feeMeta = $feeTx->metadata ?? [];
-                            $feeMeta['refunded'] = true;
-                            $feeMeta['held'] = false;
-                            $feeTx->update([
-                                'status' => WalletTransactionStatus::Cancelled,
-                                'metadata' => $feeMeta,
-                            ]);
-                        }
-
-                        // Cancel deferred CustomerServiceFee if pending
-                        $custFeeTx = WalletTransaction::where('reference_type', Order::class)
-                            ->where('reference_id', $lockedOrder->id)
-                            ->where('type', WalletTransactionType::CustomerServiceFee)
-                            ->where('status', WalletTransactionStatus::Pending)
-                            ->first();
-                        if ($custFeeTx) {
-                            $custFeeMeta = $custFeeTx->metadata ?? [];
-                            $custFeeMeta['refunded'] = true;
-                            $custFeeMeta['held'] = false;
-                            $custFeeTx->update([
-                                'status' => WalletTransactionStatus::Cancelled,
-                                'metadata' => $custFeeMeta,
-                            ]);
-                        }
-
-                        // Record completed ledger entry for idol held balance cancellation
-                        WalletTransaction::create([
-                            'wallet_id' => $lockedIdolWallet->id,
-                            'user_id' => $lockedOrder->idol_id,
-                            'type' => WalletTransactionType::OrderHoldCancelled,
-                            'currency' => 'pink',
-                            'amount' => 0.00,
-                            'balance_before' => $idolPinkBalBefore,
-                            'balance_after' => $idolPinkBalAfter,
-                            'held_balance_before' => $idolPinkHeldBefore,
-                            'held_balance_after' => $idolPinkHeldAfter,
-                            'status' => WalletTransactionStatus::Completed,
-                            'reference_type' => Order::class,
-                            'reference_id' => $lockedOrder->id,
-                            'idempotency_key' => "order_hold_cancelled_{$lockedOrder->id}_{$latestHold->id}",
-                            'description' => "Отмена холда по спору заказа #{$lockedOrder->id}",
-                            'metadata' => [
-                                'order_id' => $lockedOrder->id,
-                                'held_amount' => $netIdolDeduction,
-                                'gross_amount' => $grossAmount,
-                                'fee_amount' => $feeAmount,
-                                'from_held' => true,
-                                'reason' => $reason,
-                            ],
-                        ]);
-                    } else {
-                        // Сделка уже закрыта по ст. 720 ГК РФ, средства переведены исполнителю.
-                        // Овердрафты запрещены. Возврат через платформу после закрытия невозможен.
-                        throw new \DomainException('Сделка по заказу уже закрыта (ст. 720 ГК РФ). Возврат средств через платформу невозможен.');
-                    }
-
-                    // Refund customer
-                    $custBalBefore = $lockedCustomerWallet->balance;
-                    $custBalAfter = (float) bcadd((string) $custBalBefore, (string) $netRefund, 2);
-                    $lockedCustomerWallet->forceFill(['balance' => $custBalAfter])->save();
-
-                    $lockedOrder->forceFill(['payout_released_at' => null])->save();
-
-                    return WalletTransaction::create([
-                        'wallet_id' => $lockedCustomerWallet->id,
-                        'user_id' => $lockedOrder->customer_id,
-                        'type' => WalletTransactionType::OrderRefund,
-                        'currency' => 'blue',
-                        'amount' => $netRefund,
-                        'balance_before' => $custBalBefore,
-                        'balance_after' => $custBalAfter,
-                        'held_balance_before' => $lockedCustomerWallet->held_balance,
-                        'held_balance_after' => $lockedCustomerWallet->held_balance,
-                        'status' => WalletTransactionStatus::Completed,
-                        'reference_type' => Order::class,
-                        'reference_id' => $lockedOrder->id,
-                        'idempotency_key' => "order_refund_{$lockedOrder->id}_{$latestHold->id}",
-                        'description' => "Возврат средств по заказу #{$lockedOrder->id}".($reason ? ": {$reason}" : ''),
-                        'metadata' => array_merge($refundMetadata, [
-                            'from_completed' => true,
-                        ]),
-                    ]);
-                }
-
-                // Normal uncompleted order hold refund
-                $lockedWallet = Wallet::where('id', $customerWallet->id)->lockForUpdate()->first();
-
-                if (! $lockedWallet->is_active) {
-                    throw new \DomainException('Кошелёк деактивирован.');
-                }
-
-                $balBefore = $lockedWallet->balance;
-                $heldBefore = $lockedWallet->held_balance;
-
-                $heldAfter = max(0.00, (float) bcsub((string) $heldBefore, (string) $heldAmount, 2));
-                $balAfter = (float) bcadd((string) $balBefore, (string) $netRefund, 2);
-
-                $lockedWallet->forceFill([
-                    'balance' => $balAfter,
-                    'held_balance' => $heldAfter,
-                ])->save();
-
-                return WalletTransaction::create([
-                    'wallet_id' => $lockedWallet->id,
-                    'user_id' => $lockedOrder->customer_id,
-                    'type' => WalletTransactionType::OrderRefund,
-                    'currency' => 'blue',
-                    'amount' => $netRefund,
-                    'balance_before' => $balBefore,
-                    'balance_after' => $balAfter,
-                    'held_balance_before' => $heldBefore,
-                    'held_balance_after' => $heldAfter,
-                    'status' => WalletTransactionStatus::Completed,
-                    'reference_type' => Order::class,
-                    'reference_id' => $lockedOrder->id,
-                    'idempotency_key' => "order_refund_{$lockedOrder->id}_{$latestHold->id}",
-                    'description' => "Возврат средств по заказу #{$lockedOrder->id}".($reason ? ": {$reason}" : ''),
-                    'metadata' => $refundMetadata,
-                ]);
-            });
-        } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
             $existingRefund = WalletTransaction::where('reference_type', Order::class)
-                ->where('reference_id', $order->id)
+                ->where('reference_id', $lockedOrder->id)
                 ->where('type', WalletTransactionType::OrderRefund)
                 ->latest('id')
                 ->first();
@@ -1098,231 +528,311 @@ class WalletService
                 return $existingRefund;
             }
 
-            throw $e;
-        }
-    }
+            $intent = PaymentIntent::where('payable_type', PaymentIntent::TYPE_ORDER)
+                ->where('payable_id', $lockedOrder->id)
+                ->whereIn('status', [PaymentIntent::STATUS_HELD_SAFE_DEAL, PaymentIntent::STATUS_PAID])
+                ->lockForUpdate()
+                ->first();
 
-    /**
-     * Purchase a content pack with wallet transactions or mock mode.
-     */
-    public function purchaseContentPack(
-        User $buyer,
-        ContentPack $pack,
-        ?float $platformFeePercent = null,
-        bool $feeCoveredPlatform = false,
-        bool $feeCoveredWithdrawal = false
-    ): ContentPackPurchase {
-        if ($buyer->id === $pack->user_id) {
-            throw new \DomainException('Нельзя покупать собственный контент-пак');
-        }
-
-        if (method_exists($buyer, 'isActiveBanned') && $buyer->isActiveBanned()) {
-            throw new \DomainException('Операция недоступна для заблокированного аккаунта.');
-        }
-
-        if (! $pack->user) {
-            throw new \DomainException('Автор контент-пака недоступен.');
-        }
-
-        if ($pack->user && method_exists($pack->user, 'trashed') && $pack->user->trashed()) {
-            throw new \DomainException('Автор контент-пака недоступен.');
-        }
-
-        if (method_exists($pack->user, 'isActiveBanned') && $pack->user->isActiveBanned()) {
-            throw new \DomainException('Автор контент-пака заблокирован.');
-        }
-
-        if ($pack->status !== 'published') {
-            throw new \DomainException('Контент-пак недоступен для покупки.');
-        }
-
-        if ($platformFeePercent !== null && ($platformFeePercent < 0 || $platformFeePercent > 100)) {
-            throw new \InvalidArgumentException('Процент комиссии платформы должен быть в диапазоне от 0 до 100.');
-        }
-
-        $isMock = app()->environment('local', 'testing') || (config('services.payments.mock_purchases', false) && ! app()->environment('production'));
-        $price = (float) ($pack->price ?? 0);
-
-        if ($price > 0) {
-            app(TaxStatusGuardService::class)->ensureIdolCanEarn($pack->user);
-        }
-
-        try {
-            return DB::transaction(function () use ($buyer, $pack, $price, $isMock, $platformFeePercent, $feeCoveredPlatform, $feeCoveredWithdrawal) {
-                $alreadyPurchased = ContentPackPurchase::where('content_pack_id', $pack->id)
-                    ->where('user_id', $buyer->id)
-                    ->lockForUpdate()
-                    ->exists();
-                if ($alreadyPurchased) {
-                    throw new \DomainException('Контент-пак уже приобретён.');
-                }
-
-                $amountCharged = $price;
-                if ($price > 0) {
-                    $coverage = $this->calculateFeeCoverage($price, $feeCoveredPlatform, $feeCoveredWithdrawal, $platformFeePercent);
-                    $amountCharged = $coverage['amount_charged'];
-                    $feePercent = $coverage['platform_fee_percent'];
-                    $feeAmount = $coverage['platform_fee'];
-                    $netPayout = $coverage['net_payout'];
-
-                    $seller = $pack->user;
-                    $buyerWallet = $this->getOrCreateWallet($buyer);
-
-                    if ($isMock && ! $buyerWallet->hasSufficientBalance($amountCharged)) {
-                        $needed = (float) bcsub((string) $amountCharged, (string) $buyerWallet->balance, 2);
-                        $this->deposit($buyer, $needed, 'Тестовое пополнение для покупки пака', null, [], false);
-                        $buyerWallet->refresh();
-                    }
-
-                    $sellerWallet = $this->getOrCreateWallet($seller);
-
-                    // Lock wallets in ascending ID order to avoid deadlocks
-                    $firstId = min($buyerWallet->id, $sellerWallet->id);
-                    $secondId = max($buyerWallet->id, $sellerWallet->id);
-
-                    $firstLocked = Wallet::where('id', $firstId)->lockForUpdate()->first();
-                    $secondLocked = ($firstId !== $secondId)
-                        ? Wallet::where('id', $secondId)->lockForUpdate()->first()
-                        : $firstLocked;
-
-                    $lockedBuyerWallet = $buyerWallet->id === $firstLocked->id ? $firstLocked : $secondLocked;
-                    $lockedSellerWallet = $sellerWallet->id === $firstLocked->id ? $firstLocked : $secondLocked;
-
-                    if (! $lockedBuyerWallet->is_active || ! $lockedSellerWallet->is_active) {
-                        throw new \DomainException('Один из кошельков деактивирован.');
-                    }
-
-                    if (! $lockedBuyerWallet->hasSufficientBalance($amountCharged)) {
-                        throw new InsufficientFundsException(
-                            "Недостаточно средств для покупки пака ({$amountCharged} руб.)"
-                        );
-                    }
-
-                    // 1. Deduct from buyer
-                    $buyerBalBefore = $lockedBuyerWallet->balance;
-                    $buyerBalAfter = (float) bcsub((string) $buyerBalBefore, (string) $amountCharged, 2);
-                    $lockedBuyerWallet->forceFill(['balance' => $buyerBalAfter])->save();
-
-                    $buyerTx = WalletTransaction::create([
-                        'wallet_id' => $lockedBuyerWallet->id,
-                        'user_id' => $buyer->id,
-                        'type' => WalletTransactionType::PackPurchase,
-                        'currency' => 'blue',
-                        'amount' => -$amountCharged,
-                        'balance_before' => $buyerBalBefore,
-                        'balance_after' => $buyerBalAfter,
-                        'held_balance_before' => $lockedBuyerWallet->held_balance,
-                        'held_balance_after' => $lockedBuyerWallet->held_balance,
-                        'status' => WalletTransactionStatus::Completed,
-                        'reference_type' => ContentPack::class,
-                        'reference_id' => $pack->id,
-                        'idempotency_key' => "pack_purchase_{$buyer->id}_{$pack->id}",
-                        'description' => "Покупка контент-пака «{$pack->title}»",
-                        'metadata' => [
-                            'pack_id' => $pack->id,
-                            'price' => $price,
-                            'amount_charged' => $amountCharged,
-                            'fee_covered_platform' => $feeCoveredPlatform,
-                            'fee_covered_withdrawal' => $feeCoveredWithdrawal,
-                        ],
-                    ]);
-
-                    // 2. Credit seller idol gross in pink coins, then deduct fee
-                    $sellerPinkBalBefore = (float) $lockedSellerWallet->pink_balance;
-                    $sellerPinkBalAfterGross = (float) bcadd((string) $sellerPinkBalBefore, (string) $amountCharged, 2);
-
-                    WalletTransaction::create([
-                        'wallet_id' => $lockedSellerWallet->id,
-                        'user_id' => $seller->id,
-                        'type' => WalletTransactionType::PackSale,
-                        'currency' => 'pink',
-                        'amount' => $amountCharged,
-                        'balance_before' => $sellerPinkBalBefore,
-                        'balance_after' => $sellerPinkBalAfterGross,
-                        'held_balance_before' => (float) $lockedSellerWallet->pink_held_balance,
-                        'held_balance_after' => (float) $lockedSellerWallet->pink_held_balance,
-                        'status' => WalletTransactionStatus::Completed,
-                        'reference_type' => ContentPack::class,
-                        'reference_id' => $pack->id,
-                        'idempotency_key' => "pack_sale_{$buyer->id}_{$pack->id}",
-                        'description' => "Продажа контент-пака «{$pack->title}»",
-                        'metadata' => [
-                            'pack_id' => $pack->id,
-                            'buyer_id' => $buyer->id,
-                            'price' => $price,
-                            'gross_amount' => $amountCharged,
-                            'fee_percent' => $feePercent,
-                            'fee_amount' => $feeAmount,
-                            'net_payout' => $netPayout,
-                            'fee_covered_platform' => $feeCoveredPlatform,
-                            'fee_covered_withdrawal' => $feeCoveredWithdrawal,
-                        ],
-                    ]);
-
-                    if ($feeAmount > 0) {
-                        $sellerPinkBalAfterFee = (float) bcsub((string) $sellerPinkBalAfterGross, (string) $feeAmount, 2);
-                        $lockedSellerWallet->forceFill(['pink_balance' => $sellerPinkBalAfterFee])->save();
-
-                        WalletTransaction::create([
-                            'wallet_id' => $lockedSellerWallet->id,
-                            'user_id' => $seller->id,
-                            'type' => WalletTransactionType::PlatformFee,
-                            'currency' => 'pink',
-                            'amount' => -$feeAmount,
-                            'balance_before' => $sellerPinkBalAfterGross,
-                            'balance_after' => $sellerPinkBalAfterFee,
-                            'held_balance_before' => (float) $lockedSellerWallet->pink_held_balance,
-                            'held_balance_after' => (float) $lockedSellerWallet->pink_held_balance,
-                            'status' => WalletTransactionStatus::Completed,
-                            'reference_type' => ContentPack::class,
-                            'reference_id' => $pack->id,
-                            'idempotency_key' => "pack_fee_{$buyer->id}_{$pack->id}",
-                            'description' => "Комиссия за контент-пак «{$pack->title}»",
-                            'metadata' => [
-                                'pack_id' => $pack->id,
-                                'fee_percent' => $feePercent,
-                                'fee_covered_platform' => $feeCoveredPlatform,
-                                'fee_covered_withdrawal' => $feeCoveredWithdrawal,
-                            ],
-                        ]);
-                    } else {
-                        $lockedSellerWallet->forceFill(['pink_balance' => $sellerPinkBalAfterGross])->save();
-                    }
-                }
-
-                $purchase = ContentPackPurchase::firstOrCreate(
-                    [
-                        'content_pack_id' => $pack->id,
-                        'user_id' => $buyer->id,
-                    ],
-                    [
-                        'price_paid' => $price,
-                        'amount_charged' => $amountCharged,
-                        'fee_covered_platform' => $feeCoveredPlatform,
-                        'fee_covered_withdrawal' => $feeCoveredWithdrawal,
-                        'purchased_at' => now(),
-                    ]
+            $refundAmount = $intent
+                ? (float) $intent->amount
+                : (float) bcadd(
+                    bcadd((string) $lockedOrder->total_price, (string) ($lockedOrder->idol_fee_covered ?? 0.0), 2),
+                    (string) ($lockedOrder->customer_service_fee ?? 0.0),
+                    2
                 );
 
-                if ($purchase->wasRecentlyCreated) {
-                    DB::afterCommit(fn () => ContentPackPurchasedEvent::dispatch($purchase));
+            if ($refundAmount <= 0) {
+                return null;
+            }
+
+            // Cancel any pending idol hold & platform/service fees
+            $payoutTx = WalletTransaction::where('reference_type', Order::class)
+                ->where('reference_id', $lockedOrder->id)
+                ->where('type', WalletTransactionType::OrderPayout)
+                ->where('status', WalletTransactionStatus::Pending)
+                ->first();
+
+            if ($payoutTx && $lockedOrder->idol) {
+                $idolWallet = Wallet::where('user_id', $lockedOrder->idol_id)->lockForUpdate()->first();
+                if ($idolWallet) {
+                    $heldDeduct = (float) ($payoutTx->metadata['net_payout'] ?? abs((float) $payoutTx->amount));
+                    $idolWallet->forceFill([
+                        'pink_held_balance' => max(0.00, (float) bcsub((string) $idolWallet->pink_held_balance, (string) $heldDeduct, 2)),
+                    ])->save();
                 }
 
-                return $purchase;
-            });
-        } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
-            $existing = ContentPackPurchase::where('content_pack_id', $pack->id)
-                ->where('user_id', $buyer->id)
-                ->first();
-            if ($existing) {
-                return $existing;
+                $payoutTx->update([
+                    'status' => WalletTransactionStatus::Cancelled,
+                    'metadata' => array_merge($payoutTx->metadata ?? [], ['cancelled_reason' => $reason]),
+                ]);
             }
-            throw new \DomainException('Контент-пак уже приобретён.');
-        }
+
+            WalletTransaction::where('reference_type', Order::class)
+                ->where('reference_id', $lockedOrder->id)
+                ->whereIn('type', [WalletTransactionType::PlatformFee, WalletTransactionType::CustomerServiceFee])
+                ->where('status', WalletTransactionStatus::Pending)
+                ->update(['status' => WalletTransactionStatus::Cancelled]);
+
+            if ($intent) {
+                try {
+                    app(PaymentGatewayInterface::class)->refundPayment(
+                        $intent->gateway_operation_id,
+                        $refundAmount,
+                        $reason ?? "Возврат по заказу #{$lockedOrder->id}",
+                        $intent->payment_method === 'card'
+                    );
+                } catch (\Throwable $e) {
+                    Log::error("Gateway refund failed for order #{$lockedOrder->id}: {$e->getMessage()}");
+                }
+
+                $intent->update([
+                    'status' => PaymentIntent::STATUS_REFUNDED,
+                    'refunded_at' => now(),
+                ]);
+            }
+
+            if (! $lockedOrder->customer) {
+                return null;
+            }
+
+            $customerWallet = $this->getOrCreateWallet($lockedOrder->customer);
+
+            return WalletTransaction::create([
+                'wallet_id' => $customerWallet->id,
+                'user_id' => $lockedOrder->customer_id,
+                'type' => WalletTransactionType::OrderRefund,
+                'currency' => 'rub',
+                'amount' => $refundAmount,
+                'balance_before' => 0.00,
+                'balance_after' => 0.00,
+                'held_balance_before' => 0.00,
+                'held_balance_after' => 0.00,
+                'status' => WalletTransactionStatus::Completed,
+                'reference_type' => Order::class,
+                'reference_id' => $lockedOrder->id,
+                'idempotency_key' => "order_refund_{$lockedOrder->id}",
+                'description' => "Прямой возврат на карту/СБП по заказу #{$lockedOrder->id}",
+                'metadata' => [
+                    'order_id' => $lockedOrder->id,
+                    'reason' => $reason,
+                    'net_refund' => $refundAmount,
+                    'gateway_operation_id' => $intent?->gateway_operation_id,
+                ],
+            ]);
+        });
     }
 
     /**
-     * Withdraw funds from an idol's available wallet balance.
+     * Settle content pack purchase after PayAnyWay webhook confirmation (instant split to idol pink_balance).
+     */
+    public function settleContentPackIntent(PaymentIntent $intent, string $paymentMethod = 'sbp'): void
+    {
+        $packIds = (array) ($intent->payload['pack_ids'] ?? ($intent->payable_id ? [$intent->payable_id] : []));
+        if ($packIds === []) {
+            return;
+        }
+
+        $buyer = User::find($intent->user_id);
+        $seller = User::find($intent->idol_id);
+        if (! $buyer || ! $seller) {
+            return;
+        }
+
+        $feeCoveredPlatform = (bool) ($intent->payload['fee_covered_platform'] ?? false);
+        $feeCoveredWithdrawal = (bool) ($intent->payload['fee_covered_withdrawal'] ?? false);
+        $platformFeePercent = (float) ($intent->payload['platform_fee_percent'] ?? PlatformSetting::get('platform_fee_percent', 5.0));
+
+        $packs = ContentPack::whereIn('id', $packIds)->orderBy('id')->get();
+        $buyerWallet = $this->getOrCreateWallet($buyer);
+        $sellerWallet = $this->getOrCreateWallet($seller);
+        $lockedSellerWallet = Wallet::where('id', $sellerWallet->id)->lockForUpdate()->first();
+
+        $createdPurchases = [];
+
+        foreach ($packs as $pack) {
+            $already = ContentPackPurchase::where('content_pack_id', $pack->id)
+                ->where('user_id', $buyer->id)
+                ->exists();
+            if ($already) {
+                continue;
+            }
+
+            $price = (float) ($pack->price ?? 0);
+            $coverage = $this->calculateFeeCoverage($price, $feeCoveredPlatform, $feeCoveredWithdrawal, $platformFeePercent);
+            $amountCharged = $coverage['amount_charged'];
+            $feeAmount = $coverage['platform_fee'];
+            $netPayout = $coverage['net_payout'];
+
+            WalletTransaction::create([
+                'wallet_id' => $buyerWallet->id,
+                'user_id' => $buyer->id,
+                'type' => WalletTransactionType::PackPurchase,
+                'currency' => 'rub',
+                'amount' => -$amountCharged,
+                'balance_before' => 0.00,
+                'balance_after' => 0.00,
+                'held_balance_before' => 0.00,
+                'held_balance_after' => 0.00,
+                'status' => WalletTransactionStatus::Completed,
+                'reference_type' => ContentPack::class,
+                'reference_id' => $pack->id,
+                'idempotency_key' => "pack_buy_{$intent->id}_{$pack->id}",
+                'description' => "Покупка контент-пака «{$pack->title}»",
+                'metadata' => [
+                    'content_pack_id' => $pack->id,
+                    'payment_intent_id' => $intent->id,
+                    'payment_method' => $paymentMethod,
+                    'fee_covered_platform' => $feeCoveredPlatform,
+                    'fee_covered_withdrawal' => $feeCoveredWithdrawal,
+                ],
+            ]);
+
+            $pinkBefore = (float) $lockedSellerWallet->pink_balance;
+            $pinkGrossAfter = (float) bcadd((string) $pinkBefore, (string) $amountCharged, 2);
+            $pinkNetAfter = (float) bcadd((string) $pinkBefore, (string) $netPayout, 2);
+
+            $lockedSellerWallet->forceFill(['pink_balance' => $pinkNetAfter])->save();
+
+            WalletTransaction::create([
+                'wallet_id' => $lockedSellerWallet->id,
+                'user_id' => $seller->id,
+                'type' => WalletTransactionType::PackSale,
+                'currency' => 'pink',
+                'amount' => $amountCharged,
+                'balance_before' => $pinkBefore,
+                'balance_after' => $pinkGrossAfter,
+                'held_balance_before' => (float) $lockedSellerWallet->pink_held_balance,
+                'held_balance_after' => (float) $lockedSellerWallet->pink_held_balance,
+                'status' => WalletTransactionStatus::Completed,
+                'reference_type' => ContentPack::class,
+                'reference_id' => $pack->id,
+                'idempotency_key' => "pack_sale_{$intent->id}_{$pack->id}",
+                'description' => "Продажа контент-пака «{$pack->title}»",
+                'metadata' => [
+                    'content_pack_id' => $pack->id,
+                    'buyer_id' => $buyer->id,
+                    'gross_amount' => $amountCharged,
+                    'fee_amount' => $feeAmount,
+                    'net_payout' => $netPayout,
+                    'fee_covered_platform' => $feeCoveredPlatform,
+                    'fee_covered_withdrawal' => $feeCoveredWithdrawal,
+                ],
+            ]);
+
+            WalletTransaction::create([
+                'wallet_id' => $lockedSellerWallet->id,
+                'user_id' => $seller->id,
+                'type' => WalletTransactionType::PlatformFee,
+                'currency' => 'pink',
+                'amount' => -$feeAmount,
+                'balance_before' => $pinkGrossAfter,
+                'balance_after' => $pinkNetAfter,
+                'held_balance_before' => (float) $lockedSellerWallet->pink_held_balance,
+                'held_balance_after' => (float) $lockedSellerWallet->pink_held_balance,
+                'status' => WalletTransactionStatus::Completed,
+                'reference_type' => ContentPack::class,
+                'reference_id' => $pack->id,
+                'idempotency_key' => "pack_fee_{$intent->id}_{$pack->id}",
+                'description' => "Комиссия платформы ({$platformFeePercent}%) с продажи пака «{$pack->title}»",
+                'metadata' => [
+                    'content_pack_id' => $pack->id,
+                    'fee_percent' => $platformFeePercent,
+                ],
+            ]);
+
+            $purchase = ContentPackPurchase::create([
+                'content_pack_id' => $pack->id,
+                'user_id' => $buyer->id,
+                'price_paid' => $price,
+                'amount_charged' => $amountCharged,
+                'fee_covered_platform' => $feeCoveredPlatform,
+                'fee_covered_withdrawal' => $feeCoveredWithdrawal,
+                'purchased_at' => now(),
+            ]);
+
+            $createdPurchases[] = ['purchase' => $purchase, 'pack' => $pack];
+        }
+
+        $intent->update([
+            'status' => PaymentIntent::STATUS_SETTLED,
+            'payment_method' => $paymentMethod,
+            'paid_at' => now(),
+            'settled_at' => now(),
+        ]);
+
+        DB::afterCommit(function () use ($createdPurchases, $seller, $buyer) {
+            foreach ($createdPurchases as $entry) {
+                ContentPackPurchasedEvent::dispatch($entry['purchase']);
+            }
+            if ($seller->isSelfEmployedVerified() && $seller->inn) {
+                try {
+                    $gateway = app(PaymentGatewayInterface::class);
+                    foreach ($createdPurchases as $entry) {
+                        $gateway->registerSelfEmployedReceipt(
+                            inn: $seller->inn,
+                            amount: (float) $entry['purchase']->price_paid,
+                            serviceName: "Контент-пак «{$entry['pack']->title}»",
+                            clientContact: $buyer->email,
+                            operationId: "pack_{$entry['purchase']->id}"
+                        );
+                    }
+                } catch (\Throwable $e) {
+                    Log::warning("422-FZ pack receipt error: {$e->getMessage()}");
+                }
+            }
+        });
+    }
+
+    /**
+     * Settle paid avatar frame purchase after PayAnyWay webhook confirmation (100% platform revenue).
+     */
+    public function settleAvatarFrameIntent(PaymentIntent $intent, string $paymentMethod = 'sbp'): void
+    {
+        $user = User::find($intent->user_id);
+        $frame = AvatarFrame::find($intent->payable_id);
+        if (! $user || ! $frame) {
+            return;
+        }
+
+        $user->avatarFrames()->syncWithoutDetaching([$frame->id]);
+
+        $wallet = $this->getOrCreateWallet($user);
+        WalletTransaction::firstOrCreate(
+            ['idempotency_key' => "frame_buy_{$intent->id}"],
+            [
+                'wallet_id' => $wallet->id,
+                'user_id' => $user->id,
+                'type' => WalletTransactionType::FramePurchase,
+                'currency' => 'rub',
+                'amount' => -(float) $intent->amount,
+                'balance_before' => 0.00,
+                'balance_after' => 0.00,
+                'held_balance_before' => 0.00,
+                'held_balance_after' => 0.00,
+                'status' => WalletTransactionStatus::Completed,
+                'reference_type' => AvatarFrame::class,
+                'reference_id' => $frame->id,
+                'description' => "Покупка рамки аватара «{$frame->name}»",
+                'metadata' => [
+                    'avatar_frame_id' => $frame->id,
+                    'payment_intent_id' => $intent->id,
+                    'payment_method' => $paymentMethod,
+                    'platform_revenue' => (float) $intent->amount,
+                ],
+            ]
+        );
+
+        $intent->update([
+            'status' => PaymentIntent::STATUS_SETTLED,
+            'payment_method' => $paymentMethod,
+            'paid_at' => now(),
+            'settled_at' => now(),
+        ]);
+    }
+
+    /**
+     * Withdraw funds from an idol's available pink_balance.
      */
     public function withdraw(
         User $user,
@@ -1359,7 +869,7 @@ class WalletService
                 $lockedWallet = Wallet::where('id', $wallet->id)->lockForUpdate()->first();
 
                 if (! $lockedWallet->is_active) {
-                    throw new \DomainException('Кошелёк деактивирован.');
+                    throw new \DomainException('Счёт деактивирован.');
                 }
 
                 if ($idempotencyKey) {
@@ -1378,7 +888,7 @@ class WalletService
 
                 if (! $lockedWallet->hasSufficientPinkBalance($amount)) {
                     throw new InsufficientFundsException(
-                        "Недостаточно розовых монет для вывода. Доступно: {$lockedWallet->pink_balance}, запрошено: {$amount}"
+                        "Недостаточно средств для вывода. Доступно: {$lockedWallet->pink_balance} ₽, запрошено: {$amount} ₽"
                     );
                 }
 
@@ -1412,7 +922,7 @@ class WalletService
                     'held_balance_after' => (float) $lockedWallet->pink_held_balance,
                     'status' => WalletTransactionStatus::Completed,
                     'idempotency_key' => $idempotencyKey,
-                    'description' => $description ?? 'Вывод средств со счёта',
+                    'description' => $description ?? 'Вывод средств по СБП',
                     'metadata' => $metadata,
                 ]);
             });
@@ -1428,7 +938,7 @@ class WalletService
     }
 
     /**
-     * Perform an administrative balance adjustment (credit or debit).
+     * Perform an administrative balance adjustment on idol's pink_balance (only for confirmed bank incidents).
      */
     public function adminAdjust(
         User $user,
@@ -1448,21 +958,19 @@ class WalletService
             throw new \InvalidArgumentException('Некорректное направление операции.');
         }
 
-        if ($direction === 'debit' && $type === 'deposit') {
-            throw new \InvalidArgumentException('Списание не может иметь тип «deposit».');
-        }
-
-        if ($direction === 'credit' && $type === 'withdrawal') {
-            throw new \InvalidArgumentException('Начисление не может иметь тип «withdrawal».');
+        if (! $user->is_idol) {
+            throw new \DomainException('Ручная корректировка счёта доступна только для заработанного счёта айдола.');
         }
 
         $wallet = $this->getOrCreateWallet($user);
 
-        $txType = match ($type) {
-            'deposit' => WalletTransactionType::Deposit,
-            'withdrawal' => WalletTransactionType::Withdrawal,
-            default => WalletTransactionType::AdminAdjustment,
-        };
+        $txType = $type === 'withdrawal'
+            ? WalletTransactionType::Withdrawal
+            : WalletTransactionType::AdminAdjustment;
+
+        if ($txType === WalletTransactionType::Withdrawal && $direction === 'credit') {
+            throw new \InvalidArgumentException('Начисление не может иметь тип «withdrawal».');
+        }
 
         if ($idempotencyKey) {
             $existing = $this->findExistingIdempotentTransaction($wallet, $idempotencyKey, $txType, $amount, $direction);
@@ -1476,7 +984,7 @@ class WalletService
                 $lockedWallet = Wallet::where('id', $wallet->id)->lockForUpdate()->first();
 
                 if (! $lockedWallet->is_active) {
-                    throw new \DomainException('Кошелёк пользователя деактивирован.');
+                    throw new \DomainException('Счёт пользователя деактивирован.');
                 }
 
                 if ($idempotencyKey) {
@@ -1486,38 +994,32 @@ class WalletService
                     }
                 }
 
-                $balanceBefore = $lockedWallet->balance;
-                $heldBalance = $lockedWallet->held_balance;
+                $balanceBefore = (float) $lockedWallet->pink_balance;
+                $heldBalance = (float) $lockedWallet->pink_held_balance;
 
                 if ($direction === 'debit') {
-                    if (! $lockedWallet->hasSufficientBalance($amount)) {
+                    if (! $lockedWallet->hasSufficientPinkBalance($amount)) {
                         throw new InsufficientFundsException(
-                            "Недостаточно средств на балансе пользователя. Доступно: {$balanceBefore} руб., запрошено к списанию: {$amount} руб."
+                            "Недостаточно средств на счёте айдола. Доступно: {$balanceBefore} ₽, запрошено к списанию: {$amount} ₽."
                         );
                     }
                     $signedAmount = -$amount;
                     $balanceAfter = (float) bcsub((string) $balanceBefore, (string) $amount, 2);
-                    $this->checkOverdraftAlert($lockedWallet, $balanceAfter);
                 } else {
                     $signedAmount = $amount;
                     $balanceAfter = (float) bcadd((string) $balanceBefore, (string) $amount, 2);
                 }
 
-                $lockedWallet->forceFill(['balance' => $balanceAfter])->save();
+                $lockedWallet->forceFill(['pink_balance' => $balanceAfter])->save();
 
                 $admin = $adminId ? Admin::find($adminId) : (auth('admin')->check() ? auth('admin')->user() : null);
-
-                $metadata = [
-                    'admin_id' => $adminId ?? (auth('admin')->check() ? auth('admin')->id() : null),
-                    'admin_name' => $admin?->name ?? 'Администратор',
-                    'direction' => $direction,
-                    'reason' => $description,
-                ];
+                $effectiveAdminId = $adminId ?? (auth('admin')->check() ? auth('admin')->id() : null);
 
                 $tx = WalletTransaction::create([
                     'wallet_id' => $lockedWallet->id,
                     'user_id' => $user->id,
                     'type' => $txType,
+                    'currency' => 'pink',
                     'amount' => $signedAmount,
                     'balance_before' => $balanceBefore,
                     'balance_after' => $balanceAfter,
@@ -1525,25 +1027,22 @@ class WalletService
                     'held_balance_after' => $heldBalance,
                     'status' => WalletTransactionStatus::Completed,
                     'idempotency_key' => $idempotencyKey,
-                    'description' => $description ?: ($direction === 'credit' ? 'Начисление администратором' : 'Списание администратором'),
-                    'metadata' => $metadata,
+                    'description' => $description ?? ($direction === 'credit' ? 'Корректировка (зачисление)' : 'Корректировка (списание)'),
+                    'metadata' => [
+                        'admin_id' => $effectiveAdminId,
+                        'admin_name' => $admin?->name ?? 'Администратор',
+                        'direction' => $direction,
+                        'reason' => $description,
+                    ],
                 ]);
 
-                $actingAdminId = $adminId ?? (auth('admin')->check() ? auth('admin')->id() : null);
-                if ($actingAdminId) {
-                    \App\Services\AdminLogService::log(
-                        $actingAdminId,
-                        'wallet_adjustment',
-                        'wallet',
-                        $lockedWallet->id,
-                        [
-                            'user_id' => $user->id,
-                            'transaction_id' => $tx->id,
-                            'direction' => $direction,
-                            'amount' => $amount,
-                            'reason' => $description,
-                        ]
-                    );
+                if ($effectiveAdminId) {
+                    AdminLogService::log($effectiveAdminId, 'wallet_adjustment', 'wallet_transaction', $tx->id, [
+                        'user_id' => $user->id,
+                        'direction' => $direction,
+                        'amount' => $amount,
+                        'description' => $description,
+                    ]);
                 }
 
                 return $tx;
@@ -1560,11 +1059,6 @@ class WalletService
         }
     }
 
-    /**
-     * Check and retrieve an existing transaction by idempotency key with wallet isolation and parameter validation.
-     *
-     * @throws \DomainException
-     */
     protected function findExistingIdempotentTransaction(
         Wallet $wallet,
         string $idempotencyKey,
@@ -1582,7 +1076,6 @@ class WalletService
             return $existing;
         }
 
-        // Check if the key already exists globally in the database under another wallet
         $globalExisting = WalletTransaction::where('idempotency_key', $idempotencyKey)->first();
         if ($globalExisting && $globalExisting->wallet_id !== $wallet->id) {
             throw new \DomainException('Ключ идемпотентности уже использован для другой операции.');
@@ -1591,11 +1084,6 @@ class WalletService
         return null;
     }
 
-    /**
-     * Handle unique constraint violation on idempotency key.
-     *
-     * @throws \DomainException
-     */
     protected function handleIdempotencyConflict(
         \Illuminate\Database\UniqueConstraintViolationException $e,
         Wallet $wallet,
@@ -1619,28 +1107,20 @@ class WalletService
         throw $e;
     }
 
-    /**
-     * Validate that existing idempotent transaction matches the expected parameters.
-     *
-     * @throws \DomainException
-     */
     protected function validateIdempotentTransaction(
         WalletTransaction $existing,
         WalletTransactionType $expectedType,
         float $amount,
         ?string $direction = null
     ): void {
-        // 1. Verify transaction type
         if ($existing->type !== $expectedType && $existing->type?->value !== $expectedType->value) {
             throw new \DomainException('Ключ идемпотентности уже использован с другими параметрами.');
         }
 
-        // 2. Verify amount
         $existingAmount = number_format(abs((float) $existing->amount), 2, '.', '');
         $expectedAmount = number_format(abs($amount), 2, '.', '');
         $amountMatches = bccomp($existingAmount, $expectedAmount, 2) === 0;
 
-        // For deposits with platform fee, gross_amount in metadata holds the original input amount
         if (! $amountMatches && isset($existing->metadata['gross_amount'])) {
             $grossAmount = number_format(abs((float) $existing->metadata['gross_amount']), 2, '.', '');
             if (bccomp($grossAmount, $expectedAmount, 2) === 0) {
@@ -1648,7 +1128,6 @@ class WalletService
             }
         }
 
-        // For withdrawals with platform fee, requested_amount in metadata holds the original requested amount
         if (! $amountMatches && isset($existing->metadata['requested_amount'])) {
             $requestedAmount = number_format(abs((float) $existing->metadata['requested_amount']), 2, '.', '');
             if (bccomp($requestedAmount, $expectedAmount, 2) === 0) {
@@ -1660,7 +1139,6 @@ class WalletService
             throw new \DomainException('Ключ идемпотентности уже использован с другими параметрами.');
         }
 
-        // 3. For adminAdjust or direction-sensitive operations, verify direction if provided
         if ($direction !== null) {
             $isCredit = (float) $existing->amount > 0;
             $isDebit = (float) $existing->amount < 0;
@@ -1673,9 +1151,6 @@ class WalletService
         }
     }
 
-    /**
-     * Check if the balance after a transaction reached the critical overdraft threshold, and log an alert if so.
-     */
     public function checkOverdraftAlert(Wallet $wallet, float $balanceAfter): void
     {
         if ($balanceAfter <= self::CRITICAL_OVERDRAFT_THRESHOLD) {
@@ -1683,10 +1158,6 @@ class WalletService
         }
     }
 
-    /**
-     * Округление суммы комиссии: half-up (PHP_ROUND_HALF_UP) до 2 знаков.
-     * Остаток в копейку достаётся платформе: выплата = сумма − комиссия.
-     */
     public function roundFee(float $amount, float $feePercent): float
     {
         if ($feePercent <= 0 || $amount <= 0) {
@@ -1696,10 +1167,6 @@ class WalletService
         return round((float) bcdiv(bcmul((string) $amount, (string) $feePercent, 4), '100', 4), 2, PHP_ROUND_HALF_UP);
     }
 
-    /**
-     * Округление суммы до полных рублей по правилам КУДиР / ст. 52 НК РФ:
-     * менее 50 копеек отбрасываются, 50 копеек и более округляются вверх.
-     */
     public function roundToWholeRuble(float|string $amount): int
     {
         $normalized = number_format((float) $amount, 2, '.', '');

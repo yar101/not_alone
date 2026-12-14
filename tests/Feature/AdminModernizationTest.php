@@ -274,7 +274,7 @@ test('admin.transactions.show redirects Inertia requests to transactions.index s
     $tx = WalletTransaction::create([
         'wallet_id' => $wallet->id,
         'user_id' => $user->id,
-        'type' => \App\Enums\WalletTransactionType::Deposit,
+        'type' => \App\Enums\WalletTransactionType::GatewayPayment,
         'amount' => 500,
         'balance_before' => 500,
         'balance_after' => 1000,
@@ -297,7 +297,7 @@ test('admin.transactions.show returns JSON for API requests', function () {
     $tx = WalletTransaction::create([
         'wallet_id' => $wallet->id,
         'user_id' => $user->id,
-        'type' => \App\Enums\WalletTransactionType::Deposit,
+        'type' => \App\Enums\WalletTransactionType::GatewayPayment,
         'amount' => 500,
         'balance_before' => 500,
         'balance_after' => 1000,

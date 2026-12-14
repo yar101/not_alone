@@ -125,6 +125,6 @@ test('PostgreSQL enforces non-negative CHECK constraints on wallet balances', fu
     expect(function () use ($wallet) {
         \Illuminate\Support\Facades\DB::table('wallets')
             ->where('id', $wallet->id)
-            ->update(['balance' => -50.00]);
+            ->update(['pink_held_balance' => -50.00]);
     })->toThrow(QueryException::class);
 });

@@ -17,7 +17,7 @@ test('guest cannot access admin audit logs', function () {
 });
 
 test('regular user cannot access admin audit logs', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create(['is_idol' => true]);
 
     $response = $this->actingAs($user)->get(route('admin.logs.index'));
     $response->assertRedirect(route('admin.login'));
@@ -187,12 +187,11 @@ test('user show endpoint returns wallet, transactions, admin logs and orders', f
         'password' => bcrypt('password'),
     ]);
 
-    $user = User::factory()->create();
+    $user = User::factory()->create(['is_idol' => true]);
     $customer = User::factory()->create();
 
-    // Create wallet and transaction (500 gross - 4% deposit fee = 480 net)
     $walletService = app(WalletService::class);
-    $walletService->deposit($user, 500.0, 'Manual deposit test');
+    $walletService->adminAdjust($user, 500.0, 'credit', 'Manual adjustment test');
 
     // Create an order
     Order::create([
@@ -216,7 +215,7 @@ test('user show endpoint returns wallet, transactions, admin logs and orders', f
     $response->assertInertia(fn (Assert $page) => $page
         ->component('Admin/Users/Show')
         ->has('user.wallet')
-        ->where('user.wallet.balance', 500)
+        ->where('user.wallet.pink_balance', 500)
         ->has('user.transactions', 1)
         ->has('user.admin_logs', 1)
         ->where('user.admin_logs.0.action', 'cooldown_update')

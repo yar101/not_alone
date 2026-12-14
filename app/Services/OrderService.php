@@ -13,6 +13,7 @@ use App\Models\ChatBlock;
 use App\Models\Conversation;
 use App\Models\Order;
 use App\Models\OrderDispute;
+use App\Models\PaymentIntent;
 use App\Models\PlatformSetting;
 use App\Models\Service;
 use App\Models\User;
@@ -220,10 +221,34 @@ class OrderService
         });
     }
 
-    public function pay(Order $order, User $actor, bool $feeCoveredPlatform = false, bool $feeCoveredWithdrawal = false): void
+    /**
+     * Initiate payment for an accepted order:
+     * - Trial (0 ₽): transitions immediately to Paid without gateway.
+     * - Paid (> 0 ₽): creates PaymentIntent and returns ['payment_url' => ...] for PayAnyWay Safe Deal.
+     *
+     * @return array{status: string, payment_url?: string, payment_intent_id?: int}
+     */
+    public function pay(Order $order, User $actor, bool $feeCoveredPlatform = false, bool $feeCoveredWithdrawal = false): array
     {
         if (method_exists($actor, 'isActiveBanned') && $actor->isActiveBanned()) {
             throw new \DomainException('Операция недоступна для заблокированного аккаунта.');
+        }
+
+        $servicePrice = (float) $order->total_price;
+        if ($servicePrice > 0) {
+            $intent = app(\App\Services\Payments\DirectPaymentService::class)->createOrderIntent(
+                $order,
+                $actor,
+                $feeCoveredPlatform,
+                $feeCoveredWithdrawal,
+                $order->conversation_id ? route('conversations.show', ['conversation' => $order->conversation_id]) : route('orders.index')
+            );
+
+            return [
+                'status' => 'pending_payment',
+                'payment_url' => $intent->payment_url,
+                'payment_intent_id' => $intent->id,
+            ];
         }
 
         DB::transaction(function () use ($order, $actor, $feeCoveredPlatform, $feeCoveredWithdrawal) {
@@ -237,47 +262,15 @@ class OrderService
                 throw new \DomainException('Пользователь недоступен');
             }
 
-            // Calculate service fee and hold funds in escrow
-            $servicePrice = (float) $lockedOrder->total_price;
-            $feePercent = (float) ($lockedOrder->customer_service_fee_percent !== null
-                ? $lockedOrder->customer_service_fee_percent
-                : PlatformSetting::get('order_customer_service_fee_percent', config('services.payments.order_customer_service_fee_percent', 0.0)));
-            $serviceFee = (float) ($lockedOrder->customer_service_fee !== null
-                ? $lockedOrder->customer_service_fee
-                : ($servicePrice > 0 ? $this->walletService->roundFee($servicePrice, $feePercent) : 0.00));
-
-            $idolFeeCovered = 0.00;
-            if ($servicePrice > 0 && ($feeCoveredPlatform || $feeCoveredWithdrawal)) {
-                $coverage = $this->walletService->calculateFeeCoverage($servicePrice, $feeCoveredPlatform, $feeCoveredWithdrawal);
-                $idolFeeCovered = (float) bcsub((string) $coverage['amount_charged'], (string) $servicePrice, 2);
-            }
-            $totalHold = (float) bcadd((string) $servicePrice, (string) $idolFeeCovered, 2);
-            $totalAmount = (float) bcadd((string) $totalHold, (string) $serviceFee, 2);
-
-            if ($totalAmount > 0) {
-                if ($lockedOrder->idol) {
-                    app(TaxStatusGuardService::class)->ensureIdolCanEarn($lockedOrder->idol);
-                }
-                $isMock = app()->environment('local', 'testing') || (config('services.payments.mock_purchases', false) && ! app()->environment('production'));
-                if ($isMock) {
-                    $wallet = $this->walletService->getOrCreateWallet($actor);
-                    if (bccomp((string) $wallet->balance, (string) $totalAmount, 2) < 0) {
-                        $needed = (float) bcsub((string) $totalAmount, (string) $wallet->balance, 2);
-                        $this->walletService->deposit($actor, $needed, 'Тестовое пополнение для оплаты заказа', null, [], false);
-                    }
-                }
-                $this->walletService->holdOrderWithFee($actor, $lockedOrder, $servicePrice, $serviceFee, $feePercent, $idolFeeCovered);
-            }
-
             $lockedOrder->logStatusChange(OrderStatus::Accepted->value, OrderStatus::Paid->value, 'user', $actor->id);
             $lockedOrder->update([
                 'status' => OrderStatus::Paid,
                 'paid_at' => now(),
-                'customer_service_fee' => $serviceFee,
-                'customer_service_fee_percent' => $feePercent,
+                'customer_service_fee' => 0.00,
+                'customer_service_fee_percent' => 0.0,
                 'fee_covered_platform' => $feeCoveredPlatform,
                 'fee_covered_withdrawal' => $feeCoveredWithdrawal,
-                'idol_fee_covered' => $idolFeeCovered,
+                'idol_fee_covered' => 0.00,
             ]);
 
             $this->broadcastSystemMessage($lockedOrder, [
@@ -302,10 +295,91 @@ class OrderService
                     Log::warning("Failed to dispatch OrderPaidNotification for order #{$lockedOrder->id}: {$e->getMessage()}");
                 }
 
-                // Auto-complete after delay from settings
                 $delayHours = (float) PlatformSetting::get('order_auto_complete_delay', 72);
                 CompleteOrderJob::dispatch($lockedOrder)->delay(now()->addSeconds((int) ($delayHours * 3600)));
             });
+        });
+
+        return ['status' => 'paid'];
+    }
+
+    /**
+     * Finalize Accepted -> Paid transition strictly upon idempotent PayAnyWay payment webhook.
+     */
+    public function confirmGatewayPayment(PaymentIntent $intent, string $paymentMethod = 'sbp', ?string $safeDealId = null): void
+    {
+        $lockedOrder = Order::lockForUpdate()->find($intent->payable_id);
+        if (! $lockedOrder) {
+            return;
+        }
+
+        if ($lockedOrder->status === OrderStatus::Paid) {
+            $intent->update([
+                'status' => PaymentIntent::STATUS_HELD_SAFE_DEAL,
+                'payment_method' => $paymentMethod,
+                'safe_deal_id' => $safeDealId ?: $intent->gateway_operation_id,
+                'paid_at' => now(),
+            ]);
+
+            return;
+        }
+
+        if ($lockedOrder->status !== OrderStatus::Accepted) {
+            Log::warning("Cannot confirm payment for order #{$lockedOrder->id} in status {$lockedOrder->status->value}");
+
+            return;
+        }
+
+        $payload = $intent->payload ?? [];
+        $feePercent = (float) ($payload['customer_service_fee_percent'] ?? 0.0);
+        $feeCoveredPlatform = (bool) ($payload['fee_covered_platform'] ?? false);
+        $feeCoveredWithdrawal = (bool) ($payload['fee_covered_withdrawal'] ?? false);
+
+        $lockedOrder->logStatusChange(OrderStatus::Accepted->value, OrderStatus::Paid->value, 'gateway', $intent->user_id);
+        $lockedOrder->update([
+            'status' => OrderStatus::Paid,
+            'paid_at' => now(),
+            'customer_service_fee' => (float) $intent->customer_service_fee,
+            'customer_service_fee_percent' => $feePercent,
+            'fee_covered_platform' => $feeCoveredPlatform,
+            'fee_covered_withdrawal' => $feeCoveredWithdrawal,
+            'idol_fee_covered' => (float) $intent->idol_fee_covered,
+        ]);
+
+        $intent->update([
+            'status' => PaymentIntent::STATUS_HELD_SAFE_DEAL,
+            'payment_method' => $paymentMethod,
+            'safe_deal_id' => $safeDealId ?: $intent->gateway_operation_id,
+            'paid_at' => now(),
+        ]);
+
+        $this->walletService->recordOrderGatewayPayment($lockedOrder, $intent);
+
+        $actor = $lockedOrder->customer;
+        $this->broadcastSystemMessage($lockedOrder, [
+            'sender_id' => $actor?->id,
+            'body' => '',
+            'type' => 'system',
+            'metadata' => [
+                'event' => 'order_paid',
+                'customer_id' => $actor?->id,
+                'customer_name' => $actor?->name,
+            ],
+        ]);
+
+        $this->broadcastStatusChanged($lockedOrder, 'paid');
+        $this->broadcastOrderChanged($lockedOrder);
+
+        DB::afterCommit(function () use ($lockedOrder) {
+            try {
+                $lockedOrder->idol?->notify(new OrderPaidNotification($lockedOrder));
+                $this->safeBroadcast(new NewNotification('private', $lockedOrder->idol_id));
+            } catch (\Throwable $e) {
+                Log::warning("Failed to dispatch OrderPaidNotification for order #{$lockedOrder->id}: {$e->getMessage()}");
+            }
+
+            $delayHours = (float) PlatformSetting::get('order_auto_complete_delay', 72);
+            CompleteOrderJob::dispatch($lockedOrder)->delay(now()->addSeconds((int) ($delayHours * 3600)));
         });
     }
 
@@ -570,45 +644,28 @@ class OrderService
                     $attrs['paid_at'] = $lockedOrder->paid_at ?? now();
 
                     if ($isNewPaid) {
-                        $hasActiveHold = $this->walletService->hasActiveHold($lockedOrder);
+                        $servicePrice = (float) $lockedOrder->total_price;
+                        $feePercent = (float) ($lockedOrder->customer_service_fee_percent !== null
+                            ? $lockedOrder->customer_service_fee_percent
+                            : PlatformSetting::get('order_customer_service_fee_percent', config('services.payments.order_customer_service_fee_percent', 0.0)));
+                        $serviceFee = (float) ($lockedOrder->customer_service_fee !== null
+                            ? $lockedOrder->customer_service_fee
+                            : ($servicePrice > 0 ? $this->walletService->roundFee($servicePrice, $feePercent) : 0.00));
 
-                        if (! $hasActiveHold) {
-                            // Тот же расчёт, что и в pay(): 100% стоимости услуг в холд + невозвратный сервисный сбор клиента.
-                            $servicePrice = (float) $lockedOrder->total_price;
-                            $feePercent = (float) ($lockedOrder->customer_service_fee_percent !== null
-                                ? $lockedOrder->customer_service_fee_percent
-                                : PlatformSetting::get('order_customer_service_fee_percent', config('services.payments.order_customer_service_fee_percent', 0.0)));
-                            $serviceFee = (float) ($lockedOrder->customer_service_fee !== null
-                                ? $lockedOrder->customer_service_fee
-                                : ($servicePrice > 0 ? $this->walletService->roundFee($servicePrice, $feePercent) : 0.00));
+                        $idolFeeCovered = (float) ($lockedOrder->idol_fee_covered ?? 0.00);
+                        if ($servicePrice > 0 && $idolFeeCovered <= 0 && ($lockedOrder->fee_covered_platform || $lockedOrder->fee_covered_withdrawal)) {
+                            $coverage = $this->walletService->calculateFeeCoverage(
+                                $servicePrice,
+                                (bool) $lockedOrder->fee_covered_platform,
+                                (bool) $lockedOrder->fee_covered_withdrawal
+                            );
+                            $idolFeeCovered = (float) bcsub((string) $coverage['amount_charged'], (string) $servicePrice, 2);
+                        }
 
-                            $idolFeeCovered = (float) ($lockedOrder->idol_fee_covered ?? 0.00);
-                            if ($servicePrice > 0 && $idolFeeCovered <= 0 && ($lockedOrder->fee_covered_platform || $lockedOrder->fee_covered_withdrawal)) {
-                                $coverage = $this->walletService->calculateFeeCoverage(
-                                    $servicePrice,
-                                    (bool) $lockedOrder->fee_covered_platform,
-                                    (bool) $lockedOrder->fee_covered_withdrawal
-                                );
-                                $idolFeeCovered = (float) bcsub((string) $coverage['amount_charged'], (string) $servicePrice, 2);
-                            }
-                            $totalHold = (float) bcadd((string) $servicePrice, (string) $idolFeeCovered, 2);
-                            $totalAmount = (float) bcadd((string) $totalHold, (string) $serviceFee, 2);
-
-                            if ($totalAmount > 0 && $lockedOrder->customer) {
-                                $isMock = app()->environment('local', 'testing') || (config('services.payments.mock_purchases', false) && ! app()->environment('production'));
-                                if ($isMock) {
-                                    $wallet = $this->walletService->getOrCreateWallet($lockedOrder->customer);
-                                    if (bccomp((string) $wallet->balance, (string) $totalAmount, 2) < 0) {
-                                        $needed = (float) bcsub((string) $totalAmount, (string) $wallet->balance, 2);
-                                        $this->walletService->deposit($lockedOrder->customer, $needed, 'Тестовое пополнение для оплаты заказа', null, [], false);
-                                    }
-                                }
-                                $this->walletService->holdOrderWithFee($lockedOrder->customer, $lockedOrder, $servicePrice, $serviceFee, $feePercent, $idolFeeCovered);
-
-                                $attrs['customer_service_fee'] = $serviceFee;
-                                $attrs['customer_service_fee_percent'] = $feePercent;
-                                $attrs['idol_fee_covered'] = $idolFeeCovered;
-                            }
+                        if ($servicePrice > 0) {
+                            $attrs['customer_service_fee'] = $serviceFee;
+                            $attrs['customer_service_fee_percent'] = $feePercent;
+                            $attrs['idol_fee_covered'] = $idolFeeCovered;
                         }
                     }
 

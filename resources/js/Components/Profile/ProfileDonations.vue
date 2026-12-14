@@ -1,7 +1,6 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue';
 import axios from 'axios';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import UserAvatar from '@/Components/UserAvatar.vue';
 import { useTranslations } from '@/composables/useTranslations';
 
@@ -89,7 +88,7 @@ const totalAmountReceived = computed(() => {
                 <span class="profile-donations__stat-label">На странице получено</span>
                 <div class="profile-donations__stat-value profile-donations__stat-value--pink">
                     <span>+{{ totalAmountReceived }}</span>
-                    <CoinIcon color="pink" size="sm" />
+                    <span class="font-semibold">₽</span>
                 </div>
             </div>
         </div>
@@ -134,7 +133,7 @@ const totalAmountReceived = computed(() => {
                     <div class="profile-donations__amount-block">
                         <div class="profile-donations__amount">
                             <span>+{{ donation.amount }}</span>
-                            <CoinIcon color="pink" size="sm" />
+                            <span class="font-semibold">₽</span>
                         </div>
                         <span
                             v-if="donation.fee_covered_by_donor"

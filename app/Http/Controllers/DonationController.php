@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Exceptions\InsufficientFundsException;
 use App\Http\Requests\Donation\SendDonationRequest;
 use App\Models\Donation;
 use App\Models\User;
 use App\Services\DonationService;
+use App\Services\Payments\DirectPaymentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,7 +14,8 @@ use Illuminate\Http\Request;
 class DonationController extends Controller
 {
     public function __construct(
-        protected DonationService $donationService
+        protected DonationService $donationService,
+        protected DirectPaymentService $directPaymentService
     ) {}
 
     public function store(SendDonationRequest $request, User $user): JsonResponse|RedirectResponse
@@ -26,30 +27,27 @@ class DonationController extends Controller
             $feeCoveredPlatform = (bool) ($validated['fee_covered_platform'] ?? $validated['fee_covered_by_donor'] ?? $validated['fee_covered'] ?? false);
             $feeCoveredWithdrawal = (bool) ($validated['fee_covered_withdrawal'] ?? $validated['fee_covered'] ?? false);
 
-            $donation = $this->donationService->send(
+            $intent = $this->directPaymentService->createDonationIntent(
                 donor: $donor,
                 idol: $user,
                 amount: (float) $validated['amount'],
                 feeCoveredByDonor: $feeCoveredPlatform,
+                feeCoveredWithdrawal: $feeCoveredWithdrawal,
                 message: $validated['message'] ?? null,
                 idempotencyKey: $validated['idempotency_key'] ?? $request->header('X-Idempotency-Key'),
-                feeCoveredWithdrawal: $feeCoveredWithdrawal,
+                returnUrl: $request->headers->get('referer')
             );
 
             if ($request->wantsJson()) {
                 return response()->json([
                     'ok' => true,
-                    'message' => 'Донат успешно отправлен!',
-                    'donation' => [
-                        'id' => $donation->id,
-                        'amount' => (float) $donation->amount,
-                        'amount_charged' => (float) $donation->amount_charged,
-                        'created_at' => $donation->created_at?->toIso8601String(),
-                    ],
+                    'status' => 'pending_payment',
+                    'payment_url' => $intent->payment_url,
+                    'payment_intent_id' => $intent->id,
                 ]);
             }
 
-            return back()->with('success', 'Донат успешно отправлен!');
+            return redirect()->away($intent->payment_url);
         } catch (\App\Exceptions\IdolTaxStatusException $e) {
             if ($request->wantsJson()) {
                 return response()->json([

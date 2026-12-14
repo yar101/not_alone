@@ -43,84 +43,67 @@ test('payment webhook rejects invalid signature or expired timestamp', function 
     $responseExpired->assertStatus(400);
 });
 
-test('payment webhook processes invoice.paid and credits customer blue coins', function () {
+test('payment webhook processes invoice.paid for PaymentIntent and enforces idempotency', function () {
     $customer = User::factory()->create(['is_idol' => false]);
-    $wallet = Wallet::firstOrCreate(['user_id' => $customer->id], ['currency' => 'RUB']);
-    $wallet->balance = 50.00;
-    $wallet->save();
+    $idol = User::factory()->create([
+        'is_idol' => true,
+        'tax_status' => 'self_employed',
+        'inn' => '500100732259',
+        'is_payout_ready' => true,
+    ]);
+    $pack = \App\Models\ContentPack::create([
+        'user_id' => $idol->id,
+        'title' => 'Тест пак',
+        'price' => 500,
+        'status' => 'published',
+    ]);
+
+    $intent = \App\Models\PaymentIntent::create([
+        'user_id' => $customer->id,
+        'idol_id' => $idol->id,
+        'payable_type' => \App\Models\PaymentIntent::TYPE_CONTENT_PACK,
+        'payable_id' => $pack->id,
+        'payload' => ['pack_ids' => [$pack->id], 'platform_fee_percent' => 5.0],
+        'amount' => 500.00,
+        'service_amount' => 500.00,
+        'platform_fee' => 25.00,
+        'gateway_driver' => 'stub',
+        'gateway_operation_id' => 'op_paw_123',
+        'status' => \App\Models\PaymentIntent::STATUS_PENDING,
+    ]);
 
     $payload = [
-        'event_id' => 'evt_invoice_topup_1',
+        'event_id' => 'evt_invoice_pack_1',
         'event' => 'invoice.paid',
         'data' => [
-            'customer_id' => $customer->id,
-            'amount' => 500.00,
             'operation_id' => 'op_paw_123',
+            'amount' => 500.00,
             'payment_method' => 'sbp',
         ],
     ];
 
-    $response = $this->postJson('/api/webhooks/payments', $payload, [
-        'X-Signature' => 'test-signature',
-        'X-Timestamp' => (string) now()->timestamp,
-    ]);
-
-    $response->assertStatus(200)
-        ->assertJson([
-            'status' => 'success',
-            'event_id' => 'evt_invoice_topup_1',
-            'event_type' => 'invoice.paid',
-        ]);
-
-    $wallet->refresh();
-    expect((float) $wallet->balance)->toBe(550.00);
-
-    $tx = WalletTransaction::where('user_id', $customer->id)
-        ->where('type', WalletTransactionType::Deposit)
-        ->latest('id')
-        ->first();
-
-    expect($tx)->not->toBeNull()
-        ->and((float) $tx->amount)->toBe(500.00)
-        ->and($tx->status)->toBe(WalletTransactionStatus::Completed)
-        ->and($tx->metadata['fiscal_receipt_type'])->toBe('54_fz_advance');
-});
-
-test('payment webhook enforces idempotency and skips duplicate event_id', function () {
-    $customer = User::factory()->create(['is_idol' => false]);
-    $wallet = Wallet::firstOrCreate(['user_id' => $customer->id], ['currency' => 'RUB']);
-    $wallet->balance = 100.00;
-    $wallet->save();
-
-    $payload = [
-        'event_id' => 'evt_duplicate_test_1',
-        'event' => 'invoice.paid',
-        'data' => [
-            'customer_id' => $customer->id,
-            'amount' => 300.00,
-        ],
-    ];
-
-    // First delivery
     $r1 = $this->postJson('/api/webhooks/payments', $payload, [
         'X-Signature' => 'test-signature',
         'X-Timestamp' => (string) now()->timestamp,
     ]);
-    $r1->assertStatus(200)->assertJson(['status' => 'success']);
+    $r1->assertStatus(200)->assertJson([
+        'status' => 'success',
+        'event_id' => 'evt_invoice_pack_1',
+        'event_type' => 'invoice.paid',
+    ]);
 
-    $wallet->refresh();
-    expect((float) $wallet->balance)->toBe(400.00);
+    $idolWallet = $idol->getOrCreateWallet()->fresh();
+    expect((float) $idolWallet->pink_balance)->toBe(475.00);
 
-    // Second delivery (duplicate event)
+    // Duplicate delivery is skipped idempotently
     $r2 = $this->postJson('/api/webhooks/payments', $payload, [
         'X-Signature' => 'test-signature',
         'X-Timestamp' => (string) now()->timestamp,
     ]);
     $r2->assertStatus(200)->assertJson(['status' => 'already_processed']);
 
-    $wallet->refresh();
-    // Balance must NOT be credited a second time!
-    expect((float) $wallet->balance)->toBe(400.00);
+    $idolWallet->refresh();
+    expect((float) $idolWallet->pink_balance)->toBe(475.00);
 });
 
 test('payment webhook self_employed.bound marks idol tax status verified', function () {

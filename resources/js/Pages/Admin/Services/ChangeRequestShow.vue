@@ -7,7 +7,6 @@ import AdminPageHeader from '@/Components/Admin/AdminPageHeader.vue';
 import AdminBadge from '@/Components/Admin/UI/AdminBadge.vue';
 import AdminButton from '@/Components/Admin/UI/AdminButton.vue';
 import AdminModal from '@/Components/Admin/UI/AdminModal.vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import { formatMoney } from '@/Utils/money';
 import {
     ArrowLeft, Check, Close, Warning, ArrowRight
@@ -81,7 +80,7 @@ function formatValue(field, data, side) {
         return val?.name ?? '—';
     }
     if (field === 'price') {
-        return `${formatMoney(val)} 🪙`;
+        return `${formatMoney(val)} ₽`;
     }
     return String(val);
 }

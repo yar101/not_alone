@@ -37,7 +37,7 @@ beforeEach(function () {
     PlatformSetting::set('order_dispute_window_minutes', 60);
 });
 
-function createTestOrderWithWallets(float $orderAmount = 1000.00, float $customerBalance = 2000.00): array
+function createTestOrderWithWallets(float $orderAmount = 1000.00): array
 {
     $customer = User::factory()->create();
     $idol = User::factory()->create(['is_idol' => true]);
@@ -45,9 +45,6 @@ function createTestOrderWithWallets(float $orderAmount = 1000.00, float $custome
     $walletService = app(WalletService::class);
     $customerWallet = $walletService->getOrCreateWallet($customer);
     $idolWallet = $walletService->getOrCreateWallet($idol);
-
-    // Give customer initial balance without fees for clean testing
-    $customerWallet->forceFill(['balance' => $customerBalance])->save();
 
     $category = ServiceCategory::create(['name' => 'Тест']);
     $timeUnit = ServiceTimeUnit::create(['name' => 'Час']);
@@ -79,7 +76,7 @@ function createTestOrderWithWallets(float $orderAmount = 1000.00, float $custome
 }
 
 it('holds net earnings in idol held_balance upon order completion and schedules release job', function () {
-    $data = createTestOrderWithWallets(1000.00, 2000.00);
+    $data = createTestOrderWithWallets(1000.00);
     $order = $data['order'];
     $customer = $data['customer'];
     $idol = $data['idol'];
@@ -87,14 +84,17 @@ it('holds net earnings in idol held_balance upon order completion and schedules 
     $orderService = app(OrderService::class);
     $walletService = app(WalletService::class);
 
-    // 1. Pay order
-    $orderService->pay($order, $customer);
+    // 1. Pay order via direct gateway webhook
+    test()->payOrderViaWebhook($order, $customer);
     $order->refresh();
     expect($order->status)->toBe(OrderStatus::Paid);
 
-    $customerWallet = $walletService->getOrCreateWallet($customer);
-    expect((float) $customerWallet->balance)->toBe(1000.00);
-    expect((float) $customerWallet->held_balance)->toBe(1000.00);
+    $gatewayTx = WalletTransaction::where('user_id', $customer->id)
+        ->where('type', WalletTransactionType::GatewayPayment)
+        ->where('reference_id', $order->id)
+        ->first();
+    expect($gatewayTx)->not->toBeNull();
+    expect((float) $gatewayTx->amount)->toBe(-1000.00);
 
     // 2. Customer confirms completion -> order Completed
     $orderService->confirmCompletion($order, $customer);
@@ -102,10 +102,6 @@ it('holds net earnings in idol held_balance upon order completion and schedules 
     $order->refresh();
     expect($order->status)->toBe(OrderStatus::Completed);
     expect($order->payout_released_at)->toBeNull();
-
-    // Customer held balance released
-    $customerWallet->refresh();
-    expect((float) $customerWallet->held_balance)->toBe(0.00);
 
     // Idol: net earnings (1000 - 20% = 800) in pink_held_balance, NOT available balance
     $idolWallet = $walletService->getOrCreateWallet($idol);
@@ -138,7 +134,7 @@ it('holds net earnings in idol held_balance upon order completion and schedules 
 });
 
 it('blocks idol from withdrawing held funds before dispute window expires', function () {
-    $data = createTestOrderWithWallets(1000.00, 2000.00);
+    $data = createTestOrderWithWallets(1000.00);
     $order = $data['order'];
     $customer = $data['customer'];
     $idol = $data['idol'];
@@ -146,7 +142,7 @@ it('blocks idol from withdrawing held funds before dispute window expires', func
     $orderService = app(OrderService::class);
     $walletService = app(WalletService::class);
 
-    $orderService->pay($order, $customer);
+    test()->payOrderViaWebhook($order, $customer);
     $orderService->confirmCompletion($order, $customer);
 
     $idolWallet = $walletService->getOrCreateWallet($idol);
@@ -159,7 +155,7 @@ it('blocks idol from withdrawing held funds before dispute window expires', func
 });
 
 it('releases idol held payout to available balance and notifies idol', function () {
-    $data = createTestOrderWithWallets(1000.00, 2000.00);
+    $data = createTestOrderWithWallets(1000.00);
     $order = $data['order'];
     $customer = $data['customer'];
     $idol = $data['idol'];
@@ -167,7 +163,7 @@ it('releases idol held payout to available balance and notifies idol', function 
     $orderService = app(OrderService::class);
     $walletService = app(WalletService::class);
 
-    $orderService->pay($order, $customer);
+    test()->payOrderViaWebhook($order, $customer);
     $orderService->confirmCompletion($order, $customer);
 
     $order->refresh();
@@ -205,7 +201,7 @@ it('releases idol held payout to available balance and notifies idol', function 
 });
 
 it('guarantees idempotency: releasing hold multiple times does not duplicate payout', function () {
-    $data = createTestOrderWithWallets(1000.00, 2000.00);
+    $data = createTestOrderWithWallets(1000.00);
     $order = $data['order'];
     $customer = $data['customer'];
     $idol = $data['idol'];
@@ -213,7 +209,7 @@ it('guarantees idempotency: releasing hold multiple times does not duplicate pay
     $orderService = app(OrderService::class);
     $walletService = app(WalletService::class);
 
-    $orderService->pay($order, $customer);
+    test()->payOrderViaWebhook($order, $customer);
     $orderService->confirmCompletion($order, $customer);
 
     $order->refresh();
@@ -245,7 +241,7 @@ it('guarantees idempotency: releasing hold multiple times does not duplicate pay
 });
 
 it('refunds customer from held_balance without touching idol available balance when dispute won during hold', function () {
-    $data = createTestOrderWithWallets(1000.00, 2000.00);
+    $data = createTestOrderWithWallets(1000.00);
     $order = $data['order'];
     $customer = $data['customer'];
     $idol = $data['idol'];
@@ -257,7 +253,7 @@ it('refunds customer from held_balance without touching idol available balance w
     $idolWallet = $walletService->getOrCreateWallet($idol);
     $idolWallet->forceFill(['pink_balance' => 500.00])->save();
 
-    $orderService->pay($order, $customer);
+    test()->payOrderViaWebhook($order, $customer);
     $orderService->confirmCompletion($order, $customer);
 
     $idolWallet->refresh();
@@ -278,9 +274,14 @@ it('refunds customer from held_balance without touching idol available balance w
     expect((float) $idolWallet->pink_balance)->toBe(500.00);
     expect((float) $idolWallet->pink_held_balance)->toBe(0.00);
 
-    // Customer gets 100% of service price back to balance (1000 + 1000 = 2000)
-    $customerWallet = $walletService->getOrCreateWallet($customer);
-    expect((float) $customerWallet->balance)->toBe(2000.00);
+    // Customer gets 100% of service price back directly via gateway refund
+    $refundTx = WalletTransaction::where('user_id', $customer->id)
+        ->where('type', WalletTransactionType::OrderRefund)
+        ->where('reference_id', $order->id)
+        ->first();
+    expect($refundTx)->not->toBeNull();
+    expect((float) $refundTx->amount)->toBe(1000.00);
+    expect($refundTx->status)->toBe(WalletTransactionStatus::Completed);
 
     // No phantom clawback transaction recorded because payout was never released to available balance
     $clawbackTx = WalletTransaction::where('type', WalletTransactionType::OrderClawback)
@@ -299,22 +300,14 @@ it('refunds customer from held_balance without touching idol available balance w
         ->first();
     expect($feeTx->status)->toBe(WalletTransactionStatus::Cancelled);
 
-    // Completed OrderHoldCancelled ledger entry recorded for idol
-    $holdCancelledTx = WalletTransaction::where('type', WalletTransactionType::OrderHoldCancelled)
-        ->where('reference_id', $order->id)
-        ->first();
-    expect($holdCancelledTx)->not->toBeNull();
-    expect($holdCancelledTx->status)->toBe(WalletTransactionStatus::Completed);
-    expect((float) $holdCancelledTx->amount)->toBe(0.00);
-    expect((float) $holdCancelledTx->held_balance_before)->toBe(800.00);
-    expect((float) $holdCancelledTx->held_balance_after)->toBe(0.00);
-    expect((float) $holdCancelledTx->balance_before)->toBe(500.00);
-    expect((float) $holdCancelledTx->balance_after)->toBe(500.00);
-    expect($holdCancelledTx->description)->toBe("Отмена холда по спору заказа #{$order->id}");
+    // Pending OrderPayout is cancelled for idol and pink_held_balance cleared
+    $idolWallet->refresh();
+    expect((float) $idolWallet->pink_held_balance)->toBe(0.00);
+    expect((float) $idolWallet->pink_balance)->toBe(500.00);
 });
 
 it('releases payout on admin dispute rejection only once the dispute window has expired', function () {
-    $data = createTestOrderWithWallets(1000.00, 2000.00);
+    $data = createTestOrderWithWallets(1000.00);
     $order = $data['order'];
     $customer = $data['customer'];
     $idol = $data['idol'];
@@ -324,7 +317,7 @@ it('releases payout on admin dispute rejection only once the dispute window has 
     $orderService = app(OrderService::class);
     $walletService = app(WalletService::class);
 
-    $orderService->pay($order, $customer);
+    test()->payOrderViaWebhook($order, $customer);
     $orderService->confirmCompletion($order, $customer);
 
     // Customer disputes
@@ -348,7 +341,7 @@ it('releases payout on admin dispute rejection only once the dispute window has 
 });
 
 it('keeps idol payout frozen while a dispute is open even after the dispute window', function () {
-    $data = createTestOrderWithWallets(1000.00, 2000.00);
+    $data = createTestOrderWithWallets(1000.00);
     $order = $data['order'];
     $customer = $data['customer'];
     $idol = $data['idol'];
@@ -356,7 +349,7 @@ it('keeps idol payout frozen while a dispute is open even after the dispute wind
     $orderService = app(OrderService::class);
     $walletService = app(WalletService::class);
 
-    $orderService->pay($order, $customer);
+    test()->payOrderViaWebhook($order, $customer);
     $orderService->confirmCompletion($order, $customer);
 
     $idolWallet = $walletService->getOrCreateWallet($idol);
@@ -384,7 +377,7 @@ it('keeps idol payout frozen while a dispute is open even after the dispute wind
 });
 
 it('does not release idol payout before dispute window expires even when dispute was rejected early', function () {
-    $data = createTestOrderWithWallets(1000.00, 2000.00);
+    $data = createTestOrderWithWallets(1000.00);
     $order = $data['order'];
     $customer = $data['customer'];
     $idol = $data['idol'];
@@ -394,7 +387,7 @@ it('does not release idol payout before dispute window expires even when dispute
     $orderService = app(OrderService::class);
     $walletService = app(WalletService::class);
 
-    $orderService->pay($order, $customer);
+    test()->payOrderViaWebhook($order, $customer);
     $orderService->confirmCompletion($order, $customer);
 
     $idolWallet = $walletService->getOrCreateWallet($idol);
@@ -437,7 +430,7 @@ it('does not release idol payout before dispute window expires even when dispute
 });
 
 it('allows negative balance on clawback if idol already withdrew released payout', function () {
-    $data = createTestOrderWithWallets(1000.00, 2000.00);
+    $data = createTestOrderWithWallets(1000.00);
     $order = $data['order'];
     $customer = $data['customer'];
     $idol = $data['idol'];
@@ -445,7 +438,7 @@ it('allows negative balance on clawback if idol already withdrew released payout
     $orderService = app(OrderService::class);
     $walletService = app(WalletService::class);
 
-    $orderService->pay($order, $customer);
+    test()->payOrderViaWebhook($order, $customer);
     $orderService->confirmCompletion($order, $customer);
 
     // Advance completed_at past the dispute window, then release payout
@@ -470,7 +463,7 @@ it('allows negative balance on clawback if idol already withdrew released payout
 });
 
 it('prevents transitioning back to Paid from Disputed', function () {
-    $data = createTestOrderWithWallets(1000.00, 2000.00);
+    $data = createTestOrderWithWallets(1000.00);
     $order = $data['order'];
     $customer = $data['customer'];
     $admin = \App\Models\Admin::create(['name' => 'Admin', 'email' => 'admin_test2@test.com', 'password' => 'secret']);
@@ -479,12 +472,9 @@ it('prevents transitioning back to Paid from Disputed', function () {
     $walletService = app(WalletService::class);
 
     // 1st pay
-    $orderService->pay($order, $customer);
+    test()->payOrderViaWebhook($order, $customer);
     $order->refresh();
     expect($order->status)->toBe(OrderStatus::Paid);
-
-    $customerWallet = $walletService->getOrCreateWallet($customer);
-    expect((float) $customerWallet->held_balance)->toBe(1000.00);
 
     // Transition to Disputed
     $orderService->dispute($order, $customer, 'Спор', str_repeat('Детали спора ', 10));
@@ -493,20 +483,17 @@ it('prevents transitioning back to Paid from Disputed', function () {
     expect(fn () => $orderService->adminTransition($order, OrderStatus::Paid, $admin->id, 'Возврат в работу'))
         ->toThrow(\DomainException::class);
 
-    $customerWallet->refresh();
-    expect((float) $customerWallet->held_balance)->toBe(1000.00);
-
-    $holdCount = WalletTransaction::where('reference_type', Order::class)
+    $gatewayCount = WalletTransaction::where('reference_type', Order::class)
         ->where('reference_id', $order->id)
-        ->where('type', WalletTransactionType::OrderHold)
+        ->where('type', WalletTransactionType::GatewayPayment)
         ->where('status', WalletTransactionStatus::Completed)
         ->count();
 
-    expect($holdCount)->toBe(1);
+    expect($gatewayCount)->toBe(1);
 });
 
 it('supports filtering holds in wallet transactions API', function () {
-    $data = createTestOrderWithWallets(1000.00, 2000.00);
+    $data = createTestOrderWithWallets(1000.00);
     $order = $data['order'];
     $customer = $data['customer'];
     $idol = $data['idol'];
@@ -514,16 +501,14 @@ it('supports filtering holds in wallet transactions API', function () {
     $orderService = app(OrderService::class);
     $walletService = app(WalletService::class);
 
-    $orderService->pay($order, $customer);
+    test()->payOrderViaWebhook($order, $customer);
     $orderService->confirmCompletion($order, $customer);
 
-    // Act as customer - filter holds
+    // Act as customer - filter holds (direct payments have no client holds)
     $response = $this->actingAs($customer)->getJson('/api/wallet?filter=holds');
     $response->assertOk();
     $txs = $response->json('transactions');
-    expect(count($txs))->toBeGreaterThanOrEqual(2);
-    expect($txs[0]['type'])->toBe('order_hold_release');
-    expect($txs[1]['type'])->toBe('order_hold');
+    expect($txs)->toBeEmpty();
 
     // Act as idol - filter holds
     $responseIdol = $this->actingAs($idol)->getJson('/api/wallet?filter=holds');
@@ -536,7 +521,7 @@ it('supports filtering holds in wallet transactions API', function () {
 });
 
 it('enforces Cancelled as terminal state and prevents admin from reopening to Paid', function () {
-    $data = createTestOrderWithWallets(1000.00, 2000.00);
+    $data = createTestOrderWithWallets(1000.00);
     $order = $data['order'];
     $customer = $data['customer'];
     $admin = \App\Models\Admin::create(['name' => 'Admin2', 'email' => 'admin_test3@test.com', 'password' => 'secret']);
@@ -544,36 +529,35 @@ it('enforces Cancelled as terminal state and prevents admin from reopening to Pa
     $orderService = app(OrderService::class);
     $walletService = app(WalletService::class);
 
-    // 1. First payment -> customer held = 1000, balance = 1000
-    $orderService->pay($order, $customer);
-    $customerWallet = $walletService->getOrCreateWallet($customer);
-    expect((float) $customerWallet->balance)->toBe(1000.00);
-    expect((float) $customerWallet->held_balance)->toBe(1000.00);
+    // 1. First payment -> GatewayPayment recorded
+    test()->payOrderViaWebhook($order, $customer);
+    $gatewayTx = WalletTransaction::where('user_id', $customer->id)
+        ->where('reference_id', $order->id)
+        ->where('type', WalletTransactionType::GatewayPayment)
+        ->first();
+    expect($gatewayTx)->not->toBeNull();
 
-    // 2. Admin cancels order -> refundHold releases the hold
+    // 2. Admin cancels order -> direct refund recorded
     $orderService->adminTransition($order, OrderStatus::Cancelled, $admin->id, 'Первая отмена');
-    $customerWallet->refresh();
-    expect((float) $customerWallet->balance)->toBe(2000.00);
-    expect((float) $customerWallet->held_balance)->toBe(0.00);
+    $refundTx = WalletTransaction::where('user_id', $customer->id)
+        ->where('reference_id', $order->id)
+        ->where('type', WalletTransactionType::OrderRefund)
+        ->first();
+    expect($refundTx)->not->toBeNull();
 
     // 3. Admin attempts to re-open to Paid -> blocked by State Machine (Cancelled is terminal)
     expect(fn () => $orderService->adminTransition($order, OrderStatus::Paid, $admin->id, 'Переоткрытие заказа'))
         ->toThrow(\DomainException::class, 'Недопустимый переход статуса заказа из cancelled в paid.');
 
-    $customerWallet->refresh();
-    expect((float) $customerWallet->balance)->toBe(2000.00);
-    expect((float) $customerWallet->held_balance)->toBe(0.00);
+    expect($order->fresh()->status)->toBe(OrderStatus::Cancelled);
 });
 
-it('strictly maintains ledger invariant sum(completed transactions) == balance for idol and customer', function () {
+it('strictly maintains ledger invariant sum(completed transactions) == pink_balance for idol', function () {
     $customer = User::factory()->create();
     $idol = User::factory()->create(['is_idol' => true]);
 
     $walletService = app(WalletService::class);
     $orderService = app(OrderService::class);
-
-    // Deposit with fee
-    $walletService->deposit($customer, 5000.00, true);
 
     $category = ServiceCategory::create(['name' => 'Услуга']);
     $timeUnit = ServiceTimeUnit::create(['name' => 'Час']);
@@ -598,8 +582,8 @@ it('strictly maintains ledger invariant sum(completed transactions) == balance f
         'quantity' => 1,
     ]);
 
-    // Pay
-    $orderService->pay($order, $customer);
+    // Pay via direct gateway webhook
+    test()->payOrderViaWebhook($order, $customer);
     // Complete
     $orderService->confirmCompletion($order, $customer);
     // Release idol payout (after dispute window)
@@ -617,12 +601,11 @@ it('strictly maintains ledger invariant sum(completed transactions) == balance f
         ->where('status', WalletTransactionStatus::Completed)
         ->sum('amount');
 
-    expect(abs($customerTxSum - (float) $customerWallet->balance))->toBeLessThan(0.001);
     expect(abs($idolTxSum - (float) $idolWallet->pink_balance))->toBeLessThan(0.001);
 });
 
-it('creates an immutable ledger entry OrderHoldCancelled with non-negative held balance on dispute refund during hold', function () {
-    $data = createTestOrderWithWallets(1000.00, 2000.00);
+it('cancels pending OrderPayout and clears idol pink_held_balance on dispute refund during hold', function () {
+    $data = createTestOrderWithWallets(1000.00);
     $order = $data['order'];
     $customer = $data['customer'];
     $idol = $data['idol'];
@@ -630,7 +613,7 @@ it('creates an immutable ledger entry OrderHoldCancelled with non-negative held 
     $orderService = app(OrderService::class);
     $walletService = app(WalletService::class);
 
-    $orderService->pay($order, $customer);
+    test()->payOrderViaWebhook($order, $customer);
     $orderService->confirmCompletion($order, $customer);
 
     $idolWallet = $walletService->getOrCreateWallet($idol);
@@ -640,21 +623,18 @@ it('creates an immutable ledger entry OrderHoldCancelled with non-negative held 
     $orderService->dispute($order, $customer, 'Не устроило качество', 'Детали');
     $refundTx = $walletService->refundHold($order, 'Возврат по спору');
 
-    $holdCancelledTx = WalletTransaction::where('type', WalletTransactionType::OrderHoldCancelled)
+    $holdCancelledTx = WalletTransaction::where('type', WalletTransactionType::OrderPayout)
         ->where('reference_id', $order->id)
         ->first();
 
     expect($holdCancelledTx)->not->toBeNull();
-    expect($holdCancelledTx->status)->toBe(WalletTransactionStatus::Completed);
-    expect((float) $holdCancelledTx->amount)->toBe(0.00);
-    expect((float) $holdCancelledTx->held_balance_before)->toBe(800.00);
-    expect((float) $holdCancelledTx->held_balance_after)->toBe(0.00);
-    expect($holdCancelledTx->held_balance_before)->toBeGreaterThanOrEqual(0);
-    expect($holdCancelledTx->held_balance_after)->toBeGreaterThanOrEqual(0);
+    expect($holdCancelledTx->status)->toBe(WalletTransactionStatus::Cancelled);
+    expect((float) $idolWallet->fresh()->pink_held_balance)->toBe(0.00);
+    expect((float) $idolWallet->fresh()->pink_balance)->toBe(0.00);
 
-    // Ledger invariant holds: sum(completed transactions) == wallet balance
+    // Ledger invariant holds: sum(completed transactions) == pink_balance
     $idolTxSum = (float) WalletTransaction::where('wallet_id', $idolWallet->id)
         ->where('status', WalletTransactionStatus::Completed)
         ->sum('amount');
-    expect(abs($idolTxSum - (float) $idolWallet->fresh()->balance))->toBeLessThan(0.001);
+    expect(abs($idolTxSum - (float) $idolWallet->fresh()->pink_balance))->toBeLessThan(0.001);
 });

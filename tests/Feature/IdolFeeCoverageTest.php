@@ -63,8 +63,6 @@ it('sends donation covering both platform and withdrawal fees so idol gets 100% 
     $idol = User::factory()->create(['is_idol' => true]);
 
     $walletService = app(WalletService::class);
-    $donorWallet = $walletService->getOrCreateWallet($donor);
-    $donorWallet->forceFill(['balance' => 2000.00])->save();
     $idolWallet = $walletService->getOrCreateWallet($idol);
     $idolWallet->forceFill(['pink_balance' => 0.00])->save();
 
@@ -89,8 +87,11 @@ it('sends donation covering both platform and withdrawal fees so idol gets 100% 
     expect($donation->fee_covered_by_donor)->toBeTrue();
     expect($donation->fee_covered_withdrawal)->toBeTrue();
 
-    // Donor debited 115.74
-    expect((float) $donor->wallet->fresh()->balance)->toBe(1884.26);
+    // Donor tx recorded in rub history
+    $donorTx = WalletTransaction::where('user_id', $donor->id)
+        ->where('type', WalletTransactionType::DonationSent)
+        ->firstOrFail();
+    expect((float) $donorTx->amount)->toBe(-115.74);
     // Idol credited 104.17
     expect((float) $idol->wallet->fresh()->pink_balance)->toBe(104.17);
 
@@ -104,8 +105,6 @@ it('purchases content pack covering platform and withdrawal fees', function () {
     $buyer = User::factory()->create(['is_idol' => false]);
 
     $walletService = app(WalletService::class);
-    $buyerWallet = $walletService->getOrCreateWallet($buyer);
-    $buyerWallet->forceFill(['balance' => 2000.00])->save();
     $sellerWallet = $walletService->getOrCreateWallet($seller);
     $sellerWallet->forceFill(['pink_balance' => 0.00])->save();
 
@@ -120,20 +119,22 @@ it('purchases content pack covering platform and withdrawal fees', function () {
     // Charged = 500 / (0.90 * 0.96) = 578.70
     // Fee = 57.87
     // Net payout = 520.83
-    $purchase = $walletService->purchaseContentPack(
+    $intent = app(\App\Services\Payments\DirectPaymentService::class)->createContentPackIntent(
         buyer: $buyer,
-        pack: $pack,
+        packs: collect([$pack]),
         feeCoveredPlatform: true,
         feeCoveredWithdrawal: true
     );
+    $this->settlePaymentIntent($intent);
+    $purchase = \App\Models\ContentPackPurchase::where('content_pack_id', $pack->id)
+        ->where('user_id', $buyer->id)
+        ->first();
 
     expect($purchase)->not->toBeNull();
     expect((float) $purchase->amount_charged)->toBe(578.70);
     expect($purchase->fee_covered_platform)->toBeTrue();
     expect($purchase->fee_covered_withdrawal)->toBeTrue();
 
-    // Buyer debited 578.70
-    expect((float) $buyer->wallet->fresh()->balance)->toBe(1421.30);
     // Seller pink credited 520.83
     expect((float) $seller->wallet->fresh()->pink_balance)->toBe(520.83);
 
@@ -147,8 +148,6 @@ it('pays order with fee coverage and holds combined amount in escrow', function 
     $idol = User::factory()->create(['is_idol' => true]);
 
     $walletService = app(WalletService::class);
-    $customerWallet = $walletService->getOrCreateWallet($customer);
-    $customerWallet->forceFill(['balance' => 3000.00])->save();
     $idolWallet = $walletService->getOrCreateWallet($idol);
     $idolWallet->forceFill(['pink_balance' => 0.00])->save();
 
@@ -173,7 +172,7 @@ it('pays order with fee coverage and holds combined amount in escrow', function 
     // Customer fee = 5% = 50.00
     // Fee coverage (both): Amount charged for services = 1157.41, covered = 157.41
     // Total required = 1157.41 + 50.00 = 1207.41
-    $orderService->pay(
+    $this->payOrderViaWebhook(
         $order,
         $customer,
         feeCoveredPlatform: true,
@@ -186,18 +185,10 @@ it('pays order with fee coverage and holds combined amount in escrow', function 
     expect($order->fee_covered_withdrawal)->toBeTrue();
     expect((float) $order->idol_fee_covered)->toBe(157.41);
 
-    // Customer balance: 3000 - 1207.41 = 1792.59 available
-    $customerWallet = $customer->wallet->fresh();
-    expect((float) $customerWallet->balance)->toBe(1792.59);
-    // Escrow held balance = 1207.41 (services 1000 + coverage 157.41 + customer service fee 50.00)
-    expect((float) $customerWallet->held_balance)->toBe(1207.41);
-
-    // Verify OrderHold transaction amount is -1207.41
-    $holdTx = WalletTransaction::where('reference_type', Order::class)
-        ->where('reference_id', $order->id)
-        ->where('type', WalletTransactionType::OrderHold)
-        ->first();
-    expect((float) $holdTx->amount)->toBe(-1207.41);
+    $intent = \App\Models\PaymentIntent::where('payable_type', \App\Models\PaymentIntent::TYPE_ORDER)
+        ->where('payable_id', $order->id)
+        ->firstOrFail();
+    expect((float) $intent->amount)->toBe(1207.41);
 
     // Customer service fee is deferred until Closed
     $feeTx = WalletTransaction::where('reference_type', Order::class)
@@ -212,8 +203,6 @@ it('refunds 100% of services and covered idol fee to customer when order is canc
     $idol = User::factory()->create(['is_idol' => true]);
 
     $walletService = app(WalletService::class);
-    $customerWallet = $walletService->getOrCreateWallet($customer);
-    $customerWallet->forceFill(['balance' => 3000.00])->save();
     $idolWallet = $walletService->getOrCreateWallet($idol);
     $idolWallet->forceFill(['pink_balance' => 0.00])->save();
 
@@ -233,7 +222,7 @@ it('refunds 100% of services and covered idol fee to customer when order is canc
     [$order] = $orderService->createOrder($customer, $idol, [['id' => $service->id, 'quantity' => 1]]);
 
     $orderService->accept($order, $idol);
-    $orderService->pay($order, $customer, feeCoveredPlatform: true, feeCoveredWithdrawal: true);
+    $this->payOrderViaWebhook($order, $customer, feeCoveredPlatform: true, feeCoveredWithdrawal: true);
 
     // Idol cancels paid order
     $orderService->cancel($order, $idol, 'Не могу выполнить сейчас');
@@ -241,11 +230,11 @@ it('refunds 100% of services and covered idol fee to customer when order is canc
     $order->refresh();
     expect($order->status)->toBe(OrderStatus::Cancelled);
 
-    $customerWallet = $customer->wallet->fresh();
-    // Held balance released to 0
-    expect((float) $customerWallet->held_balance)->toBe(0.00);
-    // Customer receives 100% refund of held escrow including customer service fee: 1792.59 + 1207.41 = 3000.00
-    expect((float) $customerWallet->balance)->toBe(3000.00);
+    $refundTx = WalletTransaction::where('reference_type', Order::class)
+        ->where('reference_id', $order->id)
+        ->where('type', WalletTransactionType::OrderRefund)
+        ->firstOrFail();
+    expect((float) $refundTx->amount)->toBe(1207.41);
 });
 
 it('releases payout to idol pink_held_balance with fee coverage on order completion', function () {
@@ -253,8 +242,6 @@ it('releases payout to idol pink_held_balance with fee coverage on order complet
     $idol = User::factory()->create(['is_idol' => true]);
 
     $walletService = app(WalletService::class);
-    $customerWallet = $walletService->getOrCreateWallet($customer);
-    $customerWallet->forceFill(['balance' => 3000.00])->save();
     $idolWallet = $walletService->getOrCreateWallet($idol);
     $idolWallet->forceFill(['pink_balance' => 0.00, 'pink_held_balance' => 0.00])->save();
 
@@ -274,17 +261,13 @@ it('releases payout to idol pink_held_balance with fee coverage on order complet
     [$order] = $orderService->createOrder($customer, $idol, [['id' => $service->id, 'quantity' => 1]]);
 
     $orderService->accept($order, $idol);
-    $orderService->pay($order, $customer, feeCoveredPlatform: true, feeCoveredWithdrawal: true);
+    $this->payOrderViaWebhook($order, $customer, feeCoveredPlatform: true, feeCoveredWithdrawal: true);
 
     // Customer confirms completion
     $orderService->confirmCompletion($order, $customer);
 
     $order->refresh();
     expect($order->status)->toBe(OrderStatus::Completed);
-
-    // Customer held balance released
-    $customerWallet = $customer->wallet->fresh();
-    expect((float) $customerWallet->held_balance)->toBe(0.00);
 
     // Idol pink_held_balance credited with 1041.67 (1157.41 - 10% fee 115.74)
     $idolWallet = $idol->wallet->fresh();

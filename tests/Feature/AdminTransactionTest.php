@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\WalletTransactionStatus;
 use App\Enums\WalletTransactionType;
 use App\Events\NewNotification;
 use App\Events\WalletBalanceUpdated;
@@ -34,12 +35,12 @@ function createAdmin(): Admin
 
 it('allows admin to view transactions table with filters and kpi', function () {
     $admin = createAdmin();
-    $user1 = User::factory()->create(['name' => 'Alice']);
-    $user2 = User::factory()->create(['name' => 'Bob']);
+    $user1 = User::factory()->create(['name' => 'Alice', 'is_idol' => true]);
+    $user2 = User::factory()->create(['name' => 'Bob', 'is_idol' => true]);
     $service = app(WalletService::class);
 
-    $service->deposit($user1, 1000.00, 'Депозит Алисы');
-    $service->deposit($user2, 2000.00, 'Депозит Боба');
+    $service->adminAdjust($user1, 1000.00, 'credit', 'Корректировка Алисы');
+    $service->adminAdjust($user2, 2000.00, 'credit', 'Корректировка Боба');
 
     $response = $this->actingAs($admin, 'admin')->get(route('admin.transactions.index'));
 
@@ -55,12 +56,12 @@ it('allows admin to view transactions table with filters and kpi', function () {
 
 it('filters transactions by user_id', function () {
     $admin = createAdmin();
-    $user1 = User::factory()->create(['name' => 'Alice']);
-    $user2 = User::factory()->create(['name' => 'Bob']);
+    $user1 = User::factory()->create(['name' => 'Alice', 'is_idol' => true]);
+    $user2 = User::factory()->create(['name' => 'Bob', 'is_idol' => true]);
     $service = app(WalletService::class);
 
-    $service->deposit($user1, 1000.00, 'Депозит 1');
-    $service->deposit($user2, 2000.00, 'Депозит 2');
+    $service->adminAdjust($user1, 1000.00, 'credit', 'Корректировка 1');
+    $service->adminAdjust($user2, 2000.00, 'credit', 'Корректировка 2');
 
     $response = $this->actingAs($admin, 'admin')->get(route('admin.transactions.index', ['user_id' => $user1->id]));
 
@@ -75,18 +76,31 @@ it('filters transactions by user_id', function () {
 
 it('returns transaction details in show endpoint', function () {
     $admin = createAdmin();
-    $user = User::factory()->create(['name' => 'Alice']);
+    $user = User::factory()->create(['name' => 'Alice', 'is_idol' => true]);
     $service = app(WalletService::class);
+    $wallet = $service->getOrCreateWallet($user);
 
-    $tx = $service->deposit($user, 750.00, 'Тестовая транзакция');
+    $tx = WalletTransaction::create([
+        'wallet_id' => $wallet->id,
+        'user_id' => $user->id,
+        'type' => WalletTransactionType::GatewayPayment,
+        'currency' => 'rub',
+        'amount' => -750.00,
+        'balance_before' => 0,
+        'balance_after' => 0,
+        'held_balance_before' => 0,
+        'held_balance_after' => 0,
+        'status' => WalletTransactionStatus::Completed,
+        'description' => 'Тестовая транзакция',
+    ]);
 
     $response = $this->actingAs($admin, 'admin')->get(route('admin.transactions.show', $tx->id));
 
     $response->assertOk();
     $response->assertJson([
         'id' => $tx->id,
-        'amount' => 750.00,
-        'type' => 'deposit',
+        'amount' => -750.00,
+        'type' => 'gateway_payment',
         'status' => 'completed',
         'user' => [
             'id' => $user->id,
@@ -95,10 +109,10 @@ it('returns transaction details in show endpoint', function () {
     ]);
 });
 
-it('allows admin to credit user wallet via manual transaction', function () {
+it('allows admin to credit idol wallet via manual transaction', function () {
     Event::fake([WalletBalanceUpdated::class]);
     $admin = createAdmin();
-    $user = User::factory()->create();
+    $user = User::factory()->create(['is_idol' => true]);
 
     $response = $this->actingAs($admin, 'admin')->post(route('admin.transactions.store'), [
         'user_id' => $user->id,
@@ -112,7 +126,7 @@ it('allows admin to credit user wallet via manual transaction', function () {
     $response->assertRedirect();
 
     $wallet = $user->wallet->fresh();
-    expect((float) $wallet->balance)->toBe(1500.50);
+    expect((float) $wallet->pink_balance)->toBe(1500.50);
 
     $tx = WalletTransaction::where('user_id', $user->id)->first();
     expect($tx)->not->toBeNull();
@@ -121,24 +135,20 @@ it('allows admin to credit user wallet via manual transaction', function () {
     expect($tx->description)->toBe('Бонус за активность');
     expect($tx->metadata['admin_id'])->toBe($admin->id);
 
-    // Assert audit log was recorded
     expect(AdminLog::where('admin_id', $admin->id)->where('action', 'wallet_adjustment')->exists())->toBeTrue();
 
-    // Assert WebSocket event was broadcast
     Event::assertDispatched(WalletBalanceUpdated::class, function ($e) use ($user) {
-        return $e->userId === $user->id && $e->balance === 1500.50;
+        return $e->userId === $user->id && $e->pinkBalance === 1500.50;
     });
 });
 
-it('allows admin to debit user wallet with sufficient balance and prevents overdraft', function () {
+it('allows admin to debit idol wallet with sufficient balance and prevents overdraft', function () {
     $admin = createAdmin();
-    $user = User::factory()->create();
+    $user = User::factory()->create(['is_idol' => true]);
     $service = app(WalletService::class);
 
-    // Initial deposit of 1000 with 0% fee => 1000.00 balance
-    $service->deposit($user, 1000.00, 'Начальный баланс');
+    $service->adminAdjust($user, 1000.00, 'credit', 'Начальный баланс');
 
-    // Successful debit of 400
     $response = $this->actingAs($admin, 'admin')->post(route('admin.transactions.store'), [
         'user_id' => $user->id,
         'direction' => 'debit',
@@ -148,9 +158,8 @@ it('allows admin to debit user wallet with sufficient balance and prevents overd
     ]);
 
     $response->assertSessionHasNoErrors();
-    expect((float) $user->wallet->fresh()->balance)->toBe(600.00);
+    expect((float) $user->wallet->fresh()->pink_balance)->toBe(600.00);
 
-    // Overdraft debit attempt (trying to debit 700 when available is 560)
     $failResponse = $this->actingAs($admin, 'admin')->post(route('admin.transactions.store'), [
         'user_id' => $user->id,
         'direction' => 'debit',
@@ -160,7 +169,7 @@ it('allows admin to debit user wallet with sufficient balance and prevents overd
     ]);
 
     $failResponse->assertSessionHasErrors('amount');
-    expect((float) $user->wallet->fresh()->balance)->toBe(600.00);
+    expect((float) $user->wallet->fresh()->pink_balance)->toBe(600.00);
 });
 
 it('allows admin to configure fee percentages in settings and applies them', function () {
@@ -195,26 +204,12 @@ it('allows admin to configure fee percentages in settings and applies them', fun
     expect((float) PlatformSetting::get('platform_fee_percent'))->toBe(12.5);
     expect((float) PlatformSetting::get('order_customer_service_fee_percent'))->toBe(5.0);
 
-    // Verify deposit and withdrawal still apply fee settings when set internally
-    PlatformSetting::set('deposit_fee_percent', 2.0);
     PlatformSetting::set('withdrawal_fee_percent', 5.0);
 
-    // Verify deposit applies 2% fee
-    $user = User::factory()->create();
     $service = app(WalletService::class);
-    $tx = $service->deposit($user, 1000.00, 'Тестовый депозит с комиссией');
-
-    // 1000 - 2% (20) = 980 net credited
-    expect((float) $tx->amount)->toBe(980.00);
-    expect((float) $user->wallet->fresh()->balance)->toBe(980.00);
-    expect((float) $tx->metadata['gross_amount'])->toBe(1000.0);
-    expect((float) $tx->metadata['fee_amount'])->toBe(20.0);
-    expect((float) $tx->metadata['net_amount'])->toBe(980.0);
-
-    // Verify withdraw applies 5% fee
     $idol = User::factory()->create(['is_idol' => true]);
-    $service->deposit($idol, 2000.00, 'Баланс айдола'); // with 2% fee: 1960.00
-    $idol->wallet->forceFill(['pink_balance' => 1960.00])->save();
+    $wallet = $service->getOrCreateWallet($idol);
+    $wallet->forceFill(['pink_balance' => 1960.00])->save();
     $wTx = $service->withdraw($idol, 500.00);
 
     expect((float) $wTx->amount)->toBe(-500.00);
@@ -225,7 +220,7 @@ it('allows admin to configure fee percentages in settings and applies them', fun
 it('sends bell notification and dispatches NewNotification when notify_user is true', function () {
     Event::fake([WalletBalanceUpdated::class, NewNotification::class]);
     $admin = createAdmin();
-    $user = User::factory()->create();
+    $user = User::factory()->create(['is_idol' => true]);
 
     $response = $this->actingAs($admin, 'admin')->post(route('admin.transactions.store'), [
         'user_id' => $user->id,
@@ -239,7 +234,6 @@ it('sends bell notification and dispatches NewNotification when notify_user is t
     $response->assertSessionHasNoErrors();
     $response->assertRedirect();
 
-    // Check database notification
     expect($user->notifications()->count())->toBe(1);
     $notification = $user->notifications()->first();
     expect($notification->type)->toBe(WalletAdjustmentNotification::class);
@@ -248,7 +242,6 @@ it('sends bell notification and dispatches NewNotification when notify_user is t
     expect($notification->data['is_credit'])->toBeTrue();
     expect($notification->data['description'])->toBe('Бонус за конкурс');
 
-    // Check WebSocket NewNotification event
     Event::assertDispatched(NewNotification::class, function ($e) use ($user) {
         return $e->broadcastOn()[0]->name === 'private-App.Models.User.'.$user->id;
     });
@@ -257,7 +250,7 @@ it('sends bell notification and dispatches NewNotification when notify_user is t
 it('does not send notification when notify_user is false or omitted', function () {
     Event::fake([WalletBalanceUpdated::class, NewNotification::class]);
     $admin = createAdmin();
-    $user = User::factory()->create();
+    $user = User::factory()->create(['is_idol' => true]);
 
     $response = $this->actingAs($admin, 'admin')->post(route('admin.transactions.store'), [
         'user_id' => $user->id,

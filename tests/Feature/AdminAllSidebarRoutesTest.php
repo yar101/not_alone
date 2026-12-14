@@ -97,7 +97,7 @@ test('admin can search users for UserPickerModal with cursor pagination and filt
     $response->assertOk();
     $response->assertJsonStructure([
         'data' => [
-            '*' => ['id', 'name', 'email', 'is_idol', 'gender', 'age', 'avatar_url', 'balance', 'created_at'],
+            '*' => ['id', 'name', 'email', 'is_idol', 'gender', 'age', 'avatar_url', 'pink_balance', 'created_at'],
         ],
         'meta' => ['next_cursor', 'prev_cursor', 'has_more', 'total'],
     ]);

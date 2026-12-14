@@ -4,7 +4,6 @@ import { usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 import { formatMoney, roundHalfUp } from '@/Utils/money';
 import SiteModal from '@/Components/Site/SiteModal.vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import { useTranslations } from '@/composables/useTranslations';
 
 const { __ } = useTranslations();
@@ -82,7 +81,7 @@ function formatNumber(n) {
                     </span>
                     <span class="rom__line-price inline-flex items-center gap-1">
                         <span>{{ formatNumber((item.service.price ?? 0) * (item.quantity ?? 1)) }}</span>
-                        <CoinIcon color="blue" size="xs" />
+                        <span class="font-semibold">₽</span>
                         <span v-if="item.service.time_unit" class="rom__line-unit">/ {{ item.service.time_unit }}</span>
                     </span>
                 </div>
@@ -101,14 +100,14 @@ function formatNumber(n) {
                         <span>Стоимость услуг:</span>
                         <span class="inline-flex items-center gap-1 font-medium text-zinc-300">
                             {{ formatNumber(total) }}
-                            <CoinIcon color="blue" size="xs" />
+                            <span class="font-semibold">₽</span>
                         </span>
                     </div>
                     <div class="flex justify-between items-center">
                         <span>Сервисный сбор платформы ({{ feePercent }}%):</span>
                         <span class="inline-flex items-center gap-1 font-medium text-zinc-300">
                             {{ formatNumber(customerServiceFee) }}
-                            <CoinIcon color="blue" size="xs" />
+                            <span class="font-semibold">₽</span>
                         </span>
                     </div>
                 </div>
@@ -119,7 +118,7 @@ function formatNumber(n) {
                     <span class="rom__total-label">{{ __('cart.total') }}</span>
                     <span class="rom__total-value inline-flex items-center gap-1">
                         <span>{{ formatNumber(totalWithFee) }}</span>
-                        <CoinIcon color="blue" size="sm" />
+                        <span class="font-semibold">₽</span>
                     </span>
                 </div>
             </div>

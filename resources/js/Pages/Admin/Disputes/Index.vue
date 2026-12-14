@@ -7,7 +7,6 @@ import AdminButton from '@/Components/Admin/UI/AdminButton.vue';
 import AdminBadge from '@/Components/Admin/UI/AdminBadge.vue';
 import AdminDrawer from '@/Components/Admin/UI/AdminDrawer.vue';
 import AdminPagination from '@/Components/Admin/AdminPagination.vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import { formatMoney } from '@/Utils/money';
 import {
     Warning, Check, Close, ChatDotRound, User, TopRight,
@@ -262,7 +261,7 @@ const STATUS_LABELS = { open: 'Открыт', approved: 'Удовлетворё�
                             <td class="py-3 px-4 text-right font-mono font-bold text-zinc-100 whitespace-nowrap">
                                 <span class="inline-flex items-center gap-1 justify-end">
                                     <span>{{ formatMoney(d.order.total) }}</span>
-                                    <CoinIcon color="blue" size="xs" />
+                                    <span class="font-semibold">₽</span>
                                 </span>
                             </td>
 
@@ -327,7 +326,7 @@ const STATUS_LABELS = { open: 'Открыт', approved: 'Удовлетворё�
                         <span class="text-zinc-400">Сумма в эскроу:</span>
                         <div class="text-base font-bold font-mono text-zinc-100 flex items-center gap-1.5">
                             <span>{{ formatMoney(selected.order.total) }}</span>
-                            <CoinIcon color="blue" size="xs" />
+                            <span class="font-semibold">₽</span>
                             <span class="text-xs font-normal text-zinc-500">({{ formatMoney(selected.order.total) }} ₽)</span>
                         </div>
                     </div>

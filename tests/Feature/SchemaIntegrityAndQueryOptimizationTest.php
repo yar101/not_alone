@@ -118,10 +118,10 @@ test('DashboardController correctly calculates consolidated wallet metrics and q
     WalletTransaction::create([
         'wallet_id' => $wallet->id,
         'user_id' => $user->id,
-        'type' => 'deposit',
-        'amount' => 3000.00,
-        'balance_before' => 2249.50,
-        'balance_after' => 5249.50,
+        'type' => 'gateway_payment',
+        'amount' => -3000.00,
+        'balance_before' => 0,
+        'balance_after' => 0,
         'status' => 'completed',
     ]);
 
@@ -222,13 +222,13 @@ test('wallet table schema integrity enforces overdraft lower bound and optimizes
         expect($txIndexNames)->toContain('wallet_tx_escrow_lookup_idx');
         expect($txIndexNames)->toContain('wallet_tx_type_status_idx');
 
-        // Under Mandarin BaaS, overdrafts are eliminated: balance >= 0.00 is strictly enforced
-        DB::table('wallets')->where('id', $wallet->id)->update(['balance' => 0.00]);
-        expect((float) DB::table('wallets')->where('id', $wallet->id)->value('balance'))->toBe(0.00);
+        // Overdrafts are eliminated: pink_balance >= 0.00 is strictly enforced
+        DB::table('wallets')->where('id', $wallet->id)->update(['pink_balance' => 0.00]);
+        expect((float) DB::table('wallets')->where('id', $wallet->id)->value('pink_balance'))->toBe(0.00);
 
-        // Negative balance violates check_wallets_balance_non_negative
+        // Negative pink_balance violates check_wallets_pink_balance_non_negative
         expect(function () use ($wallet) {
-            DB::table('wallets')->where('id', $wallet->id)->update(['balance' => -0.01]);
+            DB::table('wallets')->where('id', $wallet->id)->update(['pink_balance' => -0.01]);
         })->toThrow(\Illuminate\Database\QueryException::class);
     }
 });

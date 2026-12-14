@@ -62,16 +62,16 @@ test('WalletService::releaseIdolPayout returns null cleanly when idol user is de
         'completed_at' => now()->subHours(2),
     ]);
 
-    // Create a hold transaction and a pending payout transaction
+    // Create a gateway payment transaction and a pending payout transaction
     WalletTransaction::create([
         'wallet_id' => $walletService->getOrCreateWallet($customer)->id,
         'user_id' => $customer->id,
-        'type' => WalletTransactionType::OrderHold,
+        'type' => WalletTransactionType::GatewayPayment,
         'amount' => -1000.00,
-        'balance_before' => 1000.00,
+        'balance_before' => 0.00,
         'balance_after' => 0.00,
         'held_balance_before' => 0.00,
-        'held_balance_after' => 1000.00,
+        'held_balance_after' => 0.00,
         'status' => WalletTransactionStatus::Completed,
         'reference_type' => Order::class,
         'reference_id' => $order->id,
@@ -107,7 +107,7 @@ test('WalletService::releaseIdolPayout returns null cleanly when idol user is de
     expect($result)->toBeNull();
 });
 
-test('WalletService::refundHold throws DomainException when customer or idol is deleted', function () {
+test('WalletService::refundHold handles missing customer cleanly without TypeError', function () {
     $walletService = app(WalletService::class);
 
     $customer = User::factory()->create();
@@ -122,12 +122,12 @@ test('WalletService::refundHold throws DomainException when customer or idol is 
     WalletTransaction::create([
         'wallet_id' => $walletService->getOrCreateWallet($customer)->id,
         'user_id' => $customer->id,
-        'type' => WalletTransactionType::OrderHold,
+        'type' => WalletTransactionType::GatewayPayment,
         'amount' => -500.00,
-        'balance_before' => 500.00,
+        'balance_before' => 0.00,
         'balance_after' => 0.00,
         'held_balance_before' => 0.00,
-        'held_balance_after' => 500.00,
+        'held_balance_after' => 0.00,
         'status' => WalletTransactionStatus::Completed,
         'reference_type' => Order::class,
         'reference_id' => $order->id,
@@ -138,8 +138,7 @@ test('WalletService::refundHold throws DomainException when customer or idol is 
     DB::table('orders')->where('id', $order->id)->update(['customer_id' => 999999]);
     $order->refresh();
 
-    expect(fn () => $walletService->refundHold($order))
-        ->toThrow(\DomainException::class, 'Клиент заказа не найден.');
+    expect($walletService->refundHold($order))->toBeNull();
 });
 
 test('OrderService::accept and pay handle soft-deleted counterparty safely', function () {
@@ -169,11 +168,8 @@ test('OrderService::accept and pay handle soft-deleted counterparty safely', fun
     $idol->delete();
     $order->refresh();
 
-    // Give customer funds
-    $walletService->deposit($customer, 5000.00, 'Test Deposit', null, [], false);
-
     // Paying should not throw null notify error
-    $orderService->pay($order, $customer);
+    test()->payOrderViaWebhook($order, $customer);
     $order->refresh();
     expect($order->status)->toBe(OrderStatus::Paid);
 });

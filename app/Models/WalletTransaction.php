@@ -14,7 +14,7 @@ class WalletTransaction extends Model
     use HasFactory;
 
     protected $attributes = [
-        'currency' => 'blue',
+        'currency' => 'rub',
     ];
 
     protected $fillable = [

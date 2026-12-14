@@ -1,7 +1,6 @@
 <script setup>
 import { computed } from 'vue';
 import { usePage } from '@inertiajs/vue3';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import { useTranslations } from '@/composables/useTranslations';
 import { formatDisplayMoney, roundHalfUp } from '@/Utils/money';
 
@@ -66,7 +65,7 @@ const formattedPayout = computed(() => {
         <span class="idol-payout-hint__label">{{ __('common.payout_hint_prefix') }}</span>
         <span class="idol-payout-hint__value inline-flex items-center gap-1">
             <span class="idol-payout-hint__num">{{ formattedPayout }}</span>
-            <CoinIcon color="pink" size="xs" />
+            <span class="font-semibold">₽</span>
             <span class="idol-payout-hint__rub">₽</span>
         </span>
         <span class="idol-payout-hint__suffix">{{ __('common.payout_hint_suffix') }}</span>

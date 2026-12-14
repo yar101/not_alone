@@ -2,7 +2,6 @@
 import { inject, ref, computed, onMounted, onUnmounted } from 'vue';
 import { Picture, ArrowLeft, ArrowRight } from '@element-plus/icons-vue';
 import SiteModal from '@/Components/Site/SiteModal.vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import { useTranslations } from '@/composables/useTranslations';
 
 const { __ } = useTranslations();
@@ -105,7 +104,7 @@ function handleAddToCart() {
                     <div class="cdm-meta">
                         <span class="cdm-price inline-flex items-center gap-1">
                             <span>{{ pack.price }}</span>
-                            <CoinIcon color="blue" size="sm" />
+                            <span class="font-semibold">₽</span>
                         </span>
                         <span class="cdm-count">{{ __('pack.photos', { count: pack.photos_count }) }}</span>
                     </div>

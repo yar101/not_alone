@@ -12,7 +12,6 @@ import AdminSelect from '@/Components/Admin/UI/AdminSelect.vue';
 import AdminCheckbox from '@/Components/Admin/UI/AdminCheckbox.vue';
 import AdminModal from '@/Components/Admin/UI/AdminModal.vue';
 import ServicesNavTabs from '@/Components/Admin/ServicesNavTabs.vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import { formatMoney } from '@/Utils/money';
 import {
     Check, Close, Search, Filter, Warning,
@@ -351,7 +350,7 @@ const statusLabel = {
                 <td class="py-3 px-4 whitespace-nowrap">
                     <div class="flex items-center gap-1.5 font-bold text-zinc-100 text-xs">
                         <span>{{ formatMoney(service.price) }}</span>
-                        <CoinIcon color="blue" size="xs" />
+                        <span class="font-semibold">₽</span>
                     </div>
                     <div class="text-[10px] text-zinc-500" v-if="service.time_unit">
                         / {{ service.time_unit }}

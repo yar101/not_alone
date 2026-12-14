@@ -45,39 +45,6 @@ test('wallet routes are accessible via wallet.show and alias wallet.index redire
     $responseIndex->assertRedirect('/wallet');
 });
 
-test('payments mock_purchases is securely disabled in production environment', function () {
-    $user = User::factory()->create();
-    $wallet = $user->getOrCreateWallet();
-
-    // Mock production environment
-    app()->detectEnvironment(fn () => 'production');
-    config(['services.payments.mock_purchases' => false]);
-
-    $response = $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class)
-        ->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class)
-        ->actingAs($user)
-        ->postJson(route('wallet.deposit'), [
-            'amount' => 1000,
-        ]);
-
-    $response->assertStatus(403);
-    expect($response->json('error'))->toContain('Прямое пополнение доступно только в тестовом режиме');
-    expect((float) $wallet->fresh()->balance)->toBe(0.00);
-});
-
-test('payments mock_purchases works in local or testing environments', function () {
-    $user = User::factory()->create();
-    $wallet = $user->getOrCreateWallet();
-
-    $response = $this->actingAs($user)->postJson(route('wallet.deposit'), [
-        'amount' => 1500,
-    ]);
-
-    $response->assertOk();
-    // 1500 - 0% deposit fee = 1500.00
-    expect((float) $wallet->fresh()->balance)->toBe(1500.00);
-});
-
 test('service and content pack change request show and decide handle empty or null changed_fields without errors', function () {
     $admin = createAuditTestAdmin();
     $idol = User::factory()->create(['is_idol' => true]);

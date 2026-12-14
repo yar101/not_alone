@@ -153,7 +153,6 @@ class UserController extends Controller
             'gender' => $u->gender,
             'age' => $u->age,
             'avatar_url' => $u->avatar_url,
-            'balance' => (float) ($u->wallet?->balance ?? 0),
             'pink_balance' => (float) ($u->wallet?->pink_balance ?? 0),
             'created_at' => $u->created_at,
         ]);
@@ -244,8 +243,8 @@ class UserController extends Controller
                 ] : null,
                 'wallet' => $user->wallet ? [
                     'id' => $user->wallet->id,
-                    'balance' => (float) $user->wallet->balance,
-                    'held_balance' => (float) $user->wallet->held_balance,
+                    'pink_balance' => (float) $user->wallet->pink_balance,
+                    'pink_held_balance' => (float) $user->wallet->pink_held_balance,
                     'is_active' => (bool) $user->wallet->is_active,
                 ] : null,
                 'transactions' => $transactions,

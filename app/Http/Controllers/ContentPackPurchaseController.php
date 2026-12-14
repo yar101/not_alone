@@ -2,19 +2,17 @@
 
 namespace App\Http\Controllers;
 
-use App\Exceptions\InsufficientFundsException;
 use App\Models\ContentPack;
 use App\Models\ContentPackPurchase;
-use App\Services\WalletService;
+use App\Services\Payments\DirectPaymentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class ContentPackPurchaseController extends Controller
 {
-    public function __construct(private ?WalletService $walletService = null)
+    public function __construct(private ?DirectPaymentService $directPaymentService = null)
     {
-        $this->walletService = $this->walletService ?? app(WalletService::class);
+        $this->directPaymentService = $this->directPaymentService ?? app(DirectPaymentService::class);
     }
 
     public function store(Request $request): JsonResponse
@@ -31,63 +29,47 @@ class ContentPackPurchaseController extends Controller
         $feeCoveredWithdrawal = (bool) ($data['fee_covered_withdrawal'] ?? $data['fee_covered'] ?? false);
 
         $user = $request->user();
-        $packIds = array_unique($data['items']);
+        $packIds = array_values(array_unique($data['items']));
 
         $packs = ContentPack::whereIn('id', $packIds)
             ->where('status', 'published')
             ->whereNull('hidden_at')
             ->whereHas('user', fn ($q) => $q->whereNull('deleted_at')->where('is_banned', false))
-            ->with(['user.wallet'])
+            ->with(['user'])
             ->get();
 
         if ($packs->count() !== count($packIds)) {
             return response()->json(['error' => 'Один или несколько контент-паков недоступны для покупки.'], 422);
         }
 
-        foreach ($packs as $pack) {
-            if ($pack->user_id === $user->id) {
-                return response()->json(['error' => 'Нельзя приобрести собственный контент-пак.'], 422);
-            }
-            if ($pack->user) {
-                $wallet = $this->walletService->getOrCreateWallet($pack->user);
-                $pack->user->setRelation('wallet', $wallet);
-            }
+        if ($packs->pluck('user_id')->unique()->count() > 1) {
+            return response()->json(['error' => 'В одной покупке могут находиться контент-паки только одного айдола.'], 422);
         }
 
-        $sortedPacks = $packs->sortBy(fn ($pack) => $pack->user?->wallet?->id ?? $pack->user_id);
-
         try {
-            $created = DB::transaction(function () use ($sortedPacks, $user, $feeCoveredPlatform, $feeCoveredWithdrawal) {
-                $createdIds = [];
-                foreach ($sortedPacks as $pack) {
-                    $purchase = $this->walletService->purchaseContentPack(
-                        $user,
-                        $pack,
-                        null,
-                        $feeCoveredPlatform,
-                        $feeCoveredWithdrawal
-                    );
-
-                    if ($purchase->wasRecentlyCreated) {
-                        $createdIds[] = $pack->id;
-                    }
-                }
-
-                return $createdIds;
-            });
+            $intent = $this->directPaymentService->createContentPackIntent(
+                $user,
+                $packs,
+                $feeCoveredPlatform,
+                $feeCoveredWithdrawal,
+                $request->headers->get('referer')
+            );
         } catch (\App\Exceptions\IdolTaxStatusException $e) {
             return response()->json([
                 'error' => $e->getMessage(),
                 'message' => $e->getMessage(),
                 'error_code' => $e->errorCode,
             ], 422);
-        } catch (InsufficientFundsException $e) {
-            return response()->json(['error' => $e->getMessage()], 422);
         } catch (\DomainException $e) {
             return response()->json(['error' => $e->getMessage()], 422);
         }
 
-        return response()->json(['success' => true, 'purchased' => $created]);
+        return response()->json([
+            'success' => true,
+            'status' => 'pending_payment',
+            'payment_url' => $intent->payment_url,
+            'payment_intent_id' => $intent->id,
+        ]);
     }
 
     public function markAsViewed(Request $request, ContentPack $pack): JsonResponse

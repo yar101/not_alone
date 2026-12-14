@@ -5,7 +5,6 @@ import AdminLayout from '@/Layouts/AdminLayout.vue';
 import AdminButton from '@/Components/Admin/UI/AdminButton.vue';
 import AdminBadge from '@/Components/Admin/UI/AdminBadge.vue';
 import AdminModal from '@/Components/Admin/UI/AdminModal.vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Delete, EditPen, Plus, Picture, Check, Close } from '@element-plus/icons-vue';
 
@@ -213,7 +212,7 @@ function getFrameBadgeVariant(type) {
                             <td class="py-3 px-4">
                                 <span v-if="frame.type === 'paid'" class="inline-flex items-center gap-1 font-mono font-bold text-zinc-200">
                                     <span>{{ frame.price }}</span>
-                                    <CoinIcon color="blue" size="xs" />
+                                    <span class="font-semibold">₽</span>
                                 </span>
                                 <span v-else-if="frame.type === 'achievement'" class="text-zinc-300">
                                     {{ conditions.find(c => c.key === frame.condition_class)?.description || frame.condition_class }}

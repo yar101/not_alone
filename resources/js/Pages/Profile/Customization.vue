@@ -4,7 +4,6 @@ import { Head, Link, usePage, router } from '@inertiajs/vue3';
 import axios from 'axios';
 import { ElMessage } from 'element-plus';
 import AppLayout from '@/Layouts/AppLayout.vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import { Lock } from '@element-plus/icons-vue';
 
 defineOptions({ layout: AppLayout });
@@ -130,7 +129,7 @@ const unequip = async () => {
                                         </div>
                                         <div v-else-if="frame.type === 'paid'" class="frame-desc inline-flex items-center gap-1">
                                             <span>{{ frame.price }}</span>
-                                            <CoinIcon color="blue" size="xs" />
+                                            <span class="font-semibold">₽</span>
                                         </div>
                                         <div v-else class="frame-desc">
                                             Бесплатная

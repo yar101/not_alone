@@ -9,7 +9,6 @@ import AdminBadge from '@/Components/Admin/UI/AdminBadge.vue';
 import AdminButton from '@/Components/Admin/UI/AdminButton.vue';
 import AdminInput from '@/Components/Admin/UI/AdminInput.vue';
 import AdminModal from '@/Components/Admin/UI/AdminModal.vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import { formatMoney } from '@/Utils/money';
 import {
     Download, Search, Filter, View, EditPen,
@@ -335,7 +334,7 @@ const statusLabelsMap = {
                 <td class="py-3 px-4 whitespace-nowrap">
                     <div class="flex items-center gap-1.5 font-bold text-zinc-100 text-xs">
                         <span>{{ formatMoney(order.total) }}</span>
-                        <CoinIcon color="blue" size="xs" />
+                        <span class="font-semibold">₽</span>
                     </div>
                     <div class="text-[10px] text-zinc-500">
                         {{ formatMoney(order.total) }} ₽

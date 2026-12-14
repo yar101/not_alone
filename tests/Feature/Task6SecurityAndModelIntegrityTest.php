@@ -134,13 +134,13 @@ class Task6SecurityAndModelIntegrityTest extends TestCase
         $response->assertStatus(422);
         $response->assertJson(['error' => 'Один или несколько контент-паков недоступны для покупки.']);
 
-        // WalletService check directly
-        $walletService = app(WalletService::class);
+        // DirectPaymentService check directly
+        $directPaymentService = app(\App\Services\Payments\DirectPaymentService::class);
         $packWithTrashedAuthor = ContentPack::withTrashed()->with('user')->find($pack->id);
 
         $this->expectException(\DomainException::class);
         $this->expectExceptionMessage('Автор контент-пака недоступен.');
-        $walletService->purchaseContentPack($this->customer, $packWithTrashedAuthor);
+        $directPaymentService->createContentPackIntent($this->customer, collect([$packWithTrashedAuthor]));
     }
 
     public function test_content_pack_purchase_validates_items_count_and_integers(): void

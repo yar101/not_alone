@@ -76,7 +76,16 @@ class OrderLifecycleAndIndexOptimizationTest extends TestCase
 
         $customer = User::factory()->create();
         $idol = User::factory()->create(['is_idol' => true]);
-        $this->walletService->deposit($customer, 1000, 'Init balance', null, [], false);
+        $category = \App\Models\ServiceCategory::create(['name' => 'Категория тест 1']);
+        $unit = \App\Models\ServiceTimeUnit::create(['name' => 'Час тест 1']);
+        $service = \App\Models\Service::create([
+            'user_id' => $idol->id,
+            'category_id' => $category->id,
+            'time_unit_id' => $unit->id,
+            'name' => 'Услуга тест 1',
+            'price' => 500,
+            'is_active' => true,
+        ]);
 
         $order = Order::create([
             'customer_id' => $customer->id,
@@ -84,7 +93,7 @@ class OrderLifecycleAndIndexOptimizationTest extends TestCase
             'status' => OrderStatus::Paid,
             'paid_at' => now()->subHours(25),
         ]);
-        $this->walletService->hold($customer, 500, $order, 'Order hold');
+        \App\Models\OrderItem::create(['order_id' => $order->id, 'service_id' => $service->id, 'price' => 500, 'quantity' => 1]);
 
         $this->artisan('orders:auto-complete')
             ->expectsOutputToContain('Auto-completed 1 overdue orders.')
@@ -101,8 +110,16 @@ class OrderLifecycleAndIndexOptimizationTest extends TestCase
 
         $customer = User::factory()->create();
         $idol = User::factory()->create(['is_idol' => true]);
-
-        $this->walletService->deposit($customer, 1000, 'Init balance', null, [], false);
+        $category = \App\Models\ServiceCategory::create(['name' => 'Категория тест '.uniqid()]);
+        $unit = \App\Models\ServiceTimeUnit::create(['name' => 'Час тест '.uniqid()]);
+        $service = \App\Models\Service::create([
+            'user_id' => $idol->id,
+            'category_id' => $category->id,
+            'time_unit_id' => $unit->id,
+            'name' => 'Услуга тест',
+            'price' => 500,
+            'is_active' => true,
+        ]);
 
         $order = Order::create([
             'customer_id' => $customer->id,
@@ -112,7 +129,7 @@ class OrderLifecycleAndIndexOptimizationTest extends TestCase
             'completed_at' => now(),
             'payout_released_at' => null,
         ]);
-        $this->walletService->hold($customer, 500, $order, 'Order hold');
+        \App\Models\OrderItem::create(['order_id' => $order->id, 'service_id' => $service->id, 'price' => 500, 'quantity' => 1]);
         $this->walletService->releaseHold($order);
 
         // Advance completed_at past dispute window
@@ -130,8 +147,6 @@ class OrderLifecycleAndIndexOptimizationTest extends TestCase
     {
         $customer = User::factory()->create();
         $idol = User::factory()->create(['is_idol' => true]);
-
-        $this->walletService->deposit($customer, 5000, 'Init balance', null, [], false);
 
         $order = Order::create([
             'customer_id' => $customer->id,
@@ -159,7 +174,7 @@ class OrderLifecycleAndIndexOptimizationTest extends TestCase
             ->andThrow(new \RuntimeException('Push server down'));
 
         $order->setRelation('idol', $idolMock);
-        $this->orderService->pay($order, $customer);
+        $this->payOrderViaWebhook($order, $customer);
         $order->refresh();
         $this->assertEquals(OrderStatus::Paid, $order->status);
     }
@@ -192,8 +207,16 @@ class OrderLifecycleAndIndexOptimizationTest extends TestCase
     {
         $customer = User::factory()->create();
         $idol = User::factory()->create(['is_idol' => true]);
-
-        $this->walletService->deposit($customer, 1000, 'Init balance', null, [], false);
+        $category = \App\Models\ServiceCategory::create(['name' => 'Категория тест '.uniqid()]);
+        $unit = \App\Models\ServiceTimeUnit::create(['name' => 'Час тест '.uniqid()]);
+        $service = \App\Models\Service::create([
+            'user_id' => $idol->id,
+            'category_id' => $category->id,
+            'time_unit_id' => $unit->id,
+            'name' => 'Услуга тест',
+            'price' => 500,
+            'is_active' => true,
+        ]);
 
         $order = Order::create([
             'customer_id' => $customer->id,
@@ -203,7 +226,7 @@ class OrderLifecycleAndIndexOptimizationTest extends TestCase
             'completed_at' => now(),
             'payout_released_at' => null,
         ]);
-        $this->walletService->hold($customer, 500, $order, 'Order hold');
+        \App\Models\OrderItem::create(['order_id' => $order->id, 'service_id' => $service->id, 'price' => 500, 'quantity' => 1]);
         $this->walletService->releaseHold($order);
 
         // Advance completed_at past dispute window

@@ -170,9 +170,9 @@ function ageLabel(n) { return `${n} ${transChoice('search.age.years', n)}`; }
                 <div class="usb-features">
                     <Link :href="route('wallet.show')" class="usb-feature-card usb-feature-card--violet" @click="closeForNav">
                         <div class="usb-feature-card__icon-wrap usb-feature-card__icon-wrap--violet">
-                            <i class="fa-solid fa-coins"></i>
+                            <i class="fa-solid fa-wallet"></i>
                         </div>
-                        <span class="usb-feature-card__label">{{ __('nav.wallet') }}</span>
+                        <span class="usb-feature-card__label">{{ user?.is_idol ? 'Финансы' : 'Платежи' }}</span>
                     </Link>
 
                     <Link :href="route('orders.index')" class="usb-feature-card usb-feature-card--emerald" @click="closeForNav">

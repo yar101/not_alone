@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\AvatarFrame;
 use App\Services\AvatarFrames\ConditionRegistry;
+use App\Services\Payments\DirectPaymentService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -69,6 +71,25 @@ class AvatarFrameController extends Controller
         return response()->json([
             'message' => 'Рамка надета!',
             'active_frame' => $avatarFrame,
+        ]);
+    }
+
+    public function purchase(Request $request, AvatarFrame $avatarFrame, DirectPaymentService $directPaymentService): JsonResponse
+    {
+        try {
+            $intent = $directPaymentService->createAvatarFrameIntent(
+                $request->user(),
+                $avatarFrame,
+                $request->headers->get('referer')
+            );
+        } catch (\DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'status' => 'pending_payment',
+            'payment_url' => $intent->payment_url,
+            'payment_intent_id' => $intent->id,
         ]);
     }
 

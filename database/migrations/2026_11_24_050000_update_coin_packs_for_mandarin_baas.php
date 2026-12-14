@@ -10,6 +10,10 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (! class_exists(CoinPack::class)) {
+            return;
+        }
+
         // Hide/archive any old non-standard packs
         CoinPack::whereNotIn('coins', [300.00, 500.00, 700.00, 1000.00])
             ->update(['is_visible' => false]);

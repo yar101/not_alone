@@ -10,7 +10,6 @@ import AdminButton from '@/Components/Admin/UI/AdminButton.vue';
 import AdminInput from '@/Components/Admin/UI/AdminInput.vue';
 import AdminModal from '@/Components/Admin/UI/AdminModal.vue';
 import ServicesNavTabs from '@/Components/Admin/ServicesNavTabs.vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import { formatMoney } from '@/Utils/money';
 
 defineOptions({ layout: AdminLayout });
@@ -147,7 +146,7 @@ function destroyLimit(id) {
                         Глобальные лимиты услуг по умолчанию
                     </h3>
                     <p class="text-xs text-zinc-400 mt-0.5">
-                        Применяются ко всем категориям, если для категории не задано собственное значение. Пустое поле означает отсутствие ограничения (для минимума — 1 🪙).
+                        Применяются ко всем категориям, если для категории не задано собственное значение. Пустое поле означает отсутствие ограничения (для минимума — 1 ₽).
                     </p>
                 </div>
                 <AdminButton type="submit" variant="primary" size="sm" :loading="globalForm.processing">
@@ -159,7 +158,7 @@ function destroyLimit(id) {
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <AdminInput
                     v-model="globalForm.min_price"
-                    label="Минимальная цена (🪙)"
+                    label="Минимальная цена (₽)"
                     type="number"
                     min="1"
                     max="999999"
@@ -168,7 +167,7 @@ function destroyLimit(id) {
                 />
                 <AdminInput
                     v-model="globalForm.max_price"
-                    label="Максимальная цена (🪙)"
+                    label="Максимальная цена (₽)"
                     type="number"
                     min="1"
                     max="999999"
@@ -177,7 +176,7 @@ function destroyLimit(id) {
                 />
                 <AdminInput
                     v-model="globalForm.low_rating_max_price"
-                    :label="`Лимит при рейтинге < ${ratingLowThreshold} (🪙)`"
+                    :label="`Лимит при рейтинге < ${ratingLowThreshold} (₽)`"
                     type="number"
                     min="1"
                     max="999999"
@@ -211,7 +210,7 @@ function destroyLimit(id) {
                 <td class="py-3 px-4">
                     <div v-if="l.min_price !== null" class="flex items-center gap-1.5 font-bold text-emerald-300 text-xs">
                         <span>от {{ formatMoney(l.min_price) }}</span>
-                        <CoinIcon color="blue" size="xs" />
+                        <span class="font-semibold">₽</span>
                     </div>
                     <div v-else class="text-xs text-zinc-500">
                         <template v-if="globalLimits?.min_price">
@@ -224,7 +223,7 @@ function destroyLimit(id) {
                 <td class="py-3 px-4">
                     <div v-if="l.max_price !== null" class="flex items-center gap-1.5 font-bold text-zinc-100 text-xs">
                         <span>до {{ formatMoney(l.max_price) }}</span>
-                        <CoinIcon color="blue" size="xs" />
+                        <span class="font-semibold">₽</span>
                     </div>
                     <div v-else class="text-xs text-zinc-500">
                         <template v-if="globalLimits?.max_price">
@@ -237,7 +236,7 @@ function destroyLimit(id) {
                 <td class="py-3 px-4">
                     <div v-if="l.low_rating_max_price !== null" class="flex items-center gap-1.5 font-bold text-amber-300 text-xs">
                         <span>до {{ formatMoney(l.low_rating_max_price) }}</span>
-                        <CoinIcon color="blue" size="xs" />
+                        <span class="font-semibold">₽</span>
                     </div>
                     <div v-else class="text-xs text-zinc-500">
                         <template v-if="globalLimits?.low_rating_max_price">
@@ -292,7 +291,7 @@ function destroyLimit(id) {
                 <div>
                     <AdminInput
                         v-model="form.min_price"
-                        label="Минимальная цена (монеты 🪙)"
+                        label="Минимальная цена (монеты ₽)"
                         type="number"
                         min="1"
                         max="999999"
@@ -304,7 +303,7 @@ function destroyLimit(id) {
                 <div>
                     <AdminInput
                         v-model="form.max_price"
-                        label="Максимальная цена (монеты 🪙)"
+                        label="Максимальная цена (монеты ₽)"
                         type="number"
                         min="1"
                         max="999999"

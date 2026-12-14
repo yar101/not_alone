@@ -4,41 +4,53 @@ namespace App\Services\Payments;
 
 use App\Contracts\PaymentGatewayInterface;
 use App\Exceptions\PaymentGatewayException;
+use App\Models\PaymentIntent;
 use App\Models\User;
 use Illuminate\Support\Str;
 
 class StubPaymentGateway implements PaymentGatewayInterface
 {
-    /**
-     * Создание инвойса/платёжной сессии для пополнения баланса.
-     *
-     * {@inheritdoc}
-     */
-    public function createTopUpInvoice(User $user, float $amount, string $returnUrl, array $metadata = []): array
+    public function createSafeDealPayment(PaymentIntent $intent, string $returnUrl): array
     {
-        if ($amount <= 0) {
-            throw new PaymentGatewayException('Сумма пополнения должна быть больше 0', 422);
-        }
+        return $this->buildStubCheckout($intent, $returnUrl, 'safe_deal');
+    }
 
-        $invoiceId = 'stub_inv_'.Str::lower(Str::random(16));
-        $baseUrl = rtrim((string) (config('app.url') ?? 'http://localhost'), '/');
-
+    public function closeSafeDealSplit(PaymentIntent $intent, float $netIdolPayout, float $platformReward): array
+    {
         return [
-            'id' => $invoiceId,
-            'payment_url' => "{$baseUrl}/stub-payments/pay/{$invoiceId}",
-            'qr_code_url' => "{$baseUrl}/stub-payments/qr/{$invoiceId}",
-            'status' => 'pending',
-            'amount' => $amount,
-            'currency' => 'RUB',
-            'metadata' => $metadata,
+            'split_id' => 'stub_split_'.Str::lower(Str::random(12)),
+            'status' => 'settled',
         ];
     }
 
-    /**
-     * Привязка 12-значного ИНН самозанятого.
-     *
-     * {@inheritdoc}
-     */
+    public function createDirectSplitPayment(PaymentIntent $intent, string $returnUrl): array
+    {
+        return $this->buildStubCheckout($intent, $returnUrl, 'direct_split');
+    }
+
+    public function createPlatformPayment(PaymentIntent $intent, string $returnUrl): array
+    {
+        return $this->buildStubCheckout($intent, $returnUrl, 'platform');
+    }
+
+    protected function buildStubCheckout(PaymentIntent $intent, string $returnUrl, string $flow): array
+    {
+        if ((float) $intent->amount <= 0) {
+            throw new PaymentGatewayException('Сумма оплаты должна быть больше 0', 422);
+        }
+
+        $operationId = $intent->gateway_operation_id ?: ('stub_op_'.Str::lower(Str::random(16)));
+        $baseUrl = rtrim((string) (config('app.url') ?? 'http://localhost'), '/');
+        $query = http_build_query(['return_url' => $returnUrl, 'flow' => $flow]);
+
+        return [
+            'id' => $operationId,
+            'payment_url' => "{$baseUrl}/stub-payments/pay/{$operationId}?{$query}",
+            'qr_code_url' => "{$baseUrl}/stub-payments/qr/{$operationId}",
+            'status' => 'pending',
+        ];
+    }
+
     public function bindSelfEmployedInn(string $inn, ?string $callbackUrl = null): array
     {
         $cleanInn = trim($inn);
@@ -59,18 +71,10 @@ class StubPaymentGateway implements PaymentGatewayInterface
         ];
     }
 
-    /**
-     * Проверка статуса самозанятого и годового лимита в ФНС.
-     *
-     * {@inheritdoc}
-     */
     public function checkSelfEmployedStatus(string $inn): array
     {
         $cleanInn = trim($inn);
 
-        // Спец-сценарии для тестов по последним цифрам:
-        // * ...0000 -> не самозанятый
-        // * ...9999 -> превышен лимит 2.4 млн руб
         if (str_ends_with($cleanInn, '0000')) {
             return [
                 'is_self_employed' => false,
@@ -97,11 +101,6 @@ class StubPaymentGateway implements PaymentGatewayInterface
         ];
     }
 
-    /**
-     * Регистрация чека самозанятого по 422-ФЗ.
-     *
-     * {@inheritdoc}
-     */
     public function registerSelfEmployedReceipt(
         string $inn,
         float $amount,
@@ -120,17 +119,17 @@ class StubPaymentGateway implements PaymentGatewayInterface
             'receipt_id' => $receiptId,
             'receipt_url' => "https://npd.nalog.ru/receipt/stub-{$hash}",
             'registered_at' => now()->toIso8601String(),
-            'inn' => $inn,
-            'amount' => $amount,
-            'service_name' => $serviceName,
         ];
     }
 
-    /**
-     * Выплата через СБП.
-     *
-     * {@inheritdoc}
-     */
+    public function cancelSelfEmployedReceipt(string $receiptId, string $inn, string $reason): array
+    {
+        return [
+            'cancelled' => true,
+            'receipt_id' => $receiptId,
+        ];
+    }
+
     public function executePayout(User $idol, float $amount, array $requisites, string $idempotencyKey): array
     {
         if ($amount <= 0) {
@@ -139,9 +138,6 @@ class StubPaymentGateway implements PaymentGatewayInterface
 
         $phone = $requisites['phone'] ?? '';
 
-        // Тестовые сценарии по маске телефона:
-        // * ...0000 -> отказ банка
-        // * ...9999 -> межбанковский таймаут СБП (PendingBank)
         if (str_ends_with($phone, '0000')) {
             return [
                 'payout_id' => 'stub_payout_'.Str::lower(Str::random(14)),
@@ -165,11 +161,6 @@ class StubPaymentGateway implements PaymentGatewayInterface
         ];
     }
 
-    /**
-     * Опрос статуса операции.
-     *
-     * {@inheritdoc}
-     */
     public function getOperationStatus(string $gatewayOperationId): array
     {
         if (str_contains($gatewayOperationId, 'rejected')) {
@@ -190,18 +181,11 @@ class StubPaymentGateway implements PaymentGatewayInterface
         ];
     }
 
-    /**
-     * Возврат средств по ст. 32 ЗОЗПП.
-     *
-     * {@inheritdoc}
-     */
-    public function refundTopUp(string $invoiceId, float $amount, string $reason): array
+    public function refundPayment(string $gatewayOperationId, float $amount, string $reason, bool $isCardHold = false): array
     {
         return [
             'refund_id' => 'stub_ref_'.Str::lower(Str::random(14)),
             'status' => 'succeeded',
-            'amount' => $amount,
-            'reason' => $reason,
         ];
     }
 }

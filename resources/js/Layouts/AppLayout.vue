@@ -219,9 +219,6 @@ function handleWalletUpdated(e) {
         if (!page.props.auth.user.wallet) {
             page.props.auth.user.wallet = {};
         }
-        page.props.auth.user.wallet.balance = Number(e.balance);
-        page.props.auth.user.wallet.held_balance = Number(e.held_balance);
-        page.props.auth.user.wallet.total_balance = Number(e.total_balance);
         if (e.pink_balance !== undefined) {
             page.props.auth.user.wallet.pink_balance = Number(e.pink_balance);
         }

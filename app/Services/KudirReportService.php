@@ -2,12 +2,14 @@
 
 namespace App\Services;
 
+use App\Enums\OrderStatus;
 use App\Enums\WalletTransactionStatus;
 use App\Enums\WalletTransactionType;
 use App\Models\ContentPack;
 use App\Models\Donation;
 use App\Models\KudirContribution;
 use App\Models\Order;
+use App\Models\PaymentIntent;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
 use Carbon\Carbon;
@@ -32,7 +34,7 @@ class KudirReportService
      *     platform_fee: float,
      *     customer_service_fee: float,
      *     donation_fee: float,
-     *     deposit_fee: float,
+     *     frame_revenue: float,
      *     withdrawal_fee: float,
      *     total: float
      * }
@@ -56,10 +58,9 @@ class KudirReportService
             ->where('type', WalletTransactionType::CustomerServiceFee)
             ->sum(DB::raw('ABS(amount)'));
 
-        $depositFee = (float) (clone $txBase)
-            ->where('type', WalletTransactionType::Deposit)
-            ->whereNotNull('metadata->fee_amount')
-            ->sum(DB::raw("CAST(metadata->>'fee_amount' AS NUMERIC)"));
+        $frameRevenue = (float) (clone $txBase)
+            ->where('type', WalletTransactionType::FramePurchase)
+            ->sum(DB::raw('ABS(amount)'));
 
         $withdrawalFee = (float) (clone $txBase)
             ->where('type', WalletTransactionType::Withdrawal)
@@ -76,7 +77,7 @@ class KudirReportService
         $donationFee = (float) $donationQuery->sum('platform_fee');
 
         $total = '0.00';
-        foreach ([$platformFee, $customerServiceFee, $donationFee, $depositFee, $withdrawalFee] as $part) {
+        foreach ([$platformFee, $customerServiceFee, $donationFee, $frameRevenue, $withdrawalFee] as $part) {
             $total = bcadd($total, number_format($part, 2, '.', ''), 2);
         }
 
@@ -84,7 +85,7 @@ class KudirReportService
             'platform_fee' => round($platformFee, 2),
             'customer_service_fee' => round($customerServiceFee, 2),
             'donation_fee' => round($donationFee, 2),
-            'deposit_fee' => round($depositFee, 2),
+            'frame_revenue' => round($frameRevenue, 2),
             'withdrawal_fee' => round($withdrawalFee, 2),
             'total' => (float) $total,
         ];
@@ -159,8 +160,9 @@ class KudirReportService
                         ->whereRaw("(metadata->>'refunded') is null");
                 })
                     ->orWhere('type', WalletTransactionType::CustomerServiceFee)
+                    ->orWhere('type', WalletTransactionType::FramePurchase)
                     ->orWhere(function ($q2) {
-                        $q2->whereIn('type', [WalletTransactionType::Deposit, WalletTransactionType::Withdrawal])
+                        $q2->where('type', WalletTransactionType::Withdrawal)
                             ->whereRaw("COALESCE(CAST(metadata->>'fee_amount' AS NUMERIC), 0) > 0");
                     });
             })
@@ -170,7 +172,7 @@ class KudirReportService
 
         foreach ($txs as $tx) {
             $meta = $tx->metadata ?? [];
-            $amount = in_array($tx->type, [WalletTransactionType::Deposit, WalletTransactionType::Withdrawal], true)
+            $amount = $tx->type === WalletTransactionType::Withdrawal
                 ? round((float) ($meta['fee_amount'] ?? 0), 2)
                 : round(abs((float) $tx->amount), 2);
 
@@ -184,7 +186,7 @@ class KudirReportService
                     ? 'Комиссия с контент-пака'
                     : 'Агентская комиссия (заказ)',
                 WalletTransactionType::CustomerServiceFee => 'Сервисный сбор клиента',
-                WalletTransactionType::Deposit => 'Комиссия пополнения',
+                WalletTransactionType::FramePurchase => 'Продажа платной рамки',
                 WalletTransactionType::Withdrawal => 'Комиссия вывода',
                 default => $tx->type->label(),
             };
@@ -329,28 +331,38 @@ class KudirReportService
     public function getNominalReconciliation(): array
     {
         $row = Wallet::query()->selectRaw('
-            COALESCE(SUM(balance), 0) as blue_balance,
-            COALESCE(SUM(held_balance), 0) as blue_held,
             COALESCE(SUM(pink_balance), 0) as pink_balance,
             COALESCE(SUM(pink_held_balance), 0) as pink_held
         ')->first();
 
-        $blueBalance = round((float) ($row->blue_balance ?? 0), 2);
-        $blueHeld = round((float) ($row->blue_held ?? 0), 2);
         $pinkBalance = round((float) ($row->pink_balance ?? 0), 2);
         $pinkHeld = round((float) ($row->pink_held ?? 0), 2);
+
+        $activeSafeDealOrders = round((float) PaymentIntent::query()
+            ->where('payable_type', PaymentIntent::TYPE_ORDER)
+            ->where('status', PaymentIntent::STATUS_HELD_SAFE_DEAL)
+            ->whereExists(function ($q) {
+                $q->select(DB::raw(1))
+                    ->from('orders')
+                    ->whereColumn('orders.id', 'payment_intents.payable_id')
+                    ->whereIn('orders.status', [OrderStatus::Paid->value, OrderStatus::Disputed->value]);
+            })
+            ->sum('amount'), 2);
 
         $payoutsInTransit = round((float) abs(WalletTransaction::query()
             ->where('type', WalletTransactionType::Withdrawal)
             ->where('status', WalletTransactionStatus::PendingBank)
             ->sum('amount')), 2);
 
-        $refundsInTransit = 0.00;
+        $refundsInTransit = round((float) PaymentIntent::query()
+            ->where('status', PaymentIntent::STATUS_REFUND_PENDING)
+            ->sum('amount'), 2);
+
         $platformRevenue = $this->getPlatformRevenueSummary();
         $platformUnsettledRevenue = round((float) ($platformRevenue['total'] ?? 0.00), 2);
 
         $usersTotal = bcadd(
-            bcadd(number_format($blueBalance, 2, '.', ''), number_format($blueHeld, 2, '.', ''), 2),
+            number_format($activeSafeDealOrders, 2, '.', ''),
             bcadd(number_format($pinkBalance, 2, '.', ''), number_format($pinkHeld, 2, '.', ''), 2),
             2
         );
@@ -362,8 +374,7 @@ class KudirReportService
         );
 
         return [
-            'blue_balance' => $blueBalance,
-            'blue_held' => $blueHeld,
+            'active_safe_deal_orders' => $activeSafeDealOrders,
             'pink_balance' => $pinkBalance,
             'pink_held' => $pinkHeld,
             'payouts_in_transit' => $payoutsInTransit,

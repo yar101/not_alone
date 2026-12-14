@@ -22,6 +22,7 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\ReviewDisputeController;
 use App\Http\Controllers\ServiceController;
+use App\Http\Controllers\StubPaymentController;
 use App\Http\Controllers\UserProfileController;
 use App\Http\Controllers\UserSearchController;
 use App\Http\Controllers\WalletController;
@@ -156,6 +157,7 @@ Route::middleware(['auth', 'not_banned'])->group(function () {
 
     // Avatar Frames
     Route::get('/api/avatar-frames', [AvatarFrameController::class, 'index'])->name('avatar-frames.index');
+    Route::post('/api/avatar-frames/{avatarFrame}/purchase', [AvatarFrameController::class, 'purchase'])->middleware('throttle:30,1')->name('avatar-frames.purchase');
     Route::post('/api/avatar-frames/{avatarFrame}/equip', [AvatarFrameController::class, 'equip'])->name('avatar-frames.equip');
     Route::post('/api/avatar-frames/unequip', [AvatarFrameController::class, 'unequip'])->name('avatar-frames.unequip');
 
@@ -201,16 +203,18 @@ Route::middleware(['auth', 'not_banned'])->group(function () {
 
         // News: [DORMANT] News module is currently inactive/dormant by design. Will be resumed when needed.
 
-        // Wallet
+        // Wallet / Finances / Payments
         Route::get('/wallet', [WalletController::class, 'show'])->name('wallet.show');
         Route::redirect('/wallet/index', '/wallet')->name('wallet.index');
         Route::get('/api/wallet', [WalletController::class, 'showJson'])->name('wallet.data');
         Route::get('/api/wallet/holds', [WalletController::class, 'holds'])->name('wallet.holds');
-        Route::get('/api/wallet/coin-packs', [WalletController::class, 'coinPacks'])->name('wallet.coin_packs');
-        Route::post('/api/wallet/deposit', [WalletController::class, 'deposit'])->middleware('throttle:30,1')->name('wallet.deposit');
-        Route::post('/api/wallet/deposit-pack', [WalletController::class, 'depositPack'])->middleware('throttle:30,1')->name('wallet.deposit_pack');
         Route::post('/api/wallet/withdraw', [WalletController::class, 'withdraw'])->middleware('throttle:30,1')->name('wallet.withdraw');
     });
+
+    if (app()->environment(['local', 'testing'])) {
+        Route::get('/stub-payments/pay/{operationId}', [StubPaymentController::class, 'show'])->name('stub-payments.show');
+        Route::post('/stub-payments/pay/{operationId}', [StubPaymentController::class, 'process'])->name('stub-payments.process');
+    }
 });
 
 require __DIR__.'/auth.php';

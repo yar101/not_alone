@@ -42,17 +42,12 @@ class TransactionController extends Controller
 
         if ($type = $request->input('type')) {
             if ($type !== 'all') {
-                $normalizedType = match ($type) {
-                    'pink_to_blue_conversion' => WalletTransactionType::PinkToBlueConversion->value,
-                    'blue_from_pink_conversion' => WalletTransactionType::BlueFromPinkConversion->value,
-                    default => $type,
-                };
-                $query->where('type', $normalizedType);
+                $query->where('type', $type);
             }
         }
 
         $currency = $request->input('currency');
-        if ($currency && in_array($currency, ['blue', 'pink'], true)) {
+        if ($currency && in_array($currency, ['rub', 'pink'], true)) {
             $query->where('currency', $currency);
         }
 
@@ -126,23 +121,17 @@ class TransactionController extends Controller
 
         $typeCounts = [
             'all' => $totalTxCount,
-            'deposit' => (int) ($rawTypeCounts[WalletTransactionType::Deposit->value] ?? 0),
+            'gateway_payment' => (int) ($rawTypeCounts[WalletTransactionType::GatewayPayment->value] ?? 0),
             'withdrawal' => (int) ($rawTypeCounts[WalletTransactionType::Withdrawal->value] ?? 0),
-            'order_hold' => (int) ($rawTypeCounts[WalletTransactionType::OrderHold->value] ?? 0),
             'order_payout' => (int) ($rawTypeCounts[WalletTransactionType::OrderPayout->value] ?? 0),
             'order_refund' => (int) ($rawTypeCounts[WalletTransactionType::OrderRefund->value] ?? 0),
-            'order_hold_release' => (int) ($rawTypeCounts[WalletTransactionType::OrderHoldRelease->value] ?? 0),
-            'order_hold_cancelled' => (int) ($rawTypeCounts[WalletTransactionType::OrderHoldCancelled->value] ?? 0),
             'platform_fee' => (int) ($rawTypeCounts[WalletTransactionType::PlatformFee->value] ?? 0),
             'admin_adjustment' => (int) ($rawTypeCounts[WalletTransactionType::AdminAdjustment->value] ?? 0),
             'order_clawback' => (int) ($rawTypeCounts[WalletTransactionType::OrderClawback->value] ?? 0),
             'pack_purchase' => (int) ($rawTypeCounts[WalletTransactionType::PackPurchase->value] ?? 0),
             'pack_sale' => (int) ($rawTypeCounts[WalletTransactionType::PackSale->value] ?? 0),
+            'frame_purchase' => (int) ($rawTypeCounts[WalletTransactionType::FramePurchase->value] ?? 0),
             'customer_service_fee' => (int) ($rawTypeCounts[WalletTransactionType::CustomerServiceFee->value] ?? 0),
-            'pink_to_blue' => (int) ($rawTypeCounts[WalletTransactionType::PinkToBlueConversion->value] ?? 0),
-            'blue_from_pink' => (int) ($rawTypeCounts[WalletTransactionType::BlueFromPinkConversion->value] ?? 0),
-            'pink_to_blue_conversion' => (int) ($rawTypeCounts[WalletTransactionType::PinkToBlueConversion->value] ?? 0),
-            'blue_from_pink_conversion' => (int) ($rawTypeCounts[WalletTransactionType::BlueFromPinkConversion->value] ?? 0),
             'donation_sent' => (int) ($rawTypeCounts[WalletTransactionType::DonationSent->value] ?? 0),
             'donation_received' => (int) ($rawTypeCounts[WalletTransactionType::DonationReceived->value] ?? 0),
             'donation_fee' => (int) ($rawTypeCounts[WalletTransactionType::DonationFee->value] ?? 0),
@@ -153,9 +142,12 @@ class TransactionController extends Controller
 
         // Global KPI Stats
         $kpi = [
-            'total_deposits' => (float) WalletTransaction::where('type', WalletTransactionType::Deposit)
-                ->where('status', WalletTransactionStatus::Completed)
-                ->sum('amount'),
+            'total_deposits' => (float) abs(WalletTransaction::whereIn('type', [
+                WalletTransactionType::GatewayPayment,
+                WalletTransactionType::PackPurchase,
+                WalletTransactionType::DonationSent,
+                WalletTransactionType::FramePurchase,
+            ])->where('status', WalletTransactionStatus::Completed)->sum('amount')),
             'total_withdrawals' => (float) abs(WalletTransaction::where('type', WalletTransactionType::Withdrawal)
                 ->where('status', WalletTransactionStatus::Completed)
                 ->sum('amount')),
@@ -174,8 +166,8 @@ class TransactionController extends Controller
                     'email' => $userModel->email,
                     'avatar_url' => $userModel->avatar_url,
                     'is_idol' => (bool) $userModel->is_idol,
-                    'balance' => (float) $wallet->balance,
-                    'held_balance' => (float) $wallet->held_balance,
+                    'pink_balance' => (float) $wallet->pink_balance,
+                    'pink_held_balance' => (float) $wallet->pink_held_balance,
                 ];
             }
         }
@@ -195,7 +187,6 @@ class TransactionController extends Controller
             'kpi' => $kpi,
             'selectedUser' => $selectedUser,
             'fees' => [
-                'deposit_fee_percent' => (float) PlatformSetting::get('deposit_fee_percent', config('services.payments.deposit_fee_percent', 0.0)),
                 'withdrawal_fee_percent' => (float) PlatformSetting::get('withdrawal_fee_percent', config('services.payments.withdrawal_fee_percent', 0.0)),
                 'platform_fee_percent' => (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 5.0)),
             ],

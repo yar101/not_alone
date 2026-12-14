@@ -210,17 +210,16 @@ function printKudir() {
             </div>
             <div class="flex flex-wrap items-center gap-4 text-xs font-mono">
                 <div>
-                    <span class="text-zinc-500">Синие: </span>
-                    <span class="text-sky-300">{{ formatMoney(report.reconciliation.blue_balance) }} ₽</span>
-                    <span class="text-zinc-600"> (холд {{ formatMoney(report.reconciliation.blue_held) }})</span>
+                    <span class="text-zinc-500">Безопасная сделка: </span>
+                    <span class="text-sky-300">{{ formatMoney(report.reconciliation.active_safe_deal_orders ?? 0) }} ₽</span>
                 </div>
                 <div>
-                    <span class="text-zinc-500">Розовые: </span>
+                    <span class="text-zinc-500">Заработок айдолов: </span>
                     <span class="text-pink-300">{{ formatMoney(report.reconciliation.pink_balance) }} ₽</span>
                     <span class="text-zinc-600"> (холд {{ formatMoney(report.reconciliation.pink_held) }})</span>
                 </div>
                 <div class="px-2.5 py-1 rounded-lg bg-zinc-800 border border-zinc-700 text-zinc-100 font-bold">
-                    Итого номинал: {{ formatMoney(report.reconciliation.total_nominal) }} ₽
+                    Итого контур: {{ formatMoney(report.reconciliation.total_nominal) }} ₽
                 </div>
             </div>
         </div>

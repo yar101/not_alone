@@ -55,8 +55,16 @@ class WalletHoldsModalTest extends TestCase
         ]);
 
         $this->orderService->accept($order, $idol);
-        $this->walletService->deposit($customer, $price * 2, 'Test deposit', null, [], false);
-        $this->orderService->pay($order, $customer);
+        $payRes = $this->orderService->pay($order, $customer);
+        if (! empty($payRes['payment_intent_id'])) {
+            $intent = \App\Models\PaymentIntent::findOrFail($payRes['payment_intent_id']);
+            $payload = [
+                'event_id' => 'evt_'.$intent->gateway_operation_id,
+                'event' => 'payment.succeeded',
+                'data' => ['operation_id' => $intent->gateway_operation_id, 'amount' => (float) $intent->amount, 'payment_method' => 'sbp'],
+            ];
+            app(\App\Services\Payments\PaymentWebhookService::class)->handleWebhook($payload, json_encode($payload), 'test-signature', (string) now()->timestamp);
+        }
 
         return $order->fresh();
     }

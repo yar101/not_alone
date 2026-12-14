@@ -2,18 +2,23 @@
 
 namespace Database\Seeders;
 
+use App\Enums\WalletTransactionType;
 use App\Models\ContentPack;
 use App\Models\Order;
+use App\Models\PaymentIntent;
 use App\Models\Service;
 use App\Models\User;
 use App\Models\WalletTransaction;
 use App\Services\OrderService;
+use App\Services\Payments\DirectPaymentService;
+use App\Services\Payments\PaymentWebhookService;
 use App\Services\WalletService;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class TransactionSeeder extends Seeder
 {
@@ -35,7 +40,7 @@ class TransactionSeeder extends Seeder
 
         // ── 3. Idempotency Check ────────────────────────────────────────────
         $seededCount = WalletTransaction::whereJsonContains('metadata->seeded', true)->count();
-        if ($seededCount >= 25) {
+        if ($seededCount >= 15) {
             $this->command?->info("TransactionSeeder: уже создано {$seededCount} тестовых транзакций. Пропуск.");
 
             return;
@@ -43,6 +48,23 @@ class TransactionSeeder extends Seeder
 
         $walletService = app(WalletService::class);
         $orderService = app(OrderService::class);
+        $directPaymentService = app(DirectPaymentService::class);
+        $webhookService = app(PaymentWebhookService::class);
+
+        $settleIntent = function (PaymentIntent $intent) use ($webhookService) {
+            $payload = [
+                'event_id' => 'seed_evt_'.Str::lower(Str::random(12)),
+                'event' => 'payment.succeeded',
+                'idempotency_key' => 'seed_pay_'.$intent->gateway_operation_id,
+                'data' => [
+                    'operation_id' => $intent->gateway_operation_id,
+                    'amount' => (float) $intent->amount,
+                    'payment_method' => 'sbp',
+                    'safe_deal_id' => 'sd_'.$intent->gateway_operation_id,
+                ],
+            ];
+            $webhookService->handleWebhook($payload, json_encode($payload), 'test-signature', (string) now()->timestamp);
+        };
 
         // ── 4. Retrieve Test Users ──────────────────────────────────────────
         $customer1 = User::where('email', 'u1@test.com')->first() ?? User::where('is_idol', false)->first();
@@ -87,47 +109,7 @@ class TransactionSeeder extends Seeder
             $createdTxIds[] = $tx->id;
         };
 
-        // ── 5. Generate Initial Deposits ────────────────────────────────────
-        // Customer 1 deposits
-        $c1Deposits = [
-            [2500.00, 'Пополнение баланса через СБП'],
-            [5000.00, 'Пополнение с карты *4242'],
-            [1500.00, 'Пополнение через Mir Pay'],
-            [3000.00, 'Пополнение баланса картой *1089'],
-            [10000.00, 'Пополнение счёта (Банковский перевод)'],
-            [2000.00, 'Пополнение через СБП'],
-            [4000.00, 'Пополнение через Mir Pay'],
-        ];
-
-        foreach ($c1Deposits as [$amount, $desc]) {
-            $tx = $walletService->deposit(
-                $customer1,
-                $amount,
-                $desc,
-                metadata: ['seeded' => true, 'mock' => true]
-            );
-            $recordTx($tx);
-        }
-
-        // Customer 2 deposits (if available)
-        if ($customer2) {
-            $c2Deposits = [
-                [3000.00, 'Пополнение через СБП'],
-                [6000.00, 'Пополнение с карты *9012'],
-                [2500.00, 'Пополнение баланса'],
-            ];
-            foreach ($c2Deposits as [$amount, $desc]) {
-                $tx = $walletService->deposit(
-                    $customer2,
-                    $amount,
-                    $desc,
-                    metadata: ['seeded' => true, 'mock' => true]
-                );
-                $recordTx($tx);
-            }
-        }
-
-        // ── 6. Completed Orders Cycle (Hold -> Payout + PlatformFee) ─────────
+        // ── 5. Completed Orders Cycle (Direct Payment -> Safe Deal -> Closed) ──
         // Customer 1 with Idol 1
         $servicesToOrder = $idol1Services->take(3);
         foreach ($servicesToOrder as $srv) {
@@ -136,24 +118,25 @@ class TransactionSeeder extends Seeder
                     ['id' => $srv->id, 'quantity' => 1],
                 ]);
                 $orderService->accept($order, $idol1);
-                $orderService->pay($order, $customer1);
+                $payRes = $orderService->pay($order, $customer1);
+                if (! empty($payRes['payment_intent_id'])) {
+                    $settleIntent(PaymentIntent::findOrFail($payRes['payment_intent_id']));
+                }
 
-                // Find hold transaction
-                $holdTx = WalletTransaction::where('reference_type', Order::class)
+                $gwTx = WalletTransaction::where('reference_type', Order::class)
                     ->where('reference_id', $order->id)
-                    ->where('type', \App\Enums\WalletTransactionType::OrderHold)
+                    ->where('type', WalletTransactionType::GatewayPayment)
                     ->latest('id')
                     ->first();
-                if ($holdTx) {
-                    $recordTx($holdTx);
+                if ($gwTx) {
+                    $recordTx($gwTx);
                 }
 
                 $orderService->confirmCompletion($order, $customer1);
 
-                // Find payout and fee
                 $payoutTx = WalletTransaction::where('reference_type', Order::class)
                     ->where('reference_id', $order->id)
-                    ->where('type', \App\Enums\WalletTransactionType::OrderPayout)
+                    ->where('type', WalletTransactionType::OrderPayout)
                     ->latest('id')
                     ->first();
                 if ($payoutTx) {
@@ -162,7 +145,7 @@ class TransactionSeeder extends Seeder
 
                 $feeTx = WalletTransaction::where('reference_type', Order::class)
                     ->where('reference_id', $order->id)
-                    ->where('type', \App\Enums\WalletTransactionType::PlatformFee)
+                    ->where('type', WalletTransactionType::PlatformFee)
                     ->latest('id')
                     ->first();
                 if ($feeTx) {
@@ -183,22 +166,25 @@ class TransactionSeeder extends Seeder
                     ['id' => $srv->id, 'quantity' => 1],
                 ]);
                 $orderService->accept($order, $idol2);
-                $orderService->pay($order, $customer2);
+                $payRes = $orderService->pay($order, $customer2);
+                if (! empty($payRes['payment_intent_id'])) {
+                    $settleIntent(PaymentIntent::findOrFail($payRes['payment_intent_id']));
+                }
 
-                $holdTx = WalletTransaction::where('reference_type', Order::class)
+                $gwTx = WalletTransaction::where('reference_type', Order::class)
                     ->where('reference_id', $order->id)
-                    ->where('type', \App\Enums\WalletTransactionType::OrderHold)
+                    ->where('type', WalletTransactionType::GatewayPayment)
                     ->latest('id')
                     ->first();
-                if ($holdTx) {
-                    $recordTx($holdTx);
+                if ($gwTx) {
+                    $recordTx($gwTx);
                 }
 
                 $orderService->confirmCompletion($order, $customer2);
 
                 $payoutTx = WalletTransaction::where('reference_type', Order::class)
                     ->where('reference_id', $order->id)
-                    ->where('type', \App\Enums\WalletTransactionType::OrderPayout)
+                    ->where('type', WalletTransactionType::OrderPayout)
                     ->latest('id')
                     ->first();
                 if ($payoutTx) {
@@ -207,7 +193,7 @@ class TransactionSeeder extends Seeder
 
                 $feeTx = WalletTransaction::where('reference_type', Order::class)
                     ->where('reference_id', $order->id)
-                    ->where('type', \App\Enums\WalletTransactionType::PlatformFee)
+                    ->where('type', WalletTransactionType::PlatformFee)
                     ->latest('id')
                     ->first();
                 if ($feeTx) {
@@ -221,7 +207,7 @@ class TransactionSeeder extends Seeder
             }
         }
 
-        // ── 7. Cancelled Orders Cycle (Hold -> Refund) ──────────────────────
+        // ── 7. Cancelled Orders Cycle (Safe Deal -> Direct Refund) ─────────────
         $cancelReasons = [
             'Не удалось согласовать время проведения встречи',
             'Изменились планы на вечер',
@@ -234,22 +220,25 @@ class TransactionSeeder extends Seeder
                 ['id' => $srv->id, 'quantity' => 1],
             ]);
             $orderService->accept($order, $idol1);
-            $orderService->pay($order, $customer1);
+            $payRes = $orderService->pay($order, $customer1);
+            if (! empty($payRes['payment_intent_id'])) {
+                $settleIntent(PaymentIntent::findOrFail($payRes['payment_intent_id']));
+            }
 
-            $holdTx = WalletTransaction::where('reference_type', Order::class)
+            $gwTx = WalletTransaction::where('reference_type', Order::class)
                 ->where('reference_id', $order->id)
-                ->where('type', \App\Enums\WalletTransactionType::OrderHold)
+                ->where('type', WalletTransactionType::GatewayPayment)
                 ->latest('id')
                 ->first();
-            if ($holdTx) {
-                $recordTx($holdTx);
+            if ($gwTx) {
+                $recordTx($gwTx);
             }
 
             $orderService->cancel($order, $idol1, $reason);
 
             $refundTx = WalletTransaction::where('reference_type', Order::class)
                 ->where('reference_id', $order->id)
-                ->where('type', \App\Enums\WalletTransactionType::OrderRefund)
+                ->where('type', WalletTransactionType::OrderRefund)
                 ->latest('id')
                 ->first();
             if ($refundTx) {
@@ -259,42 +248,38 @@ class TransactionSeeder extends Seeder
             $createdOrders[] = $order;
         }
 
-        // ── 8. Active Orders in Hold (Paid status) ───────────────────────────
+        // ── 8. Active Orders in Safe Deal (Paid status) ──────────────────────
         $srv = $idol1Services->last();
         [$activeOrder] = $orderService->createOrder($customer1, $idol1, [
             ['id' => $srv->id, 'quantity' => 1],
         ]);
         $orderService->accept($activeOrder, $idol1);
-        $orderService->pay($activeOrder, $customer1);
+        $payRes = $orderService->pay($activeOrder, $customer1);
+        if (! empty($payRes['payment_intent_id'])) {
+            $settleIntent(PaymentIntent::findOrFail($payRes['payment_intent_id']));
+        }
 
-        $holdTx = WalletTransaction::where('reference_type', Order::class)
+        $gwTx = WalletTransaction::where('reference_type', Order::class)
             ->where('reference_id', $activeOrder->id)
-            ->where('type', \App\Enums\WalletTransactionType::OrderHold)
+            ->where('type', WalletTransactionType::GatewayPayment)
             ->latest('id')
             ->first();
-        if ($holdTx) {
-            $recordTx($holdTx);
+        if ($gwTx) {
+            $recordTx($gwTx);
         }
         $createdOrders[] = $activeOrder;
 
-        // ── 9. Content Pack Purchases (PackPurchase + PackSale + Fee) ───────
+        // ── 9. Content Pack Purchases (Direct Split) ────────────────────────
         $packs = ContentPack::where('user_id', $idol1->id)->where('status', 'published')->get();
         if ($packs->isEmpty() && $idol2) {
             $packs = ContentPack::where('user_id', $idol2->id)->where('status', 'published')->get();
         }
 
         foreach ($packs->take(2) as $pack) {
-            // Check buyer has balance
-            $buyerWallet = $walletService->getOrCreateWallet($customer1);
-            if ($buyerWallet->balance < ($pack->price ?? 500)) {
-                $dep = $walletService->deposit($customer1, 2000.00, 'Пополнение для контента');
-                $recordTx($dep);
-            }
-
             try {
-                $walletService->purchaseContentPack($customer1, $pack, 10.0);
+                $packIntent = $directPaymentService->createContentPackIntent($customer1, collect([$pack]));
+                $settleIntent($packIntent);
 
-                // Find buyer tx
                 $packTx = WalletTransaction::where('reference_type', ContentPack::class)
                     ->where('reference_id', $pack->id)
                     ->where('user_id', $customer1->id)
@@ -304,10 +289,9 @@ class TransactionSeeder extends Seeder
                     $recordTx($packTx);
                 }
 
-                // Find seller tx
                 $saleTx = WalletTransaction::where('reference_type', ContentPack::class)
                     ->where('reference_id', $pack->id)
-                    ->where('type', \App\Enums\WalletTransactionType::PackSale)
+                    ->where('type', WalletTransactionType::PackSale)
                     ->latest('id')
                     ->first();
                 if ($saleTx) {
@@ -316,7 +300,7 @@ class TransactionSeeder extends Seeder
 
                 $packFeeTx = WalletTransaction::where('reference_type', ContentPack::class)
                     ->where('reference_id', $pack->id)
-                    ->where('type', \App\Enums\WalletTransactionType::PlatformFee)
+                    ->where('type', WalletTransactionType::PlatformFee)
                     ->latest('id')
                     ->first();
                 if ($packFeeTx) {
@@ -349,17 +333,23 @@ class TransactionSeeder extends Seeder
             }
         }
 
-        // ── 11. Additional Deposits for Customer 1 to reach >25 transactions ─
+        // ── 11. Additional Donations for Customer 1 to reach >25 transactions ─
         $c1TxCount = WalletTransaction::where('user_id', $customer1->id)->count();
         $needed = max(0, 26 - $c1TxCount);
-        for ($k = 1; $k <= $needed; $k++) {
-            $dep = $walletService->deposit(
-                $customer1,
-                (float) (300 + ($k * 100)),
-                "Пополнение счёта №{$k}",
-                metadata: ['seeded' => true, 'mock' => true]
-            );
-            $recordTx($dep);
+        $donationService = app(\App\Services\DonationService::class);
+        for ($k = 1; $k <= min($needed, 5); $k++) {
+            try {
+                $donation = $donationService->send($customer1, $idol1, (float) (100 + ($k * 50)));
+                $donTx = WalletTransaction::where('reference_type', \App\Models\Donation::class)
+                    ->where('reference_id', $donation->id)
+                    ->where('user_id', $customer1->id)
+                    ->first();
+                if ($donTx) {
+                    $recordTx($donTx);
+                }
+            } catch (\Throwable $e) {
+                break;
+            }
         }
 
         // ── 12. Chronological Timestamp Adjustment (Last 35 days) ───────────

@@ -9,7 +9,6 @@ import CreateContentPackModal from '@/Components/Profile/CreateContentPackModal.
 import ContentPackRemarksModal from '@/Components/Profile/ContentPackRemarksModal.vue';
 import SiteModal from '@/Components/Site/SiteModal.vue';
 import PackStatusBadge from '@/Components/Profile/PackStatusBadge.vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import IdolPayoutHint from '@/Components/Common/IdolPayoutHint.vue';
 import PriceLimitHint from '@/Components/Common/PriceLimitHint.vue';
 import { useTranslations } from '@/composables/useTranslations';
@@ -863,7 +862,7 @@ const ownerSortOptions = computed(() => [
                                         :max="contentPackPriceLimits?.max ?? 999999"
                                         :disabled="priceUpdating" @keydown.enter="savePrice"
                                         @keydown.esc="cancelEditPrice" autofocus />
-                                    <span class="pcd-price-rub"><CoinIcon color="blue" size="xs" /></span>
+                                    <span class="pcd-price-rub"><span class="font-semibold">₽</span></span>
                                     <button class="pcd-inline-btn pcd-inline-btn--save" :disabled="priceUpdating"
                                         @click="savePrice">OK</button>
                                     <button class="pcd-inline-btn pcd-inline-btn--cancel"
@@ -883,7 +882,7 @@ const ownerSortOptions = computed(() => [
                         <template v-else>
                             <span class="pcd-meta-price inline-flex items-center gap-1">
                                 <span>{{ detailPack.price }}</span>
-                                <CoinIcon color="blue" size="xs" />
+                                <span class="font-semibold">₽</span>
                             </span>
                         </template>
                     </div>

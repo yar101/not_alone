@@ -75,11 +75,17 @@ class KudirAndRoundingTest extends TestCase
         ]);
 
         $orderService = app(OrderService::class);
-        $this->walletService->deposit($customer, 1000.00, 'Init', null, [], false);
 
         [$order] = $orderService->createOrder($customer, $idol, [['id' => $service->id, 'quantity' => 1]]);
         $orderService->accept($order, $idol);
-        $orderService->pay($order, $customer);
+        $payRes = $orderService->pay($order, $customer);
+        $intent = \App\Models\PaymentIntent::findOrFail($payRes['payment_intent_id']);
+        $payload = [
+            'event_id' => 'evt_kudir_1',
+            'event' => 'payment.succeeded',
+            'data' => ['operation_id' => $intent->gateway_operation_id, 'amount' => (float) $intent->amount, 'payment_method' => 'sbp'],
+        ];
+        app(\App\Services\Payments\PaymentWebhookService::class)->handleWebhook($payload, json_encode($payload), 'test-signature', (string) now()->timestamp);
         $orderService->confirmCompletion($order, $customer);
 
         $order->refresh();

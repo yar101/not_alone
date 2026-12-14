@@ -7,7 +7,6 @@ import AdminPageHeader from '@/Components/Admin/AdminPageHeader.vue';
 import AdminButton from '@/Components/Admin/UI/AdminButton.vue';
 import AdminInput from '@/Components/Admin/UI/AdminInput.vue';
 import ContentPacksNavTabs from '@/Components/Admin/ContentPacksNavTabs.vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import { formatMoney } from '@/Utils/money';
 
 defineOptions({ layout: AdminLayout });
@@ -63,14 +62,14 @@ function save() {
                 <div class="text-[11px] uppercase tracking-wider text-zinc-400">Минимальная цена</div>
                 <div class="mt-1 flex items-center gap-1.5 text-lg font-bold text-emerald-300">
                     <span>от {{ formatMoney(form.min_price || 0) }}</span>
-                    <CoinIcon color="blue" size="sm" />
+                    <span class="font-semibold">₽</span>
                 </div>
             </div>
             <div class="bg-zinc-900/60 border border-zinc-800 rounded-xl p-4">
                 <div class="text-[11px] uppercase tracking-wider text-zinc-400">Максимальная цена (рейтинг ≥ {{ ratingLowThreshold }})</div>
                 <div class="mt-1 flex items-center gap-1.5 text-lg font-bold text-zinc-100">
                     <span>до {{ formatMoney(form.max_price || 0) }}</span>
-                    <CoinIcon color="blue" size="sm" />
+                    <span class="font-semibold">₽</span>
                 </div>
             </div>
             <div class="bg-zinc-900/60 border border-zinc-800 rounded-xl p-4">
@@ -78,7 +77,7 @@ function save() {
                 <div class="mt-1 flex items-center gap-1.5 text-lg font-bold text-amber-300">
                     <template v-if="form.low_rating_max_price !== '' && form.low_rating_max_price !== null">
                         <span>до {{ formatMoney(form.low_rating_max_price) }}</span>
-                        <CoinIcon color="blue" size="sm" />
+                        <span class="font-semibold">₽</span>
                     </template>
                     <span v-else class="text-sm text-zinc-400 font-normal">Совпадает с общим максимумом</span>
                 </div>
@@ -90,7 +89,7 @@ function save() {
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <AdminInput
                     v-model.number="form.min_price"
-                    label="Минимальная цена пака (🪙) *"
+                    label="Минимальная цена пака (₽) *"
                     type="number"
                     min="1"
                     max="999999"
@@ -101,7 +100,7 @@ function save() {
 
                 <AdminInput
                     v-model.number="form.max_price"
-                    label="Максимальная цена пака (🪙) *"
+                    label="Максимальная цена пака (₽) *"
                     type="number"
                     min="1"
                     max="999999"
@@ -113,7 +112,7 @@ function save() {
                 <div class="md:col-span-2">
                     <AdminInput
                         v-model="form.low_rating_max_price"
-                        :label="`Лимит максимальной цены при низком рейтинге (< ${ratingLowThreshold} баллов) (🪙)`"
+                        :label="`Лимит максимальной цены при низком рейтинге (< ${ratingLowThreshold} баллов) (₽)`"
                         type="number"
                         min="1"
                         max="999999"

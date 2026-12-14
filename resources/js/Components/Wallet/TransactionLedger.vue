@@ -1,7 +1,6 @@
 <script setup>
 import { ref, computed, onUnmounted } from 'vue';
 import SiteModal from '@/Components/Site/SiteModal.vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import { formatMoney } from '@/Utils/money';
 import { ElTooltip, ElIcon } from 'element-plus';
 import { BottomLeft, TopRight, Clock, Check, CopyDocument, QuestionFilled, ArrowDown } from '@element-plus/icons-vue';
@@ -379,18 +378,18 @@ onUnmounted(() => {
                         }"
                     >
                         <span>{{ formatSignedAmount(tx) }}</span>
-                        <CoinIcon :color="tx.currency === 'pink' ? 'pink' : 'blue'" size="xs" />
+                        <span class="font-semibold">₽</span>
                     </div>
                     <div class="wallet-tx-remain flex items-center justify-end gap-1">
                         <template v-if="tx.metadata?.held">
                             <span>В холде:</span>
                             <span style="color: #38bdf8;">{{ formatMoney(tx.held_balance_after) }}</span>
-                            <CoinIcon :color="tx.currency === 'pink' ? 'pink' : 'blue'" size="xs" />
+                            <span class="font-semibold">₽</span>
                         </template>
                         <template v-else>
                             <span>Остаток:</span>
                             <span>{{ formatMoney(tx.balance_after) }}</span>
-                            <CoinIcon :color="tx.currency === 'pink' ? 'pink' : 'blue'" size="xs" />
+                            <span class="font-semibold">₽</span>
                         </template>
                     </div>
                 </div>
@@ -434,7 +433,7 @@ onUnmounted(() => {
                         }"
                     >
                         <span>{{ formatSignedAmount(selectedTx) }}</span>
-                        <CoinIcon :color="selectedTx.currency === 'pink' ? 'pink' : 'blue'" size="sm" />
+                        <span class="font-semibold">₽</span>
                     </div>
                     <span class="wallet-tx-status-pill" :class="getStatusBadge(selectedTx).class">
                         <span v-if="selectedTx.status !== 'completed'" class="wallet-tx-status-dot"></span>
@@ -469,7 +468,7 @@ onUnmounted(() => {
                         </el-tooltip>
                         <span class="wallet-tx-detail-val wallet-tx-detail-val--accent flex items-center gap-1">
                             <span>{{ formatMoney(selectedTx.balance_after) }}</span>
-                            <CoinIcon :color="selectedTx.currency === 'pink' ? 'pink' : 'blue'" size="xs" />
+                            <span class="font-semibold">₽</span>
                         </span>
                     </div>
                     <div
@@ -495,7 +494,7 @@ onUnmounted(() => {
                         </el-tooltip>
                         <span class="wallet-tx-detail-val flex items-center gap-1" style="color: #38bdf8;">
                             <span>{{ formatMoney(selectedTx.held_balance_after) }}</span>
-                            <CoinIcon :color="selectedTx.currency === 'pink' ? 'pink' : 'blue'" size="xs" />
+                            <span class="font-semibold">₽</span>
                         </span>
                     </div>
                     <button
@@ -540,7 +539,7 @@ onUnmounted(() => {
                         <span class="wallet-tx-detail-label">Сумма заказа</span>
                         <span class="wallet-tx-detail-val flex items-center gap-1">
                             <span>{{ formatMoney(selectedTx.metadata.gross_amount) }}</span>
-                            <CoinIcon :color="selectedTx.currency === 'pink' ? 'pink' : 'blue'" size="xs" />
+                            <span class="font-semibold">₽</span>
                         </span>
                     </div>
                     <div
@@ -550,7 +549,7 @@ onUnmounted(() => {
                         <span class="wallet-tx-detail-label">Комиссия сервиса</span>
                         <span class="wallet-tx-detail-val flex items-center gap-1" style="color: #fb7185;">
                             <span>-{{ formatMoney(selectedTx.metadata.fee_amount) }}</span>
-                            <CoinIcon :color="selectedTx.currency === 'pink' ? 'pink' : 'blue'" size="xs" />
+                            <span class="font-semibold">₽</span>
                         </span>
                     </div>
                     <div

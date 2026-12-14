@@ -6,7 +6,6 @@ import { extractErrorMessage } from '@/Utils/error';
 import { formatDisplayMoney } from '@/Utils/money';
 import SiteModal from '@/Components/Site/SiteModal.vue';
 import AppCheckbox from '@/Components/AppCheckbox.vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import { useTranslations } from '@/composables/useTranslations';
 
 const { __, locale } = useTranslations();
@@ -228,7 +227,7 @@ watch(() => props.modelValue, (val) => {
                         <span class="sof-svc__name">{{ tName(svc) }}</span>
                         <span class="sof-svc__price inline-flex items-center gap-1">
                             <span>{{ formatMoney(svc.price ?? 0) }}</span>
-                            <CoinIcon color="blue" size="xs" />
+                            <span class="font-semibold">₽</span>
                             <template v-if="tUnit(svc)">&thinsp;/&thinsp;{{ tUnit(svc) }}</template>
                         </span>
                     </label>
@@ -278,7 +277,7 @@ watch(() => props.modelValue, (val) => {
                                 <span class="sof-svc__name">{{ tName(svc) }}</span>
                                 <span class="sof-svc__price inline-flex items-center gap-1">
                                     <span>{{ formatMoney(svc.price ?? 0) }}</span>
-                                    <CoinIcon color="blue" size="xs" />
+                                    <span class="font-semibold">₽</span>
                                     <template v-if="tUnit(svc)">&thinsp;/&thinsp;{{ tUnit(svc) }}</template>
                                 </span>
                             </label>
@@ -300,7 +299,7 @@ watch(() => props.modelValue, (val) => {
                             <span class="sof-island__name">{{ s.name }}</span>
                             <span class="sof-island__price inline-flex items-center gap-1">
                                 <span>{{ formatMoney(s.price ?? 0) }}</span>
-                                <CoinIcon color="blue" size="xs" />
+                                <span class="font-semibold">₽</span>
                                 <template v-if="s.time_unit">&thinsp;/&thinsp;{{ s.time_unit }}</template>
                             </span>
                             <button class="sof-island__remove" @click="removeSelected(s.id)" :aria-label="__('chat.offer.remove')">

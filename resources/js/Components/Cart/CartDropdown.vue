@@ -6,7 +6,6 @@ import { formatDisplayMoney, formatMoney, roundHalfUp } from '@/Utils/money';
 import { useTranslations } from '@/composables/useTranslations';
 import { useModalHistory } from '@/composables/useModalHistory';
 import { Picture, Briefcase } from '@element-plus/icons-vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import { extractErrorMessage } from '@/Utils/error';
 
 const { __ } = useTranslations();
@@ -138,10 +137,15 @@ const contentTotalCharged = computed(() => {
 
 async function purchaseContent() {
     if (purchasing.value || !contentItems.value.length) return;
+    const idolIds = new Set(contentItems.value.map(i => i.idol_id).filter(Boolean));
+    if (idolIds.size > 1) {
+        contentError.value = 'В одной покупке могут находиться контент-паки только одного айдола.';
+        return;
+    }
     purchasing.value = true;
     contentError.value = '';
     try {
-        await axios.post(route('content-packs.purchase'), {
+        const { data } = await axios.post(route('content-packs.purchase'), {
             items: contentItems.value.map(i => i.pack_id),
             fee_covered_platform: contentFeeCovered.value,
             fee_covered_withdrawal: contentFeeCovered.value,
@@ -149,6 +153,10 @@ async function purchaseContent() {
         emit('clear-content');
         if (modalHistory?.skipHistoryBack) modalHistory.skipHistoryBack();
         isOpen.value = false;
+        if (data?.payment_url) {
+            window.location.href = data.payment_url;
+            return;
+        }
         router.reload({ only: ['purchasedPackIds', 'contentPacks', 'idols'] });
     } catch (e) {
         contentError.value = extractErrorMessage(e, __('cart.pay.error'));
@@ -228,7 +236,7 @@ async function purchaseContent() {
                                 <div class="rc-line__bottom">
                                     <span class="rc-line__price inline-flex items-center gap-1">
                                         <span>{{ formatMoney(item.price || 0) }}</span>
-                                        <CoinIcon color="blue" size="xs" />
+                                        <span class="font-semibold">₽</span>
                                         <template v-if="item.time_unit">&thinsp;/&thinsp;{{ item.time_unit }}</template>
                                     </span>
                                     <div class="rc-qty">
@@ -246,14 +254,14 @@ async function purchaseContent() {
                         <span class="rc-fee-row__label">Сервисный сбор:</span>
                         <span class="rc-fee-row__sum inline-flex items-center gap-1">
                             <span>{{ formatMoney(customerServiceFee) }}</span>
-                            <CoinIcon color="blue" size="xs" />
+                            <span class="font-semibold">₽</span>
                         </span>
                     </div>
                     <div class="rc-total">
                         <span class="rc-total__label">{{ __('cart.total') }}</span>
                         <span class="rc-total__sum inline-flex items-center gap-1">
                             <span>{{ formatMoney(servicesTotalWithFee) }}</span>
-                            <CoinIcon color="blue" size="xs" />
+                            <span class="font-semibold">₽</span>
                         </span>
                     </div>
                     <div class="rc-perf"><span class="rc-perf__line"></span></div>
@@ -290,7 +298,7 @@ async function purchaseContent() {
                                 <div class="rc-line__bottom">
                                     <span class="rc-line__price inline-flex items-center gap-1">
                                         <span>{{ formatMoney(item.price || 0) }}</span>
-                                        <CoinIcon color="blue" size="xs" />
+                                        <span class="font-semibold">₽</span>
                                     </span>
                                 </div>
                             </div>
@@ -317,7 +325,7 @@ async function purchaseContent() {
                         <span class="rc-total__label">{{ __('cart.total') }}</span>
                         <span class="rc-total__sum inline-flex items-center gap-1">
                             <span>{{ formatMoney(contentTotalCharged) }}</span>
-                            <CoinIcon color="blue" size="xs" />
+                            <span class="font-semibold">₽</span>
                         </span>
                     </div>
                     <div class="rc-perf"><span class="rc-perf__line"></span></div>

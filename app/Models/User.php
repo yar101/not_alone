@@ -333,9 +333,9 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(WalletTransaction::class);
     }
 
-    public function coinPackPurchases(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function paymentIntents(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
-        return $this->hasMany(CoinPackPurchase::class);
+        return $this->hasMany(PaymentIntent::class);
     }
 
     public function chargebackClaims(): \Illuminate\Database\Eloquent\Relations\HasMany

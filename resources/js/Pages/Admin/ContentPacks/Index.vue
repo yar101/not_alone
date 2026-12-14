@@ -10,7 +10,6 @@ import AdminBadge from '@/Components/Admin/UI/AdminBadge.vue';
 import AdminButton from '@/Components/Admin/UI/AdminButton.vue';
 import AdminInput from '@/Components/Admin/UI/AdminInput.vue';
 import ContentPacksNavTabs from '@/Components/Admin/ContentPacksNavTabs.vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import { formatMoney } from '@/Utils/money';
 import {
     Check, Close, Search, View, Picture, ArrowRight
@@ -313,7 +312,7 @@ function formatDate(iso) {
                 <td class="py-3 px-4 whitespace-nowrap">
                     <div class="flex items-center gap-1.5 font-bold text-zinc-100 text-xs">
                         <span>{{ formatMoney(pack.price) }}</span>
-                        <CoinIcon color="blue" size="xs" />
+                        <span class="font-semibold">₽</span>
                     </div>
                 </td>
 

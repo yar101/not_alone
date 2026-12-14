@@ -6,6 +6,7 @@ use App\Enums\OrderStatus;
 use App\Enums\WalletTransactionType;
 use App\Models\ContentPack;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\PlatformSetting;
 use App\Models\Service;
 use App\Models\ServiceCategory;
@@ -42,8 +43,24 @@ class WalletAndTrialOrderIntegrityTest extends TestCase
         $idol1 = User::factory()->create(['is_idol' => true]);
         $idol2 = User::factory()->create(['is_idol' => true]);
 
-        $this->walletService->deposit($customer1, 1000, 'Init balance', null, [], false);
-        $this->walletService->deposit($customer2, 1000, 'Init balance', null, [], false);
+        $category = ServiceCategory::create(['name' => 'Категория тест']);
+        $timeUnit = ServiceTimeUnit::create(['name' => 'Час тест']);
+        $service1 = Service::create([
+            'user_id' => $idol1->id,
+            'category_id' => $category->id,
+            'time_unit_id' => $timeUnit->id,
+            'name' => 'Услуга 1',
+            'price' => 500,
+            'is_active' => true,
+        ]);
+        $service2 = Service::create([
+            'user_id' => $idol2->id,
+            'category_id' => $category->id,
+            'time_unit_id' => $timeUnit->id,
+            'name' => 'Услуга 2',
+            'price' => 600,
+            'is_active' => true,
+        ]);
 
         // Order 1 (idol1)
         $order1 = Order::create([
@@ -53,7 +70,7 @@ class WalletAndTrialOrderIntegrityTest extends TestCase
             'paid_at' => now()->subHours(5),
             'completed_at' => now(),
         ]);
-        $this->walletService->hold($customer1, 500, $order1, 'Order 1 hold');
+        OrderItem::create(['order_id' => $order1->id, 'service_id' => $service1->id, 'price' => 500, 'quantity' => 1]);
         $this->walletService->releaseHold($order1);
 
         // Advance completed_at past dispute window and deactivate idol1 wallet
@@ -69,7 +86,7 @@ class WalletAndTrialOrderIntegrityTest extends TestCase
             'paid_at' => now()->subHours(5),
             'completed_at' => now(),
         ]);
-        $this->walletService->hold($customer2, 600, $order2, 'Order 2 hold');
+        OrderItem::create(['order_id' => $order2->id, 'service_id' => $service2->id, 'price' => 600, 'quantity' => 1]);
         $this->walletService->releaseHold($order2);
 
         // Advance completed_at past dispute window for order 2
@@ -102,7 +119,16 @@ class WalletAndTrialOrderIntegrityTest extends TestCase
 
         $customer = User::factory()->create();
         $idol = User::factory()->create(['is_idol' => true]);
-        $this->walletService->deposit($customer, 1000, 'Init balance', null, [], false);
+        $category = ServiceCategory::create(['name' => 'Категория авто']);
+        $timeUnit = ServiceTimeUnit::create(['name' => 'Час авто']);
+        $service = Service::create([
+            'user_id' => $idol->id,
+            'category_id' => $category->id,
+            'time_unit_id' => $timeUnit->id,
+            'name' => 'Услуга авто',
+            'price' => 400,
+            'is_active' => true,
+        ]);
 
         $order = Order::create([
             'customer_id' => $customer->id,
@@ -110,8 +136,7 @@ class WalletAndTrialOrderIntegrityTest extends TestCase
             'status' => OrderStatus::Paid,
             'paid_at' => now()->subHours(80),
         ]);
-
-        $this->walletService->hold($customer, 400, $order, 'Order hold');
+        OrderItem::create(['order_id' => $order->id, 'service_id' => $service->id, 'price' => 400, 'quantity' => 1]);
 
         $exitCode = Artisan::call('orders:auto-complete');
         $this->assertEquals(0, $exitCode);
@@ -185,7 +210,6 @@ class WalletAndTrialOrderIntegrityTest extends TestCase
     public function test_content_pack_bulk_purchase_rejects_own_pack(): void
     {
         $author = User::factory()->create(['is_idol' => true]);
-        $this->walletService->deposit($author, 1000, 'Init balance', null, [], false);
 
         $pack = ContentPack::create([
             'user_id' => $author->id,
@@ -285,8 +309,16 @@ class WalletAndTrialOrderIntegrityTest extends TestCase
     {
         $customer = User::factory()->create();
         $idol = User::factory()->create(['is_idol' => true]);
-
-        $this->walletService->deposit($customer, 50000, 'Init customer', null, [], false);
+        $category = ServiceCategory::create(['name' => 'Категория овердрафт']);
+        $timeUnit = ServiceTimeUnit::create(['name' => 'Час овердрафт']);
+        $service = Service::create([
+            'user_id' => $idol->id,
+            'category_id' => $category->id,
+            'time_unit_id' => $timeUnit->id,
+            'name' => 'Услуга овердрафт',
+            'price' => 50000,
+            'is_active' => true,
+        ]);
 
         $order = Order::create([
             'customer_id' => $customer->id,
@@ -295,8 +327,8 @@ class WalletAndTrialOrderIntegrityTest extends TestCase
             'paid_at' => now()->subHours(5),
             'completed_at' => now()->subHours(2),
         ]);
+        OrderItem::create(['order_id' => $order->id, 'service_id' => $service->id, 'price' => 50000, 'quantity' => 1]);
 
-        $this->walletService->hold($customer, 50000, $order, 'Order hold');
         $this->walletService->releaseHold($order);
 
         // Release payout to idol transitions order to Closed

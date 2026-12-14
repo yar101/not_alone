@@ -50,12 +50,12 @@ class ProfileController extends Controller
 
         $user = $request->user();
 
-        if ($user->chargeback_debt > 0 || ($user->wallet && (float) $user->wallet->balance < 0)) {
+        if ($user->chargeback_debt > 0) {
             return back()->withErrors(['password' => 'Невозможно удалить аккаунт при наличии задолженности. Пожалуйста, погасите задолженность.']);
         }
 
-        if ($user->wallet && (float) $user->wallet->held_balance > 0) {
-            return back()->withErrors(['password' => 'Невозможно удалить аккаунт при наличии средств в заморозке.']);
+        if ($user->wallet && (float) $user->wallet->pink_held_balance > 0) {
+            return back()->withErrors(['password' => 'Невозможно удалить аккаунт при наличии средств в удержании.']);
         }
 
         $hasActiveOrders = Order::where(function ($q) use ($user) {

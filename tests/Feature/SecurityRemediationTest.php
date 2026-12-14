@@ -37,12 +37,10 @@ function createTestAdmin(): Admin
 
 test('content pack cannot be purchased twice and does not double charge buyer', function () {
     config(['services.payments.mock_purchases' => false]);
-    $walletService = app(WalletService::class);
+    $directPaymentService = app(\App\Services\Payments\DirectPaymentService::class);
 
     $seller = User::factory()->create(['is_idol' => true]);
     $buyer = User::factory()->create();
-
-    $walletService->deposit($buyer, 1000.00, 'Initial deposit');
 
     $pack = ContentPack::create([
         'user_id' => $seller->id,
@@ -52,23 +50,17 @@ test('content pack cannot be purchased twice and does not double charge buyer', 
         'status' => 'published',
     ]);
 
-    // 1st purchase succeeds
-    $purchase1 = $walletService->purchaseContentPack($buyer, $pack);
-    expect($purchase1)->not->toBeNull();
+    // 1st purchase succeeds via direct payment webhook
+    $intent = $directPaymentService->createContentPackIntent($buyer, collect([$pack]));
+    test()->settlePaymentIntent($intent);
 
-    $buyerWallet = $walletService->getOrCreateWallet($buyer);
-    expect((float) $buyerWallet->balance)->toEqual(800.00);
-
-    // 2nd purchase throws DomainException and does NOT deduct funds
+    // 2nd purchase throws DomainException and does NOT duplicate purchase
     try {
-        $walletService->purchaseContentPack($buyer, $pack);
+        $directPaymentService->createContentPackIntent($buyer, collect([$pack]));
         $this->fail('Expected DomainException was not thrown');
     } catch (\DomainException $e) {
-        expect($e->getMessage())->toContain('уже приобретён');
+        expect($e->getMessage())->toContain('уже приобретен');
     }
-
-    $buyerWallet->refresh();
-    expect((float) $buyerWallet->balance)->toEqual(800.00);
 
     // Verify purchase count is exactly 1
     expect(ContentPackPurchase::where('content_pack_id', $pack->id)->where('user_id', $buyer->id)->count())->toBe(1);
@@ -81,8 +73,6 @@ test('completed order refund claws back payout from idol, reverses platform fee,
 
     $idol = User::factory()->create(['is_idol' => true, 'rating' => 50.0]);
     $customer = User::factory()->create();
-
-    $walletService->deposit($customer, 1000.00, 'Initial deposit');
 
     $category = ServiceCategory::create(['name' => 'Разговоры_'.uniqid()]);
     $unit = ServiceTimeUnit::create(['name' => '30 мин_'.uniqid()]);
@@ -108,22 +98,16 @@ test('completed order refund claws back payout from idol, reverses platform fee,
         'quantity' => 1,
     ]);
 
-    // Pay order -> hold customer funds (500) + 0% service fee (0)
-    $orderService->pay($order, $customer);
+    // Pay order via direct gateway webhook
+    test()->payOrderViaWebhook($order, $customer);
 
-    $custWallet = $walletService->getOrCreateWallet($customer);
-    expect((float) $custWallet->balance)->toEqual(500.00);
-    expect((float) $custWallet->held_balance)->toEqual(500.00);
-
-    // Complete order (releases customer hold, holds idol net payout during dispute window)
+    // Complete order (holds idol net payout during dispute window)
     $orderService->confirmCompletion($order, $customer);
     $order->refresh();
     expect($order->status)->toBe(OrderStatus::Completed);
 
     $idolWallet = $walletService->getOrCreateWallet($idol);
     expect((float) $idolWallet->pink_held_balance)->toBeGreaterThan(0.00);
-    $custWallet->refresh();
-    expect((float) $custWallet->held_balance)->toEqual(0.00);
 
     $admin = createTestAdmin();
 
@@ -137,9 +121,13 @@ test('completed order refund claws back payout from idol, reverses platform fee,
     $idolWallet->refresh();
     expect((float) $idolWallet->pink_held_balance)->toEqual(0.00);
 
-    // Customer receives 100% services refund back to available balance (500 + 500 = 1000)
-    $custWallet->refresh();
-    expect((float) $custWallet->balance)->toEqual(1000.00);
+    // Customer receives 100% direct refund transaction
+    $refundTx = \App\Models\WalletTransaction::where('user_id', $customer->id)
+        ->where('reference_id', $order->id)
+        ->where('type', \App\Enums\WalletTransactionType::OrderRefund)
+        ->first();
+    expect($refundTx)->not->toBeNull();
+    expect((float) $refundTx->amount)->toEqual(500.00);
 });
 
 test('support chat controller rejects requests on non-support conversations with 404', function () {

@@ -94,7 +94,7 @@ class OrderController extends Controller
         ]);
 
         try {
-            $this->service->pay(
+            $result = $this->service->pay(
                 $order,
                 $request->user(),
                 (bool) ($validated['fee_covered_platform'] ?? $validated['fee_covered'] ?? false),
@@ -110,7 +110,7 @@ class OrderController extends Controller
             return response()->json(['error' => $e->getMessage()], 422);
         }
 
-        return response()->json(['status' => 'paid']);
+        return response()->json($result);
     }
 
     public function cancel(Request $request, Order $order): JsonResponse

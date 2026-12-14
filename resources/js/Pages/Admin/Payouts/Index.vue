@@ -7,7 +7,6 @@ import AdminBadge from '@/Components/Admin/UI/AdminBadge.vue';
 import AdminDrawer from '@/Components/Admin/UI/AdminDrawer.vue';
 import AdminModal from '@/Components/Admin/UI/AdminModal.vue';
 import AdminPagination from '@/Components/Admin/AdminPagination.vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import { formatMoney } from '@/Utils/money';
 import axios from 'axios';
 import {

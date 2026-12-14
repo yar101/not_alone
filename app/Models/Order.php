@@ -105,13 +105,13 @@ class Order extends Model
 
     public function getHeldAmountAttribute(): float
     {
-        $hold = $this->walletTransactions()
-            ->where('type', \App\Enums\WalletTransactionType::OrderHold)
-            ->where('status', \App\Enums\WalletTransactionStatus::Completed)
+        $intent = PaymentIntent::where('payable_type', PaymentIntent::TYPE_ORDER)
+            ->where('payable_id', $this->id)
+            ->where('status', PaymentIntent::STATUS_HELD_SAFE_DEAL)
             ->latest('id')
             ->first();
 
-        return $hold ? abs((float) $hold->amount) : (float) $this->total_price;
+        return $intent ? (float) $intent->amount : (float) $this->total_with_fee;
     }
 
     public function walletTransactions(): \Illuminate\Database\Eloquent\Relations\MorphMany

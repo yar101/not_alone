@@ -13,7 +13,6 @@ use App\Models\ServiceCategory;
 use App\Models\ServiceChangeRequest;
 use App\Models\ServiceTimeUnit;
 use App\Models\User;
-use App\Services\WalletService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 
@@ -65,7 +64,7 @@ test('Admin Dashboard opens successfully when broadcast has null admin relation'
     );
 });
 
-test('WalletService purchaseContentPack throws DomainException when author is missing', function () {
+test('DirectPaymentService createContentPackIntent throws DomainException when author is missing', function () {
     $buyer = User::factory()->create();
 
     DB::statement("SET session_replication_role = 'replica';");
@@ -78,9 +77,9 @@ test('WalletService purchaseContentPack throws DomainException when author is mi
     ]);
     DB::statement("SET session_replication_role = 'origin';");
 
-    $walletService = app(WalletService::class);
+    $directPaymentService = app(\App\Services\Payments\DirectPaymentService::class);
 
-    expect(fn () => $walletService->purchaseContentPack($buyer, $pack))
+    expect(fn () => $directPaymentService->createContentPackIntent($buyer, collect([$pack])))
         ->toThrow(\DomainException::class, 'Автор контент-пака недоступен.');
 });
 

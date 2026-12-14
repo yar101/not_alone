@@ -5,10 +5,13 @@ namespace App\Services\Payments;
 use App\Enums\WalletTransactionStatus;
 use App\Enums\WalletTransactionType;
 use App\Exceptions\PaymentGatewayException;
+use App\Models\PaymentIntent;
 use App\Models\ProcessedWebhookEvent;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
+use App\Services\DonationService;
+use App\Services\OrderService;
 use App\Services\WalletService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -27,7 +30,6 @@ class PaymentWebhookService
         $isSandbox = (bool) config('services.payment_gateway.payanyway.is_sandbox', true);
         $secret = (string) config('services.payment_gateway.webhook_secret', '');
 
-        // Replay protection: 300 seconds window
         if ($timestamp !== null) {
             $ts = is_numeric($timestamp) ? (int) $timestamp : strtotime($timestamp);
             if ($ts && abs(now()->timestamp - $ts) > 300) {
@@ -40,7 +42,6 @@ class PaymentWebhookService
             }
         }
 
-        // Test signature shortcut for testing/local
         if (($isSandbox || app()->environment(['local', 'testing'])) && $signature === 'test-signature') {
             return true;
         }
@@ -53,7 +54,6 @@ class PaymentWebhookService
             return false;
         }
 
-        // Verify either payload-only or timestamp.payload (HMAC-SHA256)
         $expected1 = hash_hmac('sha256', ($timestamp ? $timestamp.'.' : '').$rawPayload, $secret);
         $expected2 = hash_hmac('sha256', $rawPayload, $secret);
 
@@ -81,7 +81,6 @@ class PaymentWebhookService
         $eventType = (string) ($payload['event'] ?? $payload['action'] ?? $payload['type'] ?? 'unknown');
         $idempotencyKey = (string) ($payload['idempotency_key'] ?? $payload['data']['idempotency_key'] ?? $eventId);
 
-        // 1. Idempotency check: prevent duplicate event processing
         $existing = ProcessedWebhookEvent::where('event_id', $eventId)->first();
         if ($existing) {
             Log::info("Payment webhook event {$eventId} already processed; skipping");
@@ -95,12 +94,12 @@ class PaymentWebhookService
 
         Log::info("Processing payment webhook {$eventId}: {$eventType}");
 
-        // 2. Event Dispatching
         $data = $payload['data'] ?? $payload;
 
         DB::transaction(function () use ($eventType, $data, $eventId, $idempotencyKey, $payload) {
             match ($eventType) {
                 'invoice.paid', 'payment.succeeded' => $this->handlePaymentSucceeded($data, $idempotencyKey),
+                'refund.succeeded' => $this->handleRefundSucceeded($data),
                 'self_employed.bound' => $this->handleSelfEmployedBound($data),
                 'payout.succeeded' => $this->handlePayoutSucceeded($data, $idempotencyKey),
                 'payout.failed' => $this->handlePayoutFailed($data, $idempotencyKey),
@@ -126,42 +125,54 @@ class PaymentWebhookService
 
     protected function handlePaymentSucceeded(array $data, string $idempotencyKey): void
     {
-        $userId = (int) ($data['customer_id'] ?? $data['user_id'] ?? $data['metadata']['user_id'] ?? 0);
-        $amount = (float) ($data['amount'] ?? 0.0);
-
-        if ($userId <= 0 || $amount <= 0.0) {
-            Log::warning('Payment succeeded webhook with missing user_id or non-positive amount', $data);
+        $operationId = (string) ($data['operation_id'] ?? $data['MNT_TRANSACTION_ID'] ?? $data['id'] ?? '');
+        if ($operationId === '') {
+            Log::warning('Payment succeeded webhook missing operation_id', $data);
 
             return;
         }
 
-        $user = User::find($userId);
-        if (! $user) {
-            Log::warning("Customer #{$userId} not found for payment webhook");
+        $intent = PaymentIntent::where('gateway_operation_id', $operationId)->lockForUpdate()->first();
+        if (! $intent) {
+            Log::warning("PaymentIntent not found for operation_id {$operationId}", $data);
 
             return;
         }
 
-        $driver = (string) config('services.payment_gateway.driver', 'payanyway');
-        $desc = 'Пополнение баланса (100% зачисление, эквайринг 0%)';
-        $meta = [
-            'gateway' => $driver,
-            'gateway_operation_id' => $data['operation_id'] ?? $data['id'] ?? null,
-            'payment_method' => $data['payment_method'] ?? 'sbp',
-            'fiscal_receipt_type' => '54_fz_advance',
-            'fiscal_status' => 'registered',
-        ];
+        if ($intent->status !== PaymentIntent::STATUS_PENDING) {
+            Log::info("PaymentIntent #{$intent->id} already in status {$intent->status}; skipping");
 
-        $this->walletService->deposit(
-            user: $user,
-            amount: $amount,
-            description: $desc,
-            idempotencyKey: $idempotencyKey,
-            metadata: $meta,
-            applyFee: false
-        );
+            return;
+        }
 
-        Log::info("Credited {$amount} blue coins to user #{$userId} via payment webhook");
+        $paymentMethod = (string) ($data['payment_method'] ?? 'sbp');
+        $safeDealId = (string) ($data['safe_deal_id'] ?? $data['MNT_OPERATION_ID'] ?? $operationId);
+
+        match ($intent->payable_type) {
+            PaymentIntent::TYPE_ORDER => app(OrderService::class)->confirmGatewayPayment($intent, $paymentMethod, $safeDealId),
+            PaymentIntent::TYPE_CONTENT_PACK => $this->walletService->settleContentPackIntent($intent, $paymentMethod),
+            PaymentIntent::TYPE_DONATION => app(DonationService::class)->settleGatewayDonation($intent, $paymentMethod),
+            PaymentIntent::TYPE_AVATAR_FRAME => $this->walletService->settleAvatarFrameIntent($intent, $paymentMethod),
+            default => Log::warning("Unknown PaymentIntent payable_type: {$intent->payable_type}"),
+        };
+    }
+
+    protected function handleRefundSucceeded(array $data): void
+    {
+        $operationId = (string) ($data['operation_id'] ?? $data['MNT_TRANSACTION_ID'] ?? '');
+        if ($operationId === '') {
+            return;
+        }
+
+        $intent = PaymentIntent::where('gateway_operation_id', $operationId)->lockForUpdate()->first();
+        if (! $intent) {
+            return;
+        }
+
+        $intent->update([
+            'status' => PaymentIntent::STATUS_REFUNDED,
+            'refunded_at' => now(),
+        ]);
     }
 
     protected function handleSelfEmployedBound(array $data): void
@@ -203,7 +214,7 @@ class PaymentWebhookService
 
         $meta = $tx->metadata ?? [];
         $meta['fns_receipt_url'] = $data['fns_receipt_url'] ?? $meta['fns_receipt_url'] ?? null;
-        $meta['settled_at'] = now()->toISOString();
+        $meta['settled_at'] = now()->toIso8601String();
         $meta['payout_status'] = 'settled';
 
         $tx->update([

@@ -7,7 +7,6 @@ import AdminPageHeader from '@/Components/Admin/AdminPageHeader.vue';
 import AdminBadge from '@/Components/Admin/UI/AdminBadge.vue';
 import AdminButton from '@/Components/Admin/UI/AdminButton.vue';
 import AdminModal from '@/Components/Admin/UI/AdminModal.vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import { formatMoney } from '@/Utils/money';
 
 defineOptions({ layout: AdminLayout });
@@ -245,7 +244,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleLbKey));
                                 <span class="text-[10px] text-zinc-500 uppercase block mb-0.5">Было:</span>
                                 <div class="text-rose-400 font-semibold flex items-center gap-1">
                                     <span>{{ field === 'price' ? formatMoney(vals.current) : (vals.current || '—') }}</span>
-                                    <CoinIcon v-if="field === 'price' && vals.current != null" color="blue" size="xs" />
+                                    <span class="font-semibold">₽</span>
                                 </div>
                             </div>
 
@@ -253,7 +252,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleLbKey));
                                 <span class="text-[10px] text-zinc-500 uppercase block mb-0.5">Стало:</span>
                                 <div class="text-emerald-400 font-semibold flex items-center gap-1">
                                     <span>{{ field === 'price' ? formatMoney(vals.pending) : (vals.pending || '—') }}</span>
-                                    <CoinIcon v-if="field === 'price' && vals.pending != null" color="blue" size="xs" />
+                                    <span class="font-semibold">₽</span>
                                 </div>
                             </div>
                         </div>

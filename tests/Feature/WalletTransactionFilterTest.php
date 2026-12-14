@@ -38,7 +38,6 @@ function makeWalletFilterOrder(float $orderAmount = 1000.00, float $customerBala
     $walletService = app(WalletService::class);
     $customerWallet = $walletService->getOrCreateWallet($customer);
     $idolWallet = $walletService->getOrCreateWallet($idol);
-    $customerWallet->forceFill(['balance' => $customerBalance])->save();
 
     $category = ServiceCategory::create(['name' => 'Тест']);
     $timeUnit = ServiceTimeUnit::create(['name' => 'Час']);
@@ -70,31 +69,20 @@ function makeWalletFilterOrder(float $orderAmount = 1000.00, float $customerBala
     return compact('customer', 'idol', 'customerWallet', 'idolWallet', 'service', 'order');
 }
 
-it('holds filter shows only hold lifecycle rows, not refunds or fees', function () {
+it('orders filter includes gateway payment and refund, holds filter excludes customer_service_fee', function () {
     $data = makeWalletFilterOrder(1000.00, 2000.00);
     $orderService = app(OrderService::class);
 
-    // CustomerServiceFee (-50) + OrderHold (-1000)
-    $orderService->pay($data['order'], $data['customer']);
+    $this->payOrderViaWebhook($data['order'], $data['customer']);
 
-    // Paid order cancellation -> refundHold unfreeze+credit row (OrderRefund)
     $admin = Admin::create(['name' => 'AdminFilter', 'email' => 'admin_filter@test.local', 'password' => 'secret']);
     $orderService->adminTransition($data['order'], OrderStatus::Cancelled, $admin->id, 'Отмена для теста фильтров');
-
-    $response = $this->actingAs($data['customer'])->getJson('/api/wallet?filter=holds');
-    $response->assertOk();
-    $types = array_column($response->json('transactions'), 'type');
-
-    expect($types)->toContain('order_hold')
-        ->and($types)->not->toContain('order_refund')
-        ->and($types)->not->toContain('customer_service_fee')
-        ->and($types)->not->toContain('platform_fee');
 
     $ordersResponse = $this->actingAs($data['customer'])->getJson('/api/wallet?filter=orders');
     $ordersResponse->assertOk();
     $ordersTypes = array_column($ordersResponse->json('transactions'), 'type');
 
-    expect($ordersTypes)->toContain('order_hold')
+    expect($ordersTypes)->toContain('gateway_payment')
         ->and($ordersTypes)->toContain('order_refund')
         ->and($ordersTypes)->not->toContain('customer_service_fee');
 });
@@ -104,8 +92,7 @@ it('holds filter keeps pending payout but drops completed payout and platform fe
     $orderService = app(OrderService::class);
     $walletService = app(WalletService::class);
 
-    $orderService->pay($data['order'], $data['customer']);
-    // releaseHold: OrderHoldRelease (customer) + pending OrderPayout + pending PlatformFee (idol)
+    $this->payOrderViaWebhook($data['order'], $data['customer']);
     $orderService->confirmCompletion($data['order'], $data['customer']);
 
     $pending = $this->actingAs($data['idol'])->getJson('/api/wallet?filter=holds');
@@ -140,8 +127,8 @@ it('packs filter includes pack sale and its platform fee, orders filter does not
         'status' => 'published',
     ]);
 
-    // testing env auto-deposits buyer balance inside purchaseContentPack
-    app(WalletService::class)->purchaseContentPack($buyer, $pack);
+    $intent = app(\App\Services\Payments\DirectPaymentService::class)->createContentPackIntent($buyer, collect([$pack]));
+    $this->settlePaymentIntent($intent);
 
     $packs = $this->actingAs($seller)->getJson('/api/wallet?filter=packs');
     $packs->assertOk();

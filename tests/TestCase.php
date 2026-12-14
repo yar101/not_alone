@@ -67,4 +67,48 @@ abstract class TestCase extends BaseTestCase
 
         return $app;
     }
+
+    protected function settlePaymentIntent(\App\Models\PaymentIntent $intent, string $method = 'sbp'): void
+    {
+        $payload = [
+            'event_id' => 'evt_'.$intent->gateway_operation_id.'_'.\Illuminate\Support\Str::random(6),
+            'event' => 'payment.succeeded',
+            'idempotency_key' => 'idem_'.$intent->gateway_operation_id,
+            'data' => [
+                'operation_id' => $intent->gateway_operation_id,
+                'amount' => (float) $intent->amount,
+                'payment_method' => $method,
+                'safe_deal_id' => 'sd_'.$intent->gateway_operation_id,
+            ],
+        ];
+
+        app(\App\Services\Payments\PaymentWebhookService::class)->handleWebhook(
+            $payload,
+            json_encode($payload),
+            'test-signature',
+            (string) now()->timestamp
+        );
+    }
+
+    protected function payOrderViaWebhook(
+        \App\Models\Order $order,
+        \App\Models\User $customer,
+        bool $feeCoveredPlatform = false,
+        bool $feeCoveredWithdrawal = false,
+        string $method = 'sbp'
+    ): \App\Models\Order {
+        $res = app(\App\Services\OrderService::class)->pay(
+            $order,
+            $customer,
+            $feeCoveredPlatform,
+            $feeCoveredWithdrawal
+        );
+
+        if (! empty($res['payment_intent_id'])) {
+            $intent = \App\Models\PaymentIntent::findOrFail($res['payment_intent_id']);
+            $this->settlePaymentIntent($intent, $method);
+        }
+
+        return $order->fresh();
+    }
 }

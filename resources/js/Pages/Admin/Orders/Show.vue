@@ -5,7 +5,6 @@ import AdminLayout from '@/Layouts/AdminLayout.vue';
 import AdminModal from '@/Components/Admin/AdminModal.vue';
 import AdminButton from '@/Components/Admin/UI/AdminButton.vue';
 import AdminBadge from '@/Components/Admin/UI/AdminBadge.vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import { ElNotification } from 'element-plus';
 import { formatMoney } from '@/Utils/money';
 import {
@@ -200,14 +199,14 @@ function getBadgeVariant(status) {
                                     <td class="py-3 text-right font-mono">
                                         <span class="inline-flex items-center gap-1 justify-end">
                                             <span>{{ formatMoney(item.price) }}</span>
-                                            <CoinIcon color="blue" size="xs" />
+                                            <span class="font-semibold">₽</span>
                                         </span>
                                     </td>
                                     <td class="py-3 text-center font-mono">{{ item.quantity }}</td>
                                     <td class="py-3 text-right font-mono font-medium text-zinc-100">
                                         <span class="inline-flex items-center gap-1 justify-end">
                                             <span>{{ formatMoney(item.subtotal) }}</span>
-                                            <CoinIcon color="blue" size="xs" />
+                                            <span class="font-semibold">₽</span>
                                         </span>
                                     </td>
                                 </tr>
@@ -218,7 +217,7 @@ function getBadgeVariant(status) {
                                     <td class="py-3 text-right font-mono font-bold text-sm text-zinc-100">
                                         <div class="inline-flex items-center gap-1 justify-end">
                                             <span>{{ formatMoney(order.total) }}</span>
-                                            <CoinIcon color="blue" size="xs" />
+                                            <span class="font-semibold">₽</span>
                                         </div>
                                         <div class="text-[11px] text-zinc-500 font-normal">({{ formatMoney(order.total) }} ₽)</div>
                                     </td>
@@ -232,7 +231,7 @@ function getBadgeVariant(status) {
                 <div class="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5 backdrop-blur-sm">
                     <div class="flex items-center justify-between mb-4 border-b border-zinc-800/80 pb-3">
                         <h2 class="text-sm font-semibold text-zinc-100">Финансовая модель сделки (BaaS / Номинальный счёт)</h2>
-                        <span class="text-[11px] text-zinc-500 font-mono">1 🪙 = 1.00 ₽</span>
+                        <span class="text-[11px] text-zinc-500 font-mono">1 ₽ = 1.00 ₽</span>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -240,7 +239,7 @@ function getBadgeVariant(status) {
                             <div class="text-[11px] text-zinc-400 mb-1">Сумма услуг (100%)</div>
                             <div class="flex items-center gap-1.5 text-base font-bold font-mono text-zinc-100">
                                 <span>{{ formatMoney(order.total) }}</span>
-                                <CoinIcon color="blue" size="xs" />
+                                <span class="font-semibold">₽</span>
                             </div>
                             <div class="text-[10px] text-zinc-500 mt-1">Оплачивается клиентом в эскроу</div>
                         </div>
@@ -249,7 +248,7 @@ function getBadgeVariant(status) {
                             <div class="text-[11px] text-zinc-400 mb-1">Сервисный сбор клиента (5%)</div>
                             <div class="flex items-center gap-1.5 text-base font-bold font-mono text-violet-400">
                                 <span>{{ formatMoney(order.total * 0.05) }}</span>
-                                <CoinIcon color="blue" size="xs" />
+                                <span class="font-semibold">₽</span>
                             </div>
                             <div class="text-[10px] text-zinc-500 mt-1">Чек онлайн-кассы 54-ФЗ</div>
                         </div>
@@ -258,7 +257,7 @@ function getBadgeVariant(status) {
                             <div class="text-[11px] text-zinc-400 mb-1">Чистый заработок айдола (88%)</div>
                             <div class="flex items-center gap-1.5 text-base font-bold font-mono text-pink-400">
                                 <span>{{ formatMoney(order.total * 0.88) }}</span>
-                                <CoinIcon color="pink" size="xs" />
+                                <span class="font-semibold">₽</span>
                             </div>
                             <div class="text-[10px] text-zinc-500 mt-1">Чек самозанятого 422-ФЗ при Closed</div>
                         </div>
@@ -321,13 +320,13 @@ function getBadgeVariant(status) {
                                     >
                                         <span class="inline-flex items-center gap-1 justify-end">
                                             <span>{{ tx.amount > 0 ? '+' : '' }}{{ formatMoney(tx.amount) }}</span>
-                                            <CoinIcon :color="tx.currency === 'pink' ? 'pink' : 'blue'" size="xs" />
+                                            <span class="font-semibold">₽</span>
                                         </span>
                                     </td>
                                     <td class="py-2.5 text-right font-mono text-zinc-400">
                                         <span class="inline-flex items-center gap-1 justify-end">
                                             <span>{{ formatMoney(tx.balance_after) }}</span>
-                                            <CoinIcon :color="tx.currency === 'pink' ? 'pink' : 'blue'" size="xs" />
+                                            <span class="font-semibold">₽</span>
                                         </span>
                                     </td>
                                     <td class="py-2.5 text-zinc-500 font-mono text-[11px]">{{ tx.created_at }}</td>

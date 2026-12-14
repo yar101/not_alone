@@ -1,6 +1,5 @@
 <script setup>
 import { computed } from 'vue';
-import CoinIcon from '@/Components/Common/CoinIcon.vue';
 import { useTranslations } from '@/composables/useTranslations';
 import { formatDisplayMoney } from '@/Utils/money';
 
@@ -42,7 +41,7 @@ const visible = computed(() => hasMin.value || hasMax.value || props.isLowRating
             <template v-else-if="hasMax">
                 {{ __('common.price_limit_max', { max: formatDisplayMoney(max) }) }}
             </template>
-            <CoinIcon color="blue" size="xs" />
+            <span class="font-semibold">₽</span>
         </span>
         <span v-if="isLowRatingCapped" class="price-limit-hint__low">
             {{ __('common.price_limit_low_rating', { threshold }) }}
