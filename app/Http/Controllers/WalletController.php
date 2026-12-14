@@ -6,6 +6,7 @@ use App\Contracts\PaymentGatewayInterface;
 use App\Enums\OrderStatus;
 use App\Enums\WalletTransactionStatus;
 use App\Enums\WalletTransactionType;
+use App\Http\Controllers\Idol\IdolOnboardingController;
 use App\Models\ContentPack;
 use App\Models\Order;
 use App\Models\PlatformSetting;
@@ -74,6 +75,7 @@ class WalletController extends Controller
             'isPayoutReady' => (bool) $user->is_payout_ready,
             'payoutPhone' => $user->payout_phone,
             'sbpBankId' => $user->sbp_bank_id,
+            'sbpBankName' => IdolOnboardingController::resolveSbpBankName($user->sbp_bank_id),
             'minPayoutThreshold' => $minPayout,
             'withdrawalFeePercent' => $withdrawalFeePercent,
             'holdMinutes' => (int) PlatformSetting::get('order_dispute_window_minutes', 60),

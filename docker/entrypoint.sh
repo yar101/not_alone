@@ -40,6 +40,12 @@ if [ "${CONTAINER_ROLE}" = "web" ] || [ -z "${CONTAINER_ROLE}" ]; then
         php artisan key:generate --force
     fi
 
+    # Ensure WebPush VAPID keys are generated
+    if [ -f /var/www/html/.env ] && { ! grep -qE '^VAPID_PUBLIC_KEY=.+' /var/www/html/.env || ! grep -qE '^VAPID_PRIVATE_KEY=.+' /var/www/html/.env; }; then
+        echo "Generating WebPush VAPID keys..."
+        php artisan webpush:vapid --force
+    fi
+
     wait_for_db
     php artisan migrate --force
     if [ "${SEED_DEV}" = "true" ]; then

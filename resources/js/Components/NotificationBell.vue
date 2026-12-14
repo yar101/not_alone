@@ -1,9 +1,9 @@
 <script setup>
-import { ref, computed, watch, inject, onMounted, onUnmounted, h, nextTick } from 'vue';
+import { ref, computed, watch, inject, onMounted, onUnmounted } from 'vue';
 import { usePage, router } from '@inertiajs/vue3';
 import axios from 'axios';
 import { formatMoney } from '@/Utils/money';
-import { ElNotification, ElIcon } from 'element-plus';
+import { ElIcon } from 'element-plus';
 import SiteModal from '@/Components/Site/SiteModal.vue';
 import {
     Promotion, Trophy, CircleClose,
@@ -25,8 +25,6 @@ const onResize = () => {
         isMobile.value = window.innerWidth < 768;
     }
 };
-const chatOpen = ref(false);
-const onToggleChat = (e) => { chatOpen.value = e.detail; };
 const { isSupported, subscribe, syncSubscription } = usePushNotifications();
 const pushPermission = ref(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported');
 
@@ -35,7 +33,6 @@ const loading = ref(false);
 const loadingMore = ref(false);
 const hasMore = ref(false);
 const beforeCursor = ref(null); // ISO string — oldest created_at seen so far
-let autoReadTimer = null;
 
 const openOrder = inject('openOrder', null);
 const openConversation = inject('openConversation', null);
@@ -113,7 +110,7 @@ async function toggleDropdown() {
     open.value = !open.value;
     if (open.value) {
         await fetchAll();
-        if (totalUnread.value) {
+        if (totalUnread.value || allItems.value.some(n => !n.read_at)) {
             markAllRead();
         }
     }
@@ -122,9 +119,15 @@ async function toggleDropdown() {
 function handleItemClick(item) {
     const authUser = page.props.auth?.user;
 
-    if (item.type === 'wallet_adjustment') {
+    if (item.type === 'wallet_adjustment' || item.type === 'idol_payout_released') {
         open.value = false;
         router.visit(route('wallet.show'));
+        return;
+    }
+
+    if (item.type === 'npd_status_lost') {
+        open.value = false;
+        router.visit(item.data?.url || '/profile/idol-onboarding');
         return;
     }
 
@@ -184,7 +187,8 @@ function handleItemClick(item) {
 }
 
 function isClickable(item) {
-    if (item.type === 'wallet_adjustment') return true;
+    if (item.type === 'wallet_adjustment' || item.type === 'idol_payout_released') return true;
+    if (item.type === 'npd_status_lost') return true;
     if (item.type === 'new_message' && item.data?.conversation_id) return true;
     if (item._cat === 'order' && (item.order_id || item.data?.order_id)) return true;
     if (item._cat === 'follow' && item.data?.user_id) return true;
@@ -212,15 +216,7 @@ const STORAGE_KEY = 'notif_active_filters';
 const defaultFilters = ['service', 'order', 'donation'];
 const activeFilters = ref([...defaultFilters]);
 
-const POPUP_STORAGE_KEY = 'notalone_popups_enabled';
 const showSettings = ref(false);
-const popupsEnabled = ref(false);
-
-watch(popupsEnabled, (val) => {
-    if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(POPUP_STORAGE_KEY, val ? 'true' : 'false');
-    }
-});
 
 watch(activeFilters, (val) => {
     if (typeof localStorage !== 'undefined') {
@@ -290,9 +286,8 @@ watch(() => page.url, () => {
 
 watch(open, (newVal) => {
     if (!newVal) {
-        forceZeroUnread.value = false;
         showSettings.value = false;
-        
+
         // На мобильных устройствах закрытие модалки SiteModal выполняет history.back(),
         // восстанавливая Inertia-стейт страницы до открытия модалки (со старыми счетчиками).
         // С небольшой задержкой запрашиваем актуальные данные с бэкенда.
@@ -303,11 +298,13 @@ watch(open, (newVal) => {
 });
 
 function reloadCounts() {
-    router.reload({ only: ['notifications_unread', 'service_unread', 'order_notifications_unread', 'messages_notifications_unread', 'follows_unread'] });
+    router.reload({
+        only: ['notifications_unread', 'service_unread', 'order_notifications_unread', 'messages_notifications_unread', 'follows_unread'],
+        onFinish: () => {
+            forceZeroUnread.value = false;
+        },
+    });
 }
-
-// ── Popup notifications ───────────────────────────────────
-const latestKnownAt = ref(null);
 
 function getNotificationTitle(item) {
     if (item._cat === 'order') {
@@ -365,6 +362,8 @@ function getNotificationTitle(item) {
         chat_status: __('notification.type.chat_status'),
         donation_received: __('notification.type.donation_received'),
         idol_payout_released: __('notification.type.idol_payout_released'),
+        npd_status_lost: data.title || __('notification.type.npd_status_lost'),
+        strike: __('notification.type.strike'),
     }[type] ?? __('notification.type.default');
 }
 
@@ -478,50 +477,23 @@ function getNotificationMessage(item) {
         params.amount = formatMoney(data.amount || 0);
     }
 
+    if (type === 'npd_status_lost' && data.message) {
+        return data.message;
+    }
+
+    if (type === 'strike') {
+        params.active = data.active_strikes_total ?? 1;
+        params.note = data.admin_note ? `${__('common.reason')}: ${data.admin_note}` : '';
+    }
+
     const msg = __(`notification.msg.${type}`, params);
 
     // Fallback for old notifications or missing keys
-    if (msg === `notification.msg.${type}` && item.message) {
-        return item.message;
+    if (msg === `notification.msg.${type}` && (data.message || item.message)) {
+        return data.message || item.message;
     }
 
     return msg;
-}
-
-function notifPopupTitle(item) {
-    return getNotificationTitle(item);
-}
-
-function renderNotif(item) {
-    const iconComp = itemIconComponent(item);
-    const iconClass = itemIconClass(item);
-    const title = getNotificationTitle(item);
-    const message = getNotificationMessage(item);
-
-    return { iconComp, iconClass, title, message };
-}
-
-function showNotifPopup(item) {
-    if (isMobile.value) return;
-    if (!popupsEnabled.value) return;
-    if (chatOpen.value) return;
-    const { iconComp, iconClass, title, message } = renderNotif(item);
-    ElNotification({
-        duration: 5000,
-        position: 'top-right',
-        offset: 70,
-        customClass: 'app-notif',
-        showClose: true,
-        message: h('div', { class: 'app-notif__body' }, [
-            h('div', { class: `app-notif__icon ${iconClass}` }, [
-                h(ElIcon, null, { default: () => h(iconComp) }),
-            ]),
-            h('div', { class: 'app-notif__text' }, [
-                h('p', { class: 'app-notif__title' }, title),
-                ...(message ? [h('p', { class: 'app-notif__msg' }, message)] : []),
-            ]),
-        ]),
-    });
 }
 
 let handlingNewNotification = false;
@@ -531,26 +503,17 @@ async function handleNewNotification() {
     forceZeroUnread.value = false;
     showSettings.value = false;
     try {
-        const { data } = await axios.get(route('notifications.combined'));
-        if (data.items.length > 0) {
-            // Ищем новые уведомления, которых мы еще не видели
-            const fresh = data.items.filter(n => !latestKnownAt.value || n.created_at > latestKnownAt.value);
-            
-            for (const item of fresh.slice(0, 3)) {
-                showNotifPopup(item);
-                await new Promise(r => setTimeout(r, 50));
+        if (open.value) {
+            const { data } = await axios.get(route('notifications.combined'));
+            allItems.value = data.items;
+            hasMore.value = data.has_more;
+            if (allItems.value.length > 0) {
+                beforeCursor.value = allItems.value[allItems.value.length - 1].created_at;
             }
-            
-            latestKnownAt.value = data.items[0].created_at;
-            
-            if (open.value) {
-                // Если колокольчик открыт, обновляем список и сразу помечаем как прочитанное
-                allItems.value = data.items;
-                await markAllRead();
-                return;
-            }
+            await markAllRead();
+            return;
         }
-    } catch (e) { 
+    } catch (e) {
         console.error('Error handling new notification', e);
     } finally {
         handlingNewNotification = false;
@@ -616,6 +579,8 @@ function itemIconComponent(item) {
             new_message: ChatDotRound,
             wallet_adjustment: Coin,
             idol_payout_released: Coin,
+            npd_status_lost: WarningFilled,
+            strike: WarningFilled,
         }[item.type] ?? Bell;
     }
     return Bell;
@@ -666,7 +631,8 @@ function itemIconClass(item) {
         if (item.type === 'new_review') return 'icon--success';
         if (item.type === 'new_message') return 'icon--personal';
         if (item.type === 'new_post' || item.type === 'new_service' || item.type === 'new_content_pack') return 'icon--success';
-        if (item.type === 'low_rating_warning') return 'icon--warning';
+        if (item.type === 'low_rating_warning' || item.type === 'npd_status_lost') return 'icon--warning';
+        if (item.type === 'strike') return 'icon--danger';
         if (item.type === 'admin_rating') return 'icon--paid';
         return 'icon--default';
     }
@@ -709,6 +675,9 @@ async function requestPush() {
     }
 }
 
+let globalEchoChannel = null;
+let userEchoChannel = null;
+
 onMounted(() => {
     if (typeof localStorage !== 'undefined') {
         const savedFilters = localStorage.getItem(STORAGE_KEY);
@@ -725,12 +694,10 @@ onMounted(() => {
                 }
             } catch (e) {}
         }
-        popupsEnabled.value = localStorage.getItem(POPUP_STORAGE_KEY) === 'true' || localStorage.getItem('notalone_popups_enabled') === 'true';
     }
 
     window.addEventListener('resize', onResize);
     document.addEventListener('click', closeOnOutside);
-    window.addEventListener('notalone:toggle-chat', onToggleChat);
 
     if (isSupported() && page.props.auth?.user) {
         if (Notification.permission === 'granted') {
@@ -738,37 +705,24 @@ onMounted(() => {
         }
     }
 
-    // Инициализируем курсор, чтобы не показывать попапы для уже существующих уведомлений
-    axios.get(route('notifications.combined'))
-        .then(({ data }) => {
-            latestKnownAt.value = data.items.length > 0
-                ? data.items[0].created_at
-                : new Date().toISOString();
-        })
-        .catch(() => { latestKnownAt.value = new Date().toISOString(); });
-
     if (window.Echo) {
-        window.Echo.channel('notifications.global')
+        globalEchoChannel = window.Echo.channel('notifications.global')
             .listen('.new-notification', handleNewNotification);
         const userId = page.props.auth?.user?.id;
         if (userId) {
-            window.Echo.private(`App.Models.User.${userId}`)
+            userEchoChannel = window.Echo.private(`App.Models.User.${userId}`)
                 .listen('.new-notification', handleNewNotification);
         }
     }
 });
 
 onUnmounted(() => {
-    clearTimeout(autoReadTimer);
     window.removeEventListener('resize', onResize);
     document.removeEventListener('click', closeOnOutside);
-    window.removeEventListener('notalone:toggle-chat', onToggleChat);
+    globalEchoChannel?.stopListening('.new-notification');
+    userEchoChannel?.stopListening('.new-notification');
     if (window.Echo) {
         window.Echo.leave('notifications.global');
-        const userId = page.props.auth?.user?.id;
-        if (userId) {
-            window.Echo.leave(`App.Models.User.${userId}`);
-        }
     }
 });
 
@@ -810,14 +764,6 @@ defineExpose({ toggleDropdown });
                 </div>
 
                 <div v-if="showSettings" class="notif-settings-panel">
-                    <div class="notif-setting-item">
-                        <span class="notif-setting-label">Всплывающие уведомления на экране</span>
-                        <label class="toggle-switch">
-                            <input type="checkbox" v-model="popupsEnabled" style="display: none;">
-                            <div class="slider" :class="{ 'slider--on': popupsEnabled }"></div>
-                        </label>
-                    </div>
-
                     <div class="notif-setting-group">
                         <div class="notif-setting-group-title">Отображаемые категории</div>
                         <div class="notif-filters-compact">
@@ -1777,38 +1723,6 @@ defineExpose({ toggleDropdown });
 </style>
 
 <style scoped>
-.toggle-switch {
-    width: 28px;
-    height: 16px;
-    background: rgba(255, 255, 255, 0.1);
-    border-radius: 10px;
-    position: relative;
-    transition: background 0.2s;
-    border: 1px solid rgba(255, 255, 255, 0.05);
-}
-.slider {
-    position: absolute;
-    top: 1px;
-    left: 2px;
-    width: 12px;
-    height: 12px;
-    background: rgba(255, 255, 255, 0.5);
-    border-radius: 50%;
-    transition: transform 0.2s, background 0.2s;
-}
-.slider--on {
-    transform: translateX(12px);
-    background: var(--color-base-1);
-}
-.popup-toggle-label:hover .toggle-switch {
-    background: rgba(255, 255, 255, 0.15);
-}
-.popup-toggle-label:hover {
-    color: rgba(255, 255, 255, 0.6) !important;
-}
-</style>
-
-<style scoped>
 .notif-settings-btn {
     background: transparent;
     border: none;
@@ -1883,19 +1797,8 @@ defineExpose({ toggleDropdown });
     margin-right: 0.4rem;
 }
 
-.notif-setting-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 0.75rem 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-}
-.notif-setting-label {
-    font-size: 0.9rem;
-    color: rgba(255, 255, 255, 0.85);
-}
 .notif-setting-group {
-    margin-top: 1.25rem;
+    margin-top: 0;
 }
 .notif-setting-group-title {
     font-size: 0.8rem;

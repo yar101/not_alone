@@ -12,7 +12,7 @@ trait NotificationTypes
         'service_approved', 'service_rejected', 'service_remarks',
         'service_change_approved', 'service_change_remarks', 'service_change_rejected',
         'test', 'new_review', 'wallet_adjustment', 'idol_payout_released', 'strike',
-        'donation_received',
+        'donation_received', 'npd_status_lost',
     ];
 
     protected array $ORDER_TYPES = [
@@ -63,6 +63,7 @@ trait NotificationTypes
         'new_content_pack' => \App\Notifications\NewContentPackNotification::class,
         'strike' => \App\Notifications\UserStrikeNotification::class,
         'donation_received' => \App\Notifications\DonationReceivedNotification::class,
+        'npd_status_lost' => \App\Notifications\SelfEmployedStatusLostNotification::class,
     ];
 
     protected function getClassesForTypes(array $types): array

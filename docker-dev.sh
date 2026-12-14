@@ -98,6 +98,17 @@ if [ "${BUILD:-0}" = "1" ] || [[ "$*" == *"--build"* ]]; then
     BUILD_FLAG="--build"
 fi
 
+# Ensure WebPush VAPID keys exist in .env before starting containers
+if ! grep -qE '^VAPID_PUBLIC_KEY=.+' .env 2>/dev/null || ! grep -qE '^VAPID_PRIVATE_KEY=.+' .env 2>/dev/null; then
+    if docker image inspect not_alone_app:dev >/dev/null 2>&1; then
+        echo "🔑 Generating WebPush VAPID keys..."
+        docker compose run --rm --no-deps --entrypoint php app artisan webpush:vapid --force >/dev/null 2>&1 || true
+        set -a
+        [ -f .env ] && . ./.env 2>/dev/null || true
+        set +a
+    fi
+fi
+
 # Normalize bind-mount ownership. Containers run artisan/php-fpm roots as uid 0,
 # so storage/, bootstrap/cache, public/build and public/hot would otherwise be
 # created root-owned on the host and block host-side artisan/npm (see AGENTS.md §1.1).
@@ -105,6 +116,9 @@ fi
 (
     for _ in $(seq 1 60); do
         if [ "$(docker inspect -f '{{.State.Running}}' not_alone_app 2>/dev/null)" = "true" ]; then
+            if ! grep -qE '^VAPID_PUBLIC_KEY=.+' .env 2>/dev/null || ! grep -qE '^VAPID_PRIVATE_KEY=.+' .env 2>/dev/null; then
+                docker exec not_alone_app php artisan webpush:vapid --force >/dev/null 2>&1 || true
+            fi
             docker exec -u root not_alone_app chown -R "$(id -u):$(id -g)" \
                 /var/www/html/storage \
                 /var/www/html/bootstrap/cache \

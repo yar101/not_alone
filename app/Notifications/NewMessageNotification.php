@@ -70,7 +70,7 @@ class NewMessageNotification extends Notification implements ShouldQueue
 
     protected function webPushUrl(): string
     {
-        return "/chat/{$this->message->conversation_id}";
+        return '/';
     }
 
     private function getSenderName(): string

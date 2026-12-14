@@ -23,6 +23,7 @@ import {
     Clock,
     Tickets,
     Check,
+    CircleCheckFilled,
     Close,
     CircleCloseFilled,
     WarningFilled,
@@ -83,6 +84,10 @@ const props = defineProps({
         type: String,
         default: null,
     },
+    sbpBankName: {
+        type: String,
+        default: null,
+    },
 });
 
 const page = usePage();
@@ -133,11 +138,13 @@ function onWalletUpdated(e) {
     });
 }
 
+let userEchoChannel = null;
+
 onMounted(() => {
     window.addEventListener('notalone:wallet-updated', onWalletUpdated);
     const userId = page.props.auth?.user?.id;
     if (window.Echo && userId) {
-        window.Echo.private(`App.Models.User.${userId}`)
+        userEchoChannel = window.Echo.private(`App.Models.User.${userId}`)
             .listen('.wallet.updated', (data) => {
                 onWalletUpdated({
                     detail: {
@@ -152,10 +159,7 @@ onMounted(() => {
 
 onUnmounted(() => {
     window.removeEventListener('notalone:wallet-updated', onWalletUpdated);
-    const userId = page.props.auth?.user?.id;
-    if (window.Echo && userId) {
-        window.Echo.leave(`App.Models.User.${userId}`);
-    }
+    userEchoChannel?.stopListening('.wallet.updated');
 });
 
 // ── Navigation View ──────────────────────────────────────────
@@ -368,7 +372,7 @@ function formatInteger(val) {
                             :class="{ 'wallet-view-btn--active': activeView === 'overview' }"
                             @click="setView('overview')"
                         >
-                            <el-icon><Wallet /></el-icon>
+                            <el-icon class="wallet-view-btn__icon"><Wallet /></el-icon>
                             <span>Счёт</span>
                         </button>
 
@@ -378,7 +382,7 @@ function formatInteger(val) {
                             :class="{ 'wallet-view-btn--active': activeView === 'history' }"
                             @click="setView('history')"
                         >
-                            <el-icon><Tickets /></el-icon>
+                            <el-icon class="wallet-view-btn__icon"><Tickets /></el-icon>
                             <span>История</span>
                         </button>
                     </div>
@@ -453,7 +457,10 @@ function formatInteger(val) {
                     </div>
 
                     <!-- Withdraw Panel (Idol Only) -->
-                    <div class="wallet-action-box wallet-action-box--withdraw">
+                    <div
+                        class="wallet-action-box wallet-action-box--withdraw"
+                        :class="{ 'wallet-action-box--ready': taxStatus === 'self_employed' && isPayoutReady }"
+                    >
                         <div class="wallet-withdraw-section">
                             <!-- Gate: Self-Employed Not Verified -->
                             <div v-if="taxStatus !== 'self_employed' || !isPayoutReady" class="wallet-onboarding-callout">
@@ -466,7 +473,7 @@ function formatInteger(val) {
                                         <div class="wallet-onboarding-callout__actions">
                                             <Link href="/profile/idol-onboarding" class="wallet-onboarding-btn">
                                                 <span>Подключить</span>
-                                                <el-icon><TopRight /></el-icon>
+                                                <el-icon class="wallet-onboarding-btn__icon"><TopRight /></el-icon>
                                             </Link>
                                         </div>
                                     </div>
@@ -474,27 +481,25 @@ function formatInteger(val) {
                             </div>
 
                             <!-- Payout Ready -->
-                            <div v-else class="wallet-autopayout-info">
-                                <div class="wallet-autopayout-info__header">
-                                    <span class="wallet-autopayout-info__status">
-                                        <el-icon class="wallet-autopayout-info__status-icon"><Check /></el-icon>
-                                        <span>Статус самозанятого подключён</span>
-                                    </span>
+                            <article v-else class="wallet-se-card" aria-label="Статус самозанятого">
+                                <header class="wallet-se-card__header">
+                                    <div class="wallet-se-card__identity">
+                                        <div class="wallet-se-card__icon" aria-hidden="true">
+                                            <el-icon><CircleCheckFilled /></el-icon>
+                                        </div>
+                                        <h3 class="wallet-se-card__title">Статус самозанятого подключён</h3>
+                                    </div>
                                     <Link href="/profile/idol-onboarding" class="wallet-autopayout-edit-link">
                                         <span>Реквизиты</span>
-                                        <el-icon><TopRight /></el-icon>
+                                        <el-icon class="wallet-autopayout-edit-link__icon" aria-hidden="true"><TopRight /></el-icon>
                                     </Link>
+                                </header>
+
+                                <div v-if="currentWallet.chargeback_debt > 0" class="wallet-se-debt">
+                                    <el-icon class="wallet-se-debt__icon" aria-hidden="true"><WarningFilled /></el-icon>
+                                    <span>Задолженность: −{{ formatMoney(currentWallet.chargeback_debt) }} ₽</span>
                                 </div>
-                                <div v-if="currentWallet.chargeback_debt > 0" class="text-xs text-rose-400 font-medium">
-                                    Задолженность: -{{ formatMoney(currentWallet.chargeback_debt) }} ₽
-                                </div>
-                                <div v-if="payoutPhone" class="wallet-sbp-badge flex items-center justify-between text-xs p-2.5 rounded-lg text-slate-300">
-                                    <span class="flex items-center gap-1.5 text-pink-300">
-                                        <span>СБП: {{ payoutPhone }}</span>
-                                    </span>
-                                    <span v-if="sbpBankId" class="text-slate-400">{{ sbpBankId }}</span>
-                                </div>
-                            </div>
+                            </article>
                         </div>
                     </div>
                 </div>
@@ -544,7 +549,7 @@ function formatInteger(val) {
                             class="wallet-empty-btn"
                             @click="setView('overview')"
                         >
-                            <el-icon><Plus /></el-icon>
+                            <el-icon class="wallet-empty-btn__icon"><Plus /></el-icon>
                             <span>Пополнить</span>
                         </button>
                     </div>
@@ -726,6 +731,10 @@ function formatInteger(val) {
     transition: all 0.15s ease;
 }
 
+.wallet-view-btn__icon {
+    font-size: 1.15rem;
+}
+
 .wallet-view-btn:hover {
     color: #ffffff;
 }
@@ -795,7 +804,7 @@ function formatInteger(val) {
 }
 
 .wcard__details-cta-icon {
-    font-size: 0.72rem;
+    font-size: 0.95rem;
     transition: transform 0.2s ease;
 }
 
@@ -928,10 +937,11 @@ function formatInteger(val) {
 .wcard__badge {
     display: inline-flex;
     align-items: center;
-    gap: 0.45rem;
+    gap: 0.5rem;
     font-size: 0.76rem;
     font-weight: 700;
     letter-spacing: 0.04em;
+    line-height: 1;
     text-transform: uppercase;
     padding: 0;
     background: transparent;
@@ -951,7 +961,7 @@ function formatInteger(val) {
 }
 
 .wcard__badge-icon {
-    font-size: 0.95rem;
+    font-size: 1.3rem;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1505,6 +1515,10 @@ function formatInteger(val) {
     transition: all 0.15s ease;
 }
 
+.wallet-empty-btn__icon {
+    font-size: 1.05rem;
+}
+
 .wallet-empty-btn:hover {
     background: rgba(255, 178, 239, 0.2);
     color: #ffffff;
@@ -1537,7 +1551,7 @@ function formatInteger(val) {
 }
 
 .wallet-page-link__icon {
-    font-size: 0.85rem;
+    font-size: 1.05rem;
 }
 
 .wallet-page-link:hover:not(.wallet-page-link--disabled) {
@@ -1747,7 +1761,7 @@ function formatInteger(val) {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.15rem;
+    font-size: 1.4rem;
     background: rgba(251, 191, 36, 0.12);
     border: 1px solid rgba(251, 191, 36, 0.28);
     color: #fbbf24;
@@ -1775,52 +1789,119 @@ function formatInteger(val) {
     flex-shrink: 0;
 }
 
-.wallet-autopayout-info {
+.wallet-action-box--ready {
+    padding: 0.95rem 1.35rem;
+    background: radial-gradient(circle at 96% 8%, rgba(52, 211, 153, 0.1) 0%, transparent 52%),
+                linear-gradient(135deg, rgba(16, 26, 24, 0.72) 0%, rgba(14, 10, 24, 0.86) 100%);
+    border-color: rgba(52, 211, 153, 0.3);
+}
+
+@media (max-width: 768px) {
+    .wallet-action-box--ready {
+        padding: 0.85rem 0.9rem;
+    }
+}
+
+.wallet-action-box--ready::before {
+    background: linear-gradient(90deg, transparent 0%, rgba(52, 211, 153, 0.6) 50%, transparent 100%);
+}
+
+.wallet-se-card {
+    container-type: inline-size;
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
 }
 
-.wallet-autopayout-info__header {
+.wallet-se-card__header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 0.75rem;
 }
 
-.wallet-autopayout-info__status {
-    display: inline-flex;
+.wallet-se-card__identity {
+    display: flex;
     align-items: center;
-    gap: 0.45rem;
-    font-size: 0.92rem;
-    font-weight: 700;
-    color: #6ee7b7;
+    gap: 0.75rem;
+    min-width: 0;
+    flex: 1;
 }
 
-.wallet-autopayout-info__status-icon {
-    font-size: 1rem;
+.wallet-se-card__icon {
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    color: #34d399;
+    background: rgba(52, 211, 153, 0.14);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+}
+
+.wallet-se-card__title {
+    margin: 0;
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: #ecfdf5;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .wallet-autopayout-edit-link {
     display: inline-flex;
     align-items: center;
+    flex-shrink: 0;
     gap: 0.35rem;
-    padding: 0.38rem 0.75rem;
+    padding: 0.44rem 0.85rem;
     border-radius: 8px;
-    background: rgba(244, 114, 182, 0.12);
-    border: 1px solid rgba(244, 114, 182, 0.3);
-    color: #f9a8d4;
-    font-size: 0.8rem;
+    background: rgba(244, 114, 182, 0.14);
+    border: 1px solid rgba(244, 114, 182, 0.36);
+    color: #fbcfe8;
+    font-size: 0.82rem;
     font-weight: 600;
     text-decoration: none;
     transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
+.wallet-autopayout-edit-link__icon {
+    font-size: 1.05rem;
+}
+
 .wallet-autopayout-edit-link:hover {
-    background: rgba(244, 114, 182, 0.22);
-    border-color: rgba(244, 114, 182, 0.48);
+    background: rgba(244, 114, 182, 0.24);
+    border-color: rgba(244, 114, 182, 0.54);
     color: #ffffff;
+}
+
+.wallet-autopayout-edit-link:focus-visible {
+    outline: 2px solid rgba(244, 114, 182, 0.9);
+    outline-offset: 2px;
+}
+
+.wallet-se-debt {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    align-self: flex-start;
+    padding: 0.4rem 0.75rem;
+    border-radius: 8px;
+    background: rgba(244, 63, 94, 0.12);
+    border: 1px solid rgba(244, 63, 94, 0.35);
+    color: #fecdd3;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.wallet-se-debt__icon {
+    font-size: 1.05rem;
 }
 
 .wallet-onboarding-btn {
@@ -1838,6 +1919,10 @@ function formatInteger(val) {
     transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
+.wallet-onboarding-btn__icon {
+    font-size: 1.05rem;
+}
+
 .wallet-onboarding-btn:hover {
     background: rgba(244, 114, 182, 0.24);
     border-color: rgba(244, 114, 182, 0.52);
@@ -1849,8 +1934,41 @@ function formatInteger(val) {
     outline-offset: 2px;
 }
 
-.wallet-sbp-badge {
-    background: rgba(244, 114, 182, 0.08);
-    border: 1px solid rgba(244, 114, 182, 0.22);
+@container (max-width: 440px) {
+    .wallet-se-card__header {
+        gap: 0.45rem;
+    }
+
+    .wallet-se-card__identity {
+        gap: 0.5rem;
+    }
+
+    .wallet-se-card__icon {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        font-size: 1.15rem;
+    }
+
+    .wallet-se-card__title {
+        font-size: 0.78rem;
+    }
+
+    .wallet-autopayout-edit-link {
+        padding: 0.34rem 0.55rem;
+        font-size: 0.75rem;
+    }
+
+    .wallet-autopayout-edit-link__icon {
+        font-size: 0.95rem;
+    }
+}
+
+@media (forced-colors: active) {
+    .wallet-action-box--ready,
+    .wallet-se-card__icon,
+    .wallet-autopayout-edit-link {
+        border: 1px solid CanvasText;
+    }
 }
 </style>

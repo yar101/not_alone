@@ -17,7 +17,7 @@ trait SendsWebPush
 
     protected function webPushUrl(): string
     {
-        return '/notifications';
+        return '/';
     }
 
     public function toWebPush(object $notifiable, object $notification): WebPushMessage
@@ -35,8 +35,8 @@ trait SendsWebPush
             return (new WebPushMessage)
                 ->title($this->webPushTitle())
                 ->body($this->webPushBody())
-                ->icon('/pwa-192x192-v2.png')
-                ->badge('/pwa-64x64-v2.png')
+                ->icon('/pwa-192x192-v3.png')
+                ->badge('/pwa-64x64-v3.png')
                 ->data(['url' => $this->webPushUrl()]);
         } finally {
             if ($targetLocale !== $oldLocale) {

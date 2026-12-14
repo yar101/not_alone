@@ -53,4 +53,9 @@ class SelfEmployedStatusLostNotification extends Notification implements ShouldQ
     {
         return 'Выплаты и приём платных заказов временно приостановлены. Проверьте статус в разделе «Выплаты».';
     }
+
+    protected function webPushUrl(): string
+    {
+        return '/profile/idol-onboarding';
+    }
 }

@@ -145,3 +145,63 @@ test('order_dispute_resolved notification is categorized as order and returned b
     expect($orderItems[0]['type'])->toBe('order_dispute_resolved');
     expect($orderItems[0]['order_id'])->toBe(42);
 });
+
+test('npd_status_lost notification is categorized as service and marked read by service read-all', function () {
+    Event::fake();
+
+    $user = User::factory()->create();
+
+    $user->notifications()->create([
+        'id' => (string) \Illuminate\Support\Str::uuid(),
+        'type' => \App\Notifications\SelfEmployedStatusLostNotification::class,
+        'data' => [
+            'type' => 'npd_status_lost',
+            'reason' => 'status_lost',
+            'url' => '/profile/idol-onboarding',
+            'title' => 'Утрачен статус самозанятого (НПД)',
+            'message' => 'ФНС не подтвердила активный статус плательщика НПД.',
+        ],
+        'created_at' => now(),
+    ]);
+
+    $combined = $this->actingAs($user)->getJson(route('notifications.combined'));
+    $combined->assertOk();
+    $items = $combined->json('items');
+    expect($items)->toHaveCount(1);
+    expect($items[0]['_cat'])->toBe('service');
+
+    $this->actingAs($user)->patchJson(route('notifications.service.read-all'))->assertOk();
+    expect($user->unreadNotifications()->count())->toBe(0);
+});
+
+test('web push payload uses v3 icons and valid page urls', function () {
+    $user = User::factory()->create();
+
+    $testNotif = new TestNotification('Hello');
+    $testPayload = $testNotif->toWebPush($user, $testNotif)->toArray();
+    expect($testPayload['icon'])->toBe('/pwa-192x192-v3.png');
+    expect($testPayload['badge'])->toBe('/pwa-64x64-v3.png');
+    expect($testPayload['data']['url'])->toBe('/');
+
+    $npdNotif = new \App\Notifications\SelfEmployedStatusLostNotification('status_lost');
+    $npdPayload = $npdNotif->toWebPush($user, $npdNotif)->toArray();
+    expect($npdPayload['data']['url'])->toBe('/profile/idol-onboarding');
+});
+
+test('wallet page resolves human-readable sbp bank name from sbp bank id', function () {
+    $idol = User::factory()->create([
+        'is_idol' => true,
+        'tax_status' => 'self_employed',
+        'is_payout_ready' => true,
+        'payout_phone' => '+79300104452',
+        'sbp_bank_id' => '100000000008',
+    ]);
+
+    $response = $this->actingAs($idol)->get(route('wallet.show'));
+    $response->assertOk();
+    $response->assertInertia(fn ($page) => $page
+        ->component('Wallet/Index')
+        ->where('sbpBankId', '100000000008')
+        ->where('sbpBankName', 'Т-Банк (Тинькофф)')
+    );
+});

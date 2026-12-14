@@ -29,6 +29,24 @@ class IdolOnboardingController extends Controller
         ['id' => '100000000016', 'name' => 'Совкомбанк'],
     ];
 
+    /**
+     * Вернуть человекочитаемое название банка СБП по его идентификатору.
+     */
+    public static function resolveSbpBankName(?string $bankId): ?string
+    {
+        if (! $bankId) {
+            return null;
+        }
+
+        foreach (self::SBP_BANKS as $bank) {
+            if ($bank['id'] === $bankId) {
+                return $bank['name'];
+            }
+        }
+
+        return $bankId;
+    }
+
     public function __construct(
         protected PaymentGatewayInterface $paymentGateway
     ) {}
