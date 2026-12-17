@@ -1,0 +1,1865 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Калькулятор финмодели Not Alone — Т-Банк + CloudKassir + ИП УСН 6% (2027)</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --surface-alt: #f0f2f6;
+      --border: #dfe3eb;
+      --text: #151923;
+      --text-muted: #5a6478;
+      --accent: #f2c900;
+      --accent-ink: #171717;
+      --primary: #2563eb;
+      --primary-soft: rgba(37, 99, 235, 0.1);
+      --good: #15803d;
+      --good-soft: rgba(21, 128, 61, 0.12);
+      --payback-bg: #e5f4ea;
+      --bad: #b91c1c;
+      --bad-soft: rgba(185, 28, 28, 0.12);
+      --warn: #b45309;
+      --warn-soft: rgba(180, 83, 9, 0.12);
+      --scrollbar-thumb: #cfd6e1;
+      --scrollbar-track: transparent;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 14px rgba(15, 23, 42, 0.04);
+      --radius: 14px;
+      --radius-sm: 9px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0e1117;
+        --surface: #161b24;
+        --surface-alt: #1d2430;
+        --border: #2a3342;
+        --text: #edf1f7;
+        --text-muted: #98a4b8;
+        --primary: #60a5fa;
+        --primary-soft: rgba(96, 165, 250, 0.14);
+        --good: #4ade80;
+        --good-soft: rgba(74, 222, 128, 0.14);
+        --payback-bg: #1c3329;
+        --bad: #f87171;
+        --bad-soft: rgba(248, 113, 113, 0.14);
+        --warn: #fbbf24;
+        --warn-soft: rgba(251, 191, 36, 0.14);
+        --scrollbar-thumb: #2b3444;
+        --scrollbar-track: transparent;
+        --shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #0e1117;
+      --surface: #161b24;
+      --surface-alt: #1d2430;
+      --border: #2a3342;
+      --text: #edf1f7;
+      --text-muted: #98a4b8;
+      --primary: #60a5fa;
+      --primary-soft: rgba(96, 165, 250, 0.14);
+      --good: #4ade80;
+      --good-soft: rgba(74, 222, 128, 0.14);
+      --payback-bg: #1c3329;
+      --bad: #f87171;
+      --bad-soft: rgba(248, 113, 113, 0.14);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.14);
+      --scrollbar-thumb: #2b3444;
+      --scrollbar-track: transparent;
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    @media (prefers-contrast: more) {
+      :root {
+        --scrollbar-thumb: #000000;
+        --scrollbar-track: #ffffff;
+      }
+
+      :root[data-theme="dark"] {
+        --scrollbar-thumb: #ffffff;
+        --scrollbar-track: #000000;
+      }
+    }
+
+    @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --scrollbar-thumb: #ffffff;
+        --scrollbar-track: #000000;
+      }
+    }
+
+    :root,
+    .controls-panel,
+    .table-scroll {
+      scrollbar-width: thin;
+      scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    }
+
+    @supports not (scrollbar-color: auto) {
+      :root,
+      .controls-panel,
+      .table-scroll {
+        scrollbar-width: auto;
+      }
+
+      :root::-webkit-scrollbar,
+      .controls-panel::-webkit-scrollbar,
+      .table-scroll::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+      }
+
+      :root::-webkit-scrollbar-thumb,
+      .controls-panel::-webkit-scrollbar-thumb,
+      .table-scroll::-webkit-scrollbar-thumb {
+        background: var(--scrollbar-thumb);
+        border-radius: 999px;
+      }
+
+      :root::-webkit-scrollbar-track,
+      .controls-panel::-webkit-scrollbar-track,
+      .table-scroll::-webkit-scrollbar-track {
+        background: var(--scrollbar-track);
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .num {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .title-wrap h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .title-wrap p {
+      margin: 2px 0 0;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s, background-color 0.15s, transform 0.05s;
+    }
+
+    .btn:hover {
+      border-color: var(--primary);
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn.active {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: #d4ad00;
+    }
+
+    .btn-ghost {
+      background: transparent;
+    }
+
+    .layout {
+      max-width: 1560px;
+      margin: 0 auto;
+      padding: 14px 18px 36px;
+      display: grid;
+      grid-template-columns: 290px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 1020px) {
+      .layout {
+        grid-template-columns: 1fr;
+        padding: 14px;
+      }
+    }
+
+    .controls-panel {
+      position: sticky;
+      top: 72px;
+      max-height: calc(100dvh - 88px);
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-right: 4px;
+    }
+
+    .controls-panel .card {
+      padding: 12px 13px;
+    }
+
+    @media (max-width: 1020px) {
+      .controls-panel {
+        position: static;
+        max-height: none;
+        padding-right: 0;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 16px 18px;
+    }
+
+    .card-title {
+      margin: 0 0 12px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-subtitle {
+      font-size: 0.76rem;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .field-top label {
+      font-size: 0.77rem;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.25;
+    }
+
+    .field-hint {
+      font-size: 0.71rem;
+      color: var(--text-muted);
+    }
+
+    .input-box {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 2px 6px;
+      min-width: 82px;
+      width: 88px;
+      flex-shrink: 0;
+    }
+
+    .input-box:focus-within {
+      border-color: var(--primary);
+      outline: 2px solid var(--primary-soft);
+    }
+
+    .input-box input[type="number"] {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-align: right;
+      outline: none;
+    }
+
+    .input-unit {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--primary);
+      cursor: pointer;
+      margin: 0;
+    }
+
+    select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 0.83rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .constants-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .constants-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px dashed var(--border);
+      padding-bottom: 5px;
+    }
+
+    .constants-list li:last-child {
+      border-bottom: 0;
+      padding-bottom: 0;
+    }
+
+    .constants-list strong {
+      color: var(--text);
+      font-family: var(--mono);
+      font-weight: 600;
+    }
+
+    .main-area {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      min-width: 0;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    @media (max-width: 900px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 520px) {
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .kpi-label {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .kpi-value {
+      font-size: 1.38rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      font-family: var(--mono);
+    }
+
+    .kpi-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .good { color: var(--good); }
+    .bad { color: var(--bad); }
+    .warn { color: var(--warn); }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+
+    .badge-good { background: var(--good-soft); color: var(--good); }
+    .badge-bad { background: var(--bad-soft); color: var(--bad); }
+    .badge-warn { background: var(--warn-soft); color: var(--warn); }
+
+    .alert {
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 0.82rem;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+    }
+
+    .alert-warn {
+      background: var(--warn-soft);
+      border-color: var(--warn);
+    }
+
+    .alert-bad {
+      background: var(--bad-soft);
+      border-color: var(--bad);
+    }
+
+    .chart-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .chart-header .card-title {
+      margin: 0;
+    }
+
+    .segmented {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      padding: 3px;
+      border-radius: var(--radius-sm);
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s, color 0.15s;
+    }
+
+    .seg-btn:hover {
+      color: var(--text);
+    }
+
+    .seg-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+    }
+
+    .chart-inspector {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px 12px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      font-size: 0.75rem;
+    }
+
+    @media (max-width: 700px) {
+      .chart-inspector {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .chart-inspector-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      color: var(--text-muted);
+    }
+
+    .chart-inspector-item strong {
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.84rem;
+    }
+
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+    }
+
+    .chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+
+    .chart-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      overflow: visible;
+      user-select: none;
+    }
+
+    .chart-hit {
+      cursor: crosshair;
+      outline: none;
+    }
+
+    .table-scroll {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.75rem;
+      text-align: right;
+    }
+
+    th, td {
+      padding: 6px 7px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    th {
+      background: var(--surface-alt);
+      font-weight: 700;
+      color: var(--text-muted);
+      font-size: 0.71rem;
+      position: sticky;
+      top: 0;
+    }
+
+    th:first-child, td:first-child {
+      text-align: left;
+      position: sticky;
+      left: 0;
+      background: var(--surface);
+      z-index: 2;
+      border-right: 1px solid var(--border);
+      box-shadow: 3px 0 6px -4px rgba(0, 0, 0, 0.3);
+    }
+
+    th:first-child {
+      background: var(--surface-alt);
+      z-index: 3;
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    tr.payback-row td {
+      background: var(--payback-bg);
+    }
+
+    tr.payback-row td:first-child {
+      background: var(--payback-bg);
+      font-weight: 700;
+    }
+
+    .breakdown-bar {
+      display: flex;
+      height: 14px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      margin: 10px 0 8px;
+    }
+
+    .breakdown-seg {
+      height: 100%;
+      transition: width 0.2s ease;
+    }
+
+    .breakdown-labels {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="title-wrap">
+      <h1>Финмодель Not Alone — Т-Банк + CloudKassir + ИП УСН 6% (2027)</h1>
+      <p>Автономный калькулятор реальных рычагов, 12-месячного кэшфлоу и этапов оборота</p>
+    </div>
+    <div class="toolbar">
+      <button type="button" class="btn" data-preset="pessimistic">Пессимистичный</button>
+      <button type="button" class="btn" data-preset="custom">Свой</button>
+      <button type="button" class="btn" data-preset="sbpFirst">SBP-First + год. касса</button>
+      <button type="button" class="btn btn-ghost" id="btn-reset">Сброс</button>
+      <button type="button" class="btn btn-ghost" id="btn-theme" aria-label="Переключить тему">Тема</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="controls-panel" aria-label="Управляемые финансовые рычаги">
+      <section class="card">
+        <h2 class="card-title">1. Рост и продукт <span class="card-subtitle">объём и монетизация</span></h2>
+        <div class="control-group">
+          <div class="field">
+            <div class="field-top">
+              <label for="startGmv">Оборот в 1-м месяце (GMV₁)</label>
+              <div class="input-box"><input id="startGmv" data-key="startGmv" type="number" min="10000" max="5000000" step="10000" /><span class="input-unit">₽</span></div>
+            </div>
+            <input type="range" data-range="startGmv" min="10000" max="1500000" step="10000" aria-label="Оборот в 1-м месяце" />
+          </div>
+
+          <div class="field">
+            <div class="field-top">
+              <label for="monthlyGrowthPct">Рост оборота в месяц</label>
+              <div class="input-box"><input id="monthlyGrowthPct" data-key="monthlyGrowthPct" type="number" min="-10" max="100" step="1" /><span class="input-unit">%</span></div>
+            </div>
+            <input type="range" data-range="monthlyGrowthPct" min="0" max="60" step="1" aria-label="Рост оборота в месяц" />
+          </div>
+
+          <div class="field">
+            <div class="field-top">
+              <label for="avgCheck">Средний чек сделки</label>
+              <div class="input-box"><input id="avgCheck" data-key="avgCheck" type="number" min="100" max="10000" step="50" /><span class="input-unit">₽</span></div>
+            </div>
+            <input type="range" data-range="avgCheck" min="200" max="3000" step="50" aria-label="Средний чек сделки" />
+          </div>
+
+          <div class="field">
+            <div class="field-top">
+              <label for="commissionPct">Комиссия площадки с айдола</label>
+              <div class="input-box"><input id="commissionPct" data-key="commissionPct" type="number" min="1" max="30" step="0.5" /><span class="input-unit">%</span></div>
+            </div>
+            <input type="range" data-range="commissionPct" min="3" max="20" step="0.5" aria-label="Комиссия площадки" />
+          </div>
+
+          <div class="field">
+            <div class="field-top">
+              <label for="customerFeePct">Сервисный сбор с клиента</label>
+              <div class="input-box"><input id="customerFeePct" data-key="customerFeePct" type="number" min="0" max="15" step="0.5" /><span class="input-unit">%</span></div>
+            </div>
+            <input type="range" data-range="customerFeePct" min="0" max="10" step="0.5" aria-label="Сервисный сбор с клиента" />
+          </div>
+
+          <div class="field">
+            <div class="field-top">
+              <label for="framesRevenue">Собственные продажи (рамки)</label>
+              <div class="input-box"><input id="framesRevenue" data-key="framesRevenue" type="number" min="0" max="500000" step="1000" /><span class="input-unit">₽/мес</span></div>
+            </div>
+            <input type="range" data-range="framesRevenue" min="0" max="100000" step="1000" aria-label="Собственные продажи рамок" />
+          </div>
+
+          <div class="field">
+            <div class="field-top">
+              <label for="refundPct">Возвраты оплаченных сделок</label>
+              <div class="input-box"><input id="refundPct" data-key="refundPct" type="number" min="0" max="25" step="0.5" /><span class="input-unit">%</span></div>
+            </div>
+            <input type="range" data-range="refundPct" min="0" max="15" step="0.5" aria-label="Доля возвратов" />
+            <span class="field-hint">При отмене после оплаты эквайринг банк не возвращает</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">2. Платёжный микс и торг с Т-Банком</h2>
+        <div class="control-group">
+          <div class="field">
+            <div class="field-top">
+              <label for="sbpSharePct">Доля оплат по СБП (остаток — карты)</label>
+              <div class="input-box"><input id="sbpSharePct" data-key="sbpSharePct" type="number" min="0" max="100" step="5" /><span class="input-unit">%</span></div>
+            </div>
+            <input type="range" data-range="sbpSharePct" min="0" max="100" step="1" aria-label="Доля оплат по СБП" />
+          </div>
+
+          <div class="field">
+            <div class="field-top">
+              <label for="sbpRatePct">Эквайринг СБП</label>
+              <div class="input-box"><input id="sbpRatePct" data-key="sbpRatePct" type="number" min="0.2" max="2.0" step="0.05" /><span class="input-unit">%</span></div>
+            </div>
+            <input type="range" data-range="sbpRatePct" min="0.2" max="1.0" step="0.05" aria-label="Ставка СБП" />
+          </div>
+
+          <div class="field">
+            <div class="field-top">
+              <label for="cardRatePct">Эквайринг карт РФ</label>
+              <div class="input-box"><input id="cardRatePct" data-key="cardRatePct" type="number" min="1.0" max="5.0" step="0.1" /><span class="input-unit">%</span></div>
+            </div>
+            <input type="range" data-range="cardRatePct" min="1.5" max="4.5" step="0.1" aria-label="Ставка карт" />
+          </div>
+
+          <div class="field">
+            <div class="field-top">
+              <label for="payoutRatePct">Комиссия за выплату НПД</label>
+              <div class="input-box"><input id="payoutRatePct" data-key="payoutRatePct" type="number" min="0" max="5.0" step="0.1" /><span class="input-unit">%</span></div>
+            </div>
+            <input type="range" data-range="payoutRatePct" min="0.2" max="3.0" step="0.1" aria-label="Ставка выплаты НПД" />
+          </div>
+
+          <div class="field">
+            <div class="field-top">
+              <label for="payoutMinRub">Минимум за 1 выплату НПД</label>
+              <div class="input-box"><input id="payoutMinRub" data-key="payoutMinRub" type="number" min="0" max="150" step="5" /><span class="input-unit">₽</span></div>
+            </div>
+            <input type="range" data-range="payoutMinRub" min="0" max="100" step="5" aria-label="Минимум за выплату" />
+          </div>
+
+          <div class="field">
+            <div class="field-top">
+              <label for="payoutThreshold">Порог автовыплаты айдолу</label>
+              <div class="input-box"><input id="payoutThreshold" data-key="payoutThreshold" type="number" min="500" max="20000" step="250" /><span class="input-unit">₽</span></div>
+            </div>
+            <input type="range" data-range="payoutThreshold" min="500" max="10000" step="250" aria-label="Порог автовыплаты" />
+            <span class="field-hint" id="effective-payout-hint">Эффективная ставка выплаты: —</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">3. Выбор тарифов кассы и РКО</h2>
+        <div class="control-group">
+          <div class="field">
+            <label for="kktPlan">Тариф CloudKassir (свой ФН)</label>
+            <select id="kktPlan" data-key="kktPlan">
+              <option value="monthly">Ежемесячный — 2 900 ₽/мес</option>
+              <option value="quarterly">Квартальный — 7 500 ₽ / 3 мес (2 500 ₽/мес)</option>
+              <option value="annual">Годовой — 24 000 ₽ / год (2 000 ₽/мес)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="rkoMode">Тариф РКО Т-Банка</label>
+            <select id="rkoMode" data-key="rkoMode">
+              <option value="auto">Авто (2 мес 0 ₽ → Простой 490 ₽ → Продвинутый 1 990 ₽)</option>
+              <option value="simple">Всегда «Простой» (490 ₽/мес, 0% до 150k/мес)</option>
+              <option value="pro">Всегда «Продвинутый» (1 990 ₽/мес, 0% до 300k/мес)</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">Неуправляемые константы (2027)</h2>
+        <ul class="constants-list">
+          <li><span>ФН 36 мес (верхняя планка)</span><strong>20 000 ₽</strong></li>
+          <li><span>КЭП + токен + КриптоПро (15 мес)</span><strong>5 000 ₽</strong></li>
+          <li><span>Фикс-взнос ИП (ст. 430 НК РФ, 2027)</span><strong>61 154 ₽/год</strong></li>
+          <li><span>Доп. взнос ИП &gt; 300k КУДиР</span><strong>1% (макс 342 923 ₽)</strong></li>
+          <li><span>Налог УСН «Доходы» (без сотрудников)</span><strong>6% (минус взносы)</strong></li>
+          <li><span>Вывод на свою карту Т-Банка</span><strong>150k / 300k @ 0%</strong></li>
+        </ul>
+      </section>
+    </aside>
+
+    <div class="main-area">
+      <div id="margin-alert" class="alert alert-bad" hidden></div>
+
+      <section class="kpi-grid" aria-live="polite">
+        <article class="kpi">
+          <div class="kpi-label">Валовая маржа с GMV</div>
+          <div class="kpi-value num" id="kpi-margin">—</div>
+          <div class="kpi-sub" id="kpi-margin-sub">—</div>
+        </article>
+        <article class="kpi">
+          <div class="kpi-label">Безубыточность (касса + банк)</div>
+          <div class="kpi-value num" id="kpi-be-ops">—</div>
+          <div class="kpi-sub" id="kpi-be-ops-sub">—</div>
+        </article>
+        <article class="kpi">
+          <div class="kpi-label">Полная безубыточность (+ взносы 2027)</div>
+          <div class="kpi-value num" id="kpi-be-full">—</div>
+          <div class="kpi-sub" id="kpi-be-full-sub">—</div>
+        </article>
+        <article class="kpi">
+          <div class="kpi-label">Окупаемость старта (кэшфлоу &gt; 0)</div>
+          <div class="kpi-value num" id="kpi-payback">—</div>
+          <div class="kpi-sub" id="kpi-payback-sub">—</div>
+        </article>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">
+          Куда уходит каждый рубль с заказа (структура GMV)
+          <span class="card-subtitle num" id="unit-deal-summary">—</span>
+        </h2>
+        <div class="breakdown-bar" id="breakdown-bar" aria-hidden="true"></div>
+        <div class="breakdown-labels" id="breakdown-labels"></div>
+      </section>
+
+      <section class="card">
+        <div class="chart-header">
+          <div>
+            <h2 class="card-title">
+              Визуализация роста и окупаемости
+            </h2>
+            <span class="card-subtitle num" id="forecast-summary">—</span>
+          </div>
+          <div class="segmented" role="tablist" aria-label="Режим диаграммы">
+            <button type="button" class="seg-btn active" data-chart-mode="cashflow" role="tab" aria-selected="true">Кэшфлоу (12 мес)</button>
+            <button type="button" class="seg-btn" data-chart-mode="growth" role="tab" aria-selected="false">Рост GMV / КУДиР</button>
+            <button type="button" class="seg-btn" data-chart-mode="breakeven" role="tab" aria-selected="false">Кривая прибыли (0→3M)</button>
+          </div>
+        </div>
+        <div class="chart-legend" id="chart-legend"></div>
+        <div class="chart-inspector" id="chart-inspector" aria-live="polite"></div>
+        <div class="chart-wrap">
+          <svg id="cashflow-chart" class="chart-svg" viewBox="0 0 860 340" role="img" aria-label="Интерактивный график финмодели"></svg>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">
+          Помесячный кэшфлоу (M1–M12, с реальным графиком списаний)
+          <span class="card-subtitle">ФН 20k + КЭП 5k списаны в M1</span>
+        </h2>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Месяц</th>
+                <th>GMV</th>
+                <th>КУДиР</th>
+                <th>Маржа</th>
+                <th>Касса/ФН</th>
+                <th>РКО</th>
+                <th>Взносы+УСН</th>
+                <th>Поток мес.</th>
+                <th>Накоплено</th>
+              </tr>
+            </thead>
+            <tbody id="cashflow-tbody" class="num"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">
+          Срезы по оборотам (стационарный месяц, с амортизацией ФН 556 ₽ + КЭП 333 ₽)
+          <span class="card-subtitle">Сопоставимо с docs/payment_providers_comparison_kkt.md</span>
+        </h2>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Показатель</th>
+                <th>Старт 100k ₽/мес</th>
+                <th>Разгон 300k ₽/мес</th>
+                <th>Цель 1 млн ₽/мес</th>
+                <th>Рост 3 млн ₽/мес</th>
+              </tr>
+            </thead>
+            <tbody id="stages-tbody" class="num"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module">
+    const CUSTOM_STORAGE_KEY = 'not_alone_unit_calc_custom_v1';
+    const SLOT_STORAGE_KEY = 'not_alone_unit_calc_slot_v1';
+    const THEME_KEY = 'not_alone_unit_calc_theme';
+    const CHART_MODE_KEY = 'not_alone_unit_calc_chart_mode';
+
+    const CONSTANTS = Object.freeze({
+      FN_COST: 20000,
+      FN_MONTHS: 36,
+      KEP_COST: 5000,
+      KEP_MONTHS: 15,
+      IP_FIXED_YEAR: 61154,
+      IP_FIXED_MONTH: 61154 / 12,
+      IP_EXTRA_THRESHOLD: 300000,
+      IP_EXTRA_RATE: 0.01,
+      IP_EXTRA_CAP: 342923,
+      USN_RATE: 0.06,
+      RKO_FREE_MONTHS: 2,
+      RKO_SIMPLE_FEE: 490,
+      RKO_PRO_FEE: 1990,
+      CLOUDKASSIR_PLANS: {
+        monthly: { label: 'Ежемесячный', payMonths: [1,2,3,4,5,6,7,8,9,10,11,12], payAmount: 2900, avgMonthly: 2900 },
+        quarterly: { label: 'Квартальный', payMonths: [1,4,7,10], payAmount: 7500, avgMonthly: 2500 },
+        annual: { label: 'Годовой', payMonths: [1], payAmount: 24000, avgMonthly: 2000 },
+      },
+    });
+
+    const PRESETS = Object.freeze({
+      pessimistic: {
+        startGmv: 100000,
+        monthlyGrowthPct: 25,
+        avgCheck: 750,
+        commissionPct: 8.0,
+        customerFeePct: 0.0,
+        framesRevenue: 0,
+        refundPct: 0.0,
+        sbpSharePct: 50,
+        sbpRatePct: 0.7,
+        cardRatePct: 3.0,
+        payoutRatePct: 1.8,
+        payoutMinRub: 40,
+        payoutThreshold: 2500,
+        kktPlan: 'monthly',
+        rkoMode: 'auto',
+      },
+      sbpFirst: {
+        startGmv: 200000,
+        monthlyGrowthPct: 25,
+        avgCheck: 850,
+        commissionPct: 8.0,
+        customerFeePct: 1.0,
+        framesRevenue: 15000,
+        refundPct: 1.5,
+        sbpSharePct: 80,
+        sbpRatePct: 0.6,
+        cardRatePct: 2.4,
+        payoutRatePct: 1.0,
+        payoutMinRub: 10,
+        payoutThreshold: 2000,
+        kktPlan: 'annual',
+        rkoMode: 'auto',
+      },
+    });
+
+    const fmtRub = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 });
+    const fmtPct = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    function rub(val, signed = false) {
+      const rounded = Math.round(val);
+      const abs = fmtRub.format(Math.abs(rounded));
+      if (rounded < 0) return `−${abs} ₽`;
+      if (signed && rounded > 0) return `+${abs} ₽`;
+      return `${abs} ₽`;
+    }
+
+    function rubShort(val, signed = false) {
+      const abs = Math.abs(val);
+      const prefix = val < 0 ? '−' : (signed && val > 0 ? '+' : '');
+      if (abs >= 1000000) return `${prefix}${(abs / 1000000).toFixed(1).replace('.', ',')}M ₽`;
+      if (abs >= 10000) return `${prefix}${Math.round(abs / 1000)}k ₽`;
+      if (abs >= 1000) return `${prefix}${(abs / 1000).toFixed(1).replace('.', ',').replace(',0', '')}k ₽`;
+      return `${prefix}${Math.round(abs)} ₽`;
+    }
+
+    function pct(ratio) {
+      return `${fmtPct.format(ratio * 100)}%`;
+    }
+
+    function computeWithdrawalFee(amount, planId) {
+      if (amount <= 0) return 0;
+      if (planId === 'simple') {
+        if (amount <= 150000) return 0;
+        if (amount <= 400000) return (amount - 150000) * 0.015 + 99;
+        if (amount <= 1000000) return 250000 * 0.015 + (amount - 400000) * 0.05 + 99;
+        return 250000 * 0.015 + 600000 * 0.05 + (amount - 1000000) * 0.15 + 99;
+      }
+      if (amount <= 300000) return 0;
+      if (amount <= 400000) return (amount - 300000) * 0.01 + 79;
+      if (amount <= 2000000) return 100000 * 0.01 + (amount - 400000) * 0.05 + 79;
+      return 100000 * 0.01 + 1600000 * 0.05 + (amount - 2000000) * 0.15 + 79;
+    }
+
+    function resolveRko(mode, monthIndex, withdrawableAmount) {
+      const freeMonth = monthIndex <= CONSTANTS.RKO_FREE_MONTHS;
+      const simpleBase = freeMonth ? 0 : CONSTANTS.RKO_SIMPLE_FEE;
+      const proBase = freeMonth ? 0 : CONSTANTS.RKO_PRO_FEE;
+      const simpleTotal = simpleBase + computeWithdrawalFee(withdrawableAmount, 'simple');
+      const proTotal = proBase + computeWithdrawalFee(withdrawableAmount, 'pro');
+
+      if (mode === 'simple') return { plan: 'Простой', fee: simpleTotal, base: simpleBase, withdrawFee: simpleTotal - simpleBase };
+      if (mode === 'pro') return { plan: 'Продвинутый', fee: proTotal, base: proBase, withdrawFee: proTotal - proBase };
+      if (proTotal < simpleTotal) return { plan: 'Продвинутый', fee: proTotal, base: proBase, withdrawFee: proTotal - proBase };
+      return { plan: 'Простой', fee: simpleTotal, base: simpleBase, withdrawFee: simpleTotal - simpleBase };
+    }
+
+    function computeUnitRates(state) {
+      const commission = state.commissionPct / 100;
+      const customerFee = state.customerFeePct / 100;
+      const refundRate = state.refundPct / 100;
+      const sbpShare = state.sbpSharePct / 100;
+      const cardShare = 1 - sbpShare;
+
+      const avgAcquiringRate = sbpShare * (state.sbpRatePct / 100) + cardShare * (state.cardRatePct / 100);
+      const idolShare = Math.max(0, 1 - commission);
+      const avgBatchRub = Math.max(1, state.payoutThreshold, state.avgCheck * idolShare);
+      const minFloorRate = state.payoutMinRub / avgBatchRub;
+      const effectivePayoutRate = Math.max(state.payoutRatePct / 100, minFloorRate);
+
+      const acquiringOnGmv = (1 + customerFee) * avgAcquiringRate;
+      const refundLossOnGmv = refundRate * (1 + customerFee) * avgAcquiringRate;
+      const payoutCostOnGmv = idolShare * effectivePayoutRate;
+      const gmvMarginRate = (commission + customerFee) - acquiringOnGmv - payoutCostOnGmv - refundLossOnGmv;
+
+      return {
+        commission,
+        customerFee,
+        refundRate,
+        avgAcquiringRate,
+        idolShare,
+        avgBatchRub,
+        effectivePayoutRate,
+        minFloorRate,
+        acquiringOnGmv,
+        refundLossOnGmv,
+        payoutCostOnGmv,
+        gmvMarginRate,
+        framesMarginRate: 1 - avgAcquiringRate,
+      };
+    }
+
+    function compute12MonthForecast(state) {
+      const u = computeUnitRates(state);
+      const kktPlan = CONSTANTS.CLOUDKASSIR_PLANS[state.kktPlan];
+      const rows = [];
+
+      let cumKudir = 0;
+      let cumCashflow = 0;
+      let cumTaxAndContrib = 0;
+      let totalGmv = 0;
+      let paybackMonth = null;
+
+      for (let m = 1; m <= 12; m++) {
+        const gmv = state.startGmv * Math.pow(1 + state.monthlyGrowthPct / 100, m - 1);
+        totalGmv += gmv;
+
+        const kudir = gmv * (u.commission + u.customerFee) + state.framesRevenue;
+        cumKudir += kudir;
+
+        const acqAndRefunds = gmv * (u.acquiringOnGmv + u.refundLossOnGmv) + state.framesRevenue * u.avgAcquiringRate;
+        const payoutCost = gmv * u.payoutCostOnGmv;
+        const grossMargin = kudir - acqAndRefunds - payoutCost;
+
+        const kktCash = (m === 1 ? CONSTANTS.FN_COST + CONSTANTS.KEP_COST : 0) + (kktPlan.payMonths.includes(m) ? kktPlan.payAmount : 0);
+
+        const cumExtraIp = Math.min(
+          CONSTANTS.IP_EXTRA_CAP,
+          Math.max(0, cumKudir - CONSTANTS.IP_EXTRA_THRESHOLD) * CONSTANTS.IP_EXTRA_RATE
+        );
+        const cumContribTotal = m * CONSTANTS.IP_FIXED_MONTH + cumExtraIp;
+        const cumUsnGross = cumKudir * CONSTANTS.USN_RATE;
+        const newCumTaxAndContrib = Math.max(cumContribTotal, cumUsnGross);
+        const taxAndContrib = newCumTaxAndContrib - cumTaxAndContrib;
+        cumTaxAndContrib = newCumTaxAndContrib;
+
+        const preRkoNet = grossMargin - kktCash - taxAndContrib;
+        const rko = resolveRko(state.rkoMode, m, Math.max(0, preRkoNet));
+        const net = preRkoNet - rko.fee;
+        cumCashflow += net;
+
+        if (paybackMonth === null && cumCashflow > 0 && m > 1) {
+          paybackMonth = m;
+        } else if (paybackMonth === null && cumCashflow > 0 && m === 1) {
+          paybackMonth = 1;
+        }
+
+        rows.push({
+          month: m,
+          gmv,
+          kudir,
+          cumKudir,
+          acqAndRefunds,
+          payoutCost,
+          grossMargin,
+          kktCash,
+          rkoFee: rko.fee,
+          rkoPlan: rko.plan,
+          taxAndContrib,
+          net,
+          cumCashflow,
+        });
+      }
+
+      const startOutlay = CONSTANTS.FN_COST + CONSTANTS.KEP_COST + kktPlan.payAmount;
+      return { rows, totalGmv, cumKudir, cumCashflow, paybackMonth, startOutlay };
+    }
+
+    function computeSteadyMonth(gmv, state, u, monthForRko = 3) {
+      const kktPlan = CONSTANTS.CLOUDKASSIR_PLANS[state.kktPlan];
+      const amortFnKep = CONSTANTS.FN_COST / CONSTANTS.FN_MONTHS + CONSTANTS.KEP_COST / CONSTANTS.KEP_MONTHS;
+      const kktMonthly = kktPlan.avgMonthly + amortFnKep;
+
+      const kudir = gmv * (u.commission + u.customerFee) + state.framesRevenue;
+      const grossMargin = gmv * u.gmvMarginRate + state.framesRevenue * u.framesMarginRate;
+
+      const annualKudir = kudir * 12;
+      const annualExtraIp = Math.min(
+        CONSTANTS.IP_EXTRA_CAP,
+        Math.max(0, annualKudir - CONSTANTS.IP_EXTRA_THRESHOLD) * CONSTANTS.IP_EXTRA_RATE
+      );
+      const annualContrib = CONSTANTS.IP_FIXED_YEAR + annualExtraIp;
+      const annualUsn = annualKudir * CONSTANTS.USN_RATE;
+      const taxAndContrib = Math.max(annualContrib, annualUsn) / 12;
+
+      const preRkoOp = grossMargin - kktMonthly;
+      const rko = resolveRko(state.rkoMode, monthForRko, Math.max(0, preRkoOp - taxAndContrib));
+      const opResult = preRkoOp - rko.fee;
+      const net = opResult - taxAndContrib;
+
+      return {
+        gmv,
+        kudir,
+        grossMargin,
+        kktMonthly,
+        rkoBase: rko.base,
+        rkoFee: rko.fee,
+        rkoPlan: rko.plan,
+        opResult,
+        taxAndContrib,
+        net,
+      };
+    }
+
+    function findBreakEvenGmv(state, u, includeIpTaxes) {
+      if (u.gmvMarginRate <= 0) return Infinity;
+      const kktPlan = CONSTANTS.CLOUDKASSIR_PLANS[state.kktPlan];
+      const amortFnKep = CONSTANTS.FN_COST / CONSTANTS.FN_MONTHS + CONSTANTS.KEP_COST / CONSTANTS.KEP_MONTHS;
+      const rkoFixed = state.rkoMode === 'pro' ? CONSTANTS.RKO_PRO_FEE : CONSTANTS.RKO_SIMPLE_FEE;
+      const baseFixed = kktPlan.avgMonthly + amortFnKep + rkoFixed;
+      const framesNet = state.framesRevenue * u.framesMarginRate;
+
+      if (!includeIpTaxes) {
+        return Math.max(0, (baseFixed - framesNet) / u.gmvMarginRate);
+      }
+
+      if (computeSteadyMonth(0, state, u, 3).net >= 0) return 0;
+
+      // Binary search for exact GMV where steady-month net >= 0
+      let lo = 0;
+      let hi = 50000000;
+      if (computeSteadyMonth(hi, state, u, 3).net < 0) return Infinity;
+      for (let i = 0; i < 45; i++) {
+        const mid = (lo + hi) / 2;
+        if (computeSteadyMonth(mid, state, u, 3).net >= 0) hi = mid;
+        else lo = mid;
+      }
+      return Math.ceil(hi / 100) * 100;
+    }
+
+    function loadWorkspace() {
+      let customState = { ...PRESETS.pessimistic };
+      let activeSlot = 'pessimistic';
+      try {
+        const rawCustom = localStorage.getItem(CUSTOM_STORAGE_KEY);
+        if (rawCustom) customState = { ...PRESETS.pessimistic, ...JSON.parse(rawCustom) };
+        const rawSlot = localStorage.getItem(SLOT_STORAGE_KEY);
+        if (rawSlot && ['pessimistic', 'custom', 'sbpFirst'].includes(rawSlot)) activeSlot = rawSlot;
+      } catch {
+        // Ignore private mode storage errors
+      }
+      const state = activeSlot === 'custom' ? { ...customState } : { ...PRESETS[activeSlot] };
+      return { state, customState, activeSlot };
+    }
+
+    function saveWorkspace() {
+      try {
+        localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(customState));
+        localStorage.setItem(SLOT_STORAGE_KEY, activeSlot);
+      } catch {
+        // Ignore private mode storage errors
+      }
+    }
+
+    let { state, customState, activeSlot } = loadWorkspace();
+    let chartMode = 'cashflow';
+    try {
+      const savedMode = localStorage.getItem(CHART_MODE_KEY);
+      if (savedMode && ['cashflow', 'growth', 'breakeven'].includes(savedMode)) chartMode = savedMode;
+    } catch { /* ignore */ }
+    let activeChartIdx = null;
+    let lastContext = null;
+
+    const controls = document.querySelectorAll('[data-key]');
+    const ranges = document.querySelectorAll('[data-range]');
+
+    function syncInputsFromState() {
+      for (const el of controls) {
+        const key = el.dataset.key;
+        if (key in state) el.value = state[key];
+      }
+      for (const el of ranges) {
+        const key = el.dataset.range;
+        if (key in state) el.value = state[key];
+      }
+      highlightPreset();
+    }
+
+    function highlightPreset() {
+      const presetBtns = document.querySelectorAll('[data-preset]');
+      for (const btn of presetBtns) {
+        btn.classList.toggle('active', btn.dataset.preset === activeSlot);
+      }
+    }
+
+    function renderBreakdownBar(u) {
+      const bar = document.getElementById('breakdown-bar');
+      const labels = document.getElementById('breakdown-labels');
+      const summary = document.getElementById('unit-deal-summary');
+
+      const totalPaidRatio = 1 + u.customerFee;
+      const acqTotal = u.acquiringOnGmv + u.refundLossOnGmv;
+      const payout = u.payoutCostOnGmv;
+      const idolNet = u.idolShare;
+      const platformNet = Math.max(0, u.gmvMarginRate);
+
+      const segs = [
+        { name: 'Айдолу (100% − комиссия)', val: idolNet, color: '#64748b' },
+        { name: 'Выплата НПД', val: payout, color: '#f59e0b' },
+        { name: 'Эквайринг + возвраты', val: acqTotal, color: '#ef4444' },
+        { name: 'Маржа площадки', val: platformNet, color: '#16a34a' },
+      ];
+
+      const denom = segs.reduce((s, x) => s + x.val, 0) || totalPaidRatio;
+      bar.innerHTML = segs
+        .map((s) => `<div class="breakdown-seg" style="width:${((s.val / denom) * 100).toFixed(2)}%;background:${s.color}"></div>`)
+        .join('');
+
+      labels.innerHTML = segs
+        .map((s) => `<span class="legend-item"><span class="swatch" style="background:${s.color}"></span>${s.name}: <strong>${pct(s.val)}</strong></span>`)
+        .join('');
+
+      const checkSample = state.avgCheck;
+      summary.textContent = `На среднем чеке ${rub(checkSample)}: площадке ${rub(checkSample * u.gmvMarginRate)}`;
+    }
+
+    function niceNum(range, round) {
+      const exp = Math.floor(Math.log10(Math.max(1e-6, range)));
+      const frac = range / Math.pow(10, exp);
+      let niceFrac;
+      if (round) {
+        if (frac < 1.5) niceFrac = 1;
+        else if (frac < 3) niceFrac = 2;
+        else if (frac < 7) niceFrac = 5;
+        else niceFrac = 10;
+      } else {
+        if (frac <= 1) niceFrac = 1;
+        else if (frac <= 2) niceFrac = 2;
+        else if (frac <= 5) niceFrac = 5;
+        else niceFrac = 10;
+      }
+      return niceFrac * Math.pow(10, exp);
+    }
+
+    function niceScale(dataMin, dataMax, maxTicks = 5) {
+      let min = Math.min(0, dataMin);
+      let max = Math.max(0, dataMax);
+      if (min === max) { min = -1000; max = 1000; }
+      const range = niceNum(max - min, false);
+      const step = niceNum(range / (maxTicks - 1), true);
+      const niceMin = Math.floor(min / step) * step;
+      const niceMax = Math.ceil(max / step) * step;
+      const ticks = [];
+      for (let v = niceMin; v <= niceMax + step * 0.001; v += step) {
+        ticks.push(Math.abs(v) < step * 1e-6 ? 0 : v);
+      }
+      return { min: niceMin, max: niceMax, step, ticks };
+    }
+
+    function straightLinePath(pts) {
+      if (pts.length === 0) return '';
+      return 'M ' + pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' L ');
+    }
+
+    function pillBadge(x, y, text, borderColor, textColor, minX, maxX) {
+      const w = Math.max(76, text.length * 7.4 + 22);
+      const clampedX = Math.min(maxX - w / 2, Math.max(minX + w / 2, x));
+      return `
+        <g>
+          <rect x="${(clampedX - w / 2).toFixed(1)}" y="${(y - 11).toFixed(1)}" width="${w.toFixed(1)}" height="22" rx="11" fill="var(--surface)" stroke="${borderColor}" stroke-width="1.5" />
+          <text x="${clampedX.toFixed(1)}" y="${(y + 3.5).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="${textColor}">${text}</text>
+        </g>
+      `;
+    }
+
+    function updateChartInspector(idx) {
+      const el = document.getElementById('chart-inspector');
+      if (!lastContext) return;
+      if (chartMode === 'cashflow' || chartMode === 'growth') {
+        const rows = lastContext.forecast.rows;
+        const fallbackIdx = lastContext.forecast.paybackMonth ? lastContext.forecast.paybackMonth - 1 : rows.length - 1;
+        const safeIdx = idx !== null && rows[idx] ? idx : fallbackIdx;
+        const r = rows[safeIdx];
+        const netCls = r.net >= 0 ? 'good' : 'bad';
+        const cumCls = r.cumCashflow >= 0 ? 'good' : 'bad';
+        el.innerHTML = `
+          <span class="chart-inspector-item"><span>Период</span><strong>Месяц M${r.month}</strong></span>
+          <span class="chart-inspector-item"><span>Оборот GMV</span><strong>${rub(r.gmv)}</strong></span>
+          <span class="chart-inspector-item"><span>Выручка КУДиР</span><strong>${rub(r.kudir)}</strong></span>
+          <span class="chart-inspector-item"><span>Касса / ФН / КЭП</span><strong>${r.kktCash > 0 ? `−${rub(r.kktCash)}` : '0 ₽'}</strong></span>
+          <span class="chart-inspector-item"><span>РКО (${r.rkoPlan})</span><strong>${r.rkoFee > 0 ? `−${rub(r.rkoFee)}` : '0 ₽'}</strong></span>
+          <span class="chart-inspector-item"><span>Взносы + УСН</span><strong>${r.taxAndContrib > 0 ? `−${rub(r.taxAndContrib)}` : '0 ₽'}</strong></span>
+          <span class="chart-inspector-item"><span>Чистый поток</span><strong class="${netCls}">${rub(r.net, true)}</strong></span>
+          <span class="chart-inspector-item"><span>Накопленный итог</span><strong class="${cumCls}">${rub(r.cumCashflow, true)}</strong></span>
+        `;
+      } else {
+        const pts = lastContext.curvePoints;
+        const safeIdx = idx !== null && pts[idx] ? idx : 3;
+        const s = pts[safeIdx];
+        const netCls = s.net >= 0 ? 'good' : 'bad';
+        const opCls = s.opResult >= 0 ? 'good' : 'bad';
+        el.innerHTML = `
+          <span class="chart-inspector-item"><span>Оборот GMV</span><strong>${rub(s.gmv)}/мес</strong></span>
+          <span class="chart-inspector-item"><span>Выручка КУДиР</span><strong>${rub(s.kudir)}</strong></span>
+          <span class="chart-inspector-item"><span>Валовая маржа</span><strong>${rub(s.grossMargin)}</strong></span>
+          <span class="chart-inspector-item"><span>Операц. итог</span><strong class="${opCls}">${rub(s.opResult, true)}</strong></span>
+          <span class="chart-inspector-item"><span>Взносы + УСН</span><strong>−${rub(s.taxAndContrib)}</strong></span>
+          <span class="chart-inspector-item"><span>Чистыми на карту</span><strong class="${netCls}">${rub(s.net, true)}</strong></span>
+        `;
+      }
+    }
+
+    function renderChart(ctx) {
+      lastContext = ctx;
+      const svg = document.getElementById('cashflow-chart');
+      const legend = document.getElementById('chart-legend');
+
+      for (const btn of document.querySelectorAll('[data-chart-mode]')) {
+        const active = btn.dataset.chartMode === chartMode;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-selected', String(active));
+      }
+
+      const W = 860;
+      const H = 340;
+      const pad = { top: 46, right: 64, bottom: 38, left: 74 };
+      const plotW = W - pad.left - pad.right;
+      const plotH = H - pad.top - pad.bottom;
+
+      const defs = `
+        <defs>
+          <linearGradient id="cfArea" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#2563eb" stop-opacity="0.24" />
+            <stop offset="100%" stop-color="#2563eb" stop-opacity="0.01" />
+          </linearGradient>
+          <linearGradient id="kudirBar" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.95" />
+            <stop offset="100%" stop-color="#d97706" stop-opacity="0.65" />
+          </linearGradient>
+        </defs>
+      `;
+
+      if (chartMode === 'cashflow') {
+        legend.innerHTML = `
+          <span class="legend-item"><span class="swatch" style="background:#2563eb"></span>Накопленный кэшфлоу (линия)</span>
+          <span class="legend-item"><span class="swatch" style="background:#16a34a"></span>Прибыль за месяц (&gt; 0)</span>
+          <span class="legend-item"><span class="swatch" style="background:#dc2626"></span>Убыток за месяц (&lt; 0)</span>
+          <span class="legend-item"><span class="swatch" style="background:#f2c900"></span>Точка окупаемости старта</span>
+        `;
+        const rows = ctx.forecast.rows;
+        const allVals = [0, ...rows.map((r) => r.net), ...rows.map((r) => r.cumCashflow)];
+        const scale = niceScale(Math.min(...allVals), Math.max(...allVals), 6);
+        const span = Math.max(1, scale.max - scale.min);
+        const yOf = (v) => pad.top + ((scale.max - v) / span) * plotH;
+        const zeroY = yOf(0);
+        const stepX = plotW / rows.length;
+        const barW = Math.min(34, stepX * 0.48);
+
+        let gridHtml = '';
+        if (scale.min < 0) {
+          const negH = Math.max(0, pad.top + plotH - zeroY);
+          gridHtml += `<rect x="${pad.left}" y="${zeroY.toFixed(1)}" width="${plotW}" height="${negH.toFixed(1)}" fill="#dc2626" fill-opacity="0.04" />`;
+        }
+        for (const val of scale.ticks) {
+          const y = yOf(val);
+          const isZero = val === 0;
+          gridHtml += `<line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${W - pad.right}" y2="${y.toFixed(1)}" stroke="currentColor" stroke-opacity="${isZero ? '0.55' : '0.13'}" stroke-width="${isZero ? '1.6' : '1'}" ${isZero ? 'stroke-dasharray="5 4"' : ''} />`;
+          gridHtml += `<text x="${pad.left - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11.5" font-weight="${isZero ? '700' : '500'}" fill="currentColor" opacity="${isZero ? '1' : '0.68'}">${rubShort(val)}</text>`;
+        }
+
+        const focusIdx = activeChartIdx !== null ? activeChartIdx : (ctx.forecast.paybackMonth ? ctx.forecast.paybackMonth - 1 : rows.length - 1);
+
+        let barsHtml = '';
+        let lineCoords = [];
+        let dotsHtml = '';
+        let labelsHtml = '';
+        let badgesHtml = '';
+        let hitsHtml = '';
+
+        rows.forEach((r, idx) => {
+          const cx = pad.left + stepX * (idx + 0.5);
+          gridHtml += `<line x1="${cx.toFixed(1)}" y1="${pad.top}" x2="${cx.toFixed(1)}" y2="${pad.top + plotH}" stroke="currentColor" stroke-opacity="0.06" />`;
+          if (idx === focusIdx) {
+            barsHtml += `<rect x="${(pad.left + stepX * idx + 2).toFixed(1)}" y="${pad.top}" width="${(stepX - 4).toFixed(1)}" height="${plotH}" rx="6" fill="currentColor" fill-opacity="0.07" />`;
+            barsHtml += `<line x1="${cx.toFixed(1)}" y1="${pad.top}" x2="${cx.toFixed(1)}" y2="${pad.top + plotH}" stroke="var(--primary)" stroke-opacity="0.4" stroke-dasharray="3 3" />`;
+          }
+
+          const by = r.net >= 0 ? yOf(r.net) : zeroY;
+          const bh = Math.max(2, Math.abs(yOf(r.net) - zeroY));
+          const fill = r.net >= 0 ? '#16a34a' : '#dc2626';
+          barsHtml += `<rect x="${(cx - barW / 2).toFixed(1)}" y="${by.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="4" fill="${fill}" opacity="${idx === focusIdx ? '0.95' : '0.75'}" />`;
+
+          const ly = yOf(r.cumCashflow);
+          lineCoords.push({ x: cx, y: ly });
+
+          const isPayback = r.month === ctx.forecast.paybackMonth;
+          const radius = idx === focusIdx || isPayback ? 6 : 4;
+          const dotFill = isPayback ? '#f2c900' : '#2563eb';
+          if (isPayback) {
+            const pbTopY = idx === focusIdx ? 28 : pad.top;
+            badgesHtml += `<line x1="${cx.toFixed(1)}" y1="${pbTopY}" x2="${cx.toFixed(1)}" y2="${ly.toFixed(1)}" stroke="#eab308" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.9" />`;
+          }
+          if (idx === focusIdx) {
+            if (isPayback) {
+              badgesHtml += pillBadge(cx, 17, `Окупаемость M${r.month}: ${rubShort(r.cumCashflow, true)}`, '#eab308', 'var(--good)', pad.left, W - pad.right);
+            } else {
+              badgesHtml += pillBadge(cx, 17, `M${r.month}: ${rubShort(r.cumCashflow, true)} (поток ${rubShort(r.net, true)})`, 'var(--primary)', r.cumCashflow >= 0 ? 'var(--good)' : 'var(--bad)', pad.left, W - pad.right);
+            }
+          }
+
+          dotsHtml += `<circle cx="${cx.toFixed(1)}" cy="${ly.toFixed(1)}" r="${radius}" fill="${dotFill}" stroke="var(--surface)" stroke-width="2" />`;
+          labelsHtml += `<text x="${cx.toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="11.5" font-weight="${idx === focusIdx ? '700' : '500'}" fill="currentColor" opacity="${idx === focusIdx ? '1' : '0.72'}">M${r.month}</text>`;
+          hitsHtml += `<rect class="chart-hit" tabindex="0" data-idx="${idx}" x="${(pad.left + stepX * idx).toFixed(1)}" y="${pad.top}" width="${stepX.toFixed(1)}" height="${plotH}" fill="transparent" />`;
+        });
+
+        const curveD = straightLinePath(lineCoords);
+        const areaD = `${curveD} L ${lineCoords[lineCoords.length - 1].x.toFixed(1)},${zeroY.toFixed(1)} L ${lineCoords[0].x.toFixed(1)},${zeroY.toFixed(1)} Z`;
+        const areaEl = `<path d="${areaD}" fill="url(#cfArea)" />`;
+        const lineEl = `<path d="${curveD}" fill="none" stroke="#2563eb" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" />`;
+        svg.innerHTML = `${defs}${gridHtml}${areaEl}${barsHtml}${lineEl}${dotsHtml}${badgesHtml}${labelsHtml}${hitsHtml}`;
+      } else if (chartMode === 'growth') {
+        legend.innerHTML = `
+          <span class="legend-item"><span class="swatch" style="background:#f59e0b"></span>Выручка КУДиР (левая ось)</span>
+          <span class="legend-item"><span class="swatch" style="background:#16a34a"></span>Чистая прибыль мес. (левая ось)</span>
+          <span class="legend-item"><span class="swatch" style="background:#64748b"></span>Оборот GMV (правая ось)</span>
+        `;
+        const rows = ctx.forecast.rows;
+        const leftVals = [0, ...rows.map((r) => r.kudir), ...rows.map((r) => r.net)];
+        const scaleL = niceScale(Math.min(...leftVals), Math.max(...leftVals), 6);
+        const spanL = Math.max(1, scaleL.max - scaleL.min);
+        const yLeft = (v) => pad.top + ((scaleL.max - v) / spanL) * plotH;
+
+        const maxGmv = Math.max(1, ...rows.map((r) => r.gmv));
+        const scaleR = niceScale(0, maxGmv, 6);
+        const spanR = Math.max(1, scaleR.max - scaleR.min);
+        const yRight = (v) => pad.top + ((scaleR.max - v) / spanR) * plotH;
+
+        let gridHtml = '';
+        scaleL.ticks.forEach((valL, idx) => {
+          const y = yLeft(valL);
+          const isZero = valL === 0;
+          gridHtml += `<line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${W - pad.right}" y2="${y.toFixed(1)}" stroke="currentColor" stroke-opacity="${isZero ? '0.45' : '0.13'}" ${isZero ? 'stroke-dasharray="5 4"' : ''} />`;
+          gridHtml += `<text x="${pad.left - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11.5" fill="currentColor" opacity="0.68">${rubShort(valL)}</text>`;
+          if (idx < scaleR.ticks.length) {
+            const valR = scaleR.ticks[idx];
+            const yr = yRight(valR);
+            gridHtml += `<text x="${W - pad.right + 10}" y="${(yr + 4).toFixed(1)}" text-anchor="start" font-size="11.5" fill="#64748b">${rubShort(valR)}</text>`;
+          }
+        });
+
+        const zeroY = yLeft(0);
+        const stepX = plotW / rows.length;
+        const barW = Math.min(30, stepX * 0.46);
+        const focusIdx = activeChartIdx !== null ? activeChartIdx : rows.length - 1;
+
+        let barsHtml = '';
+        let gmvPts = [];
+        let netPts = [];
+        let dotsHtml = '';
+        let labelsHtml = '';
+        let hitsHtml = '';
+
+        rows.forEach((r, idx) => {
+          const cx = pad.left + stepX * (idx + 0.5);
+          gridHtml += `<line x1="${cx.toFixed(1)}" y1="${pad.top}" x2="${cx.toFixed(1)}" y2="${pad.top + plotH}" stroke="currentColor" stroke-opacity="0.06" />`;
+          if (idx === focusIdx) {
+            barsHtml += `<rect x="${(pad.left + stepX * idx + 2).toFixed(1)}" y="${pad.top}" width="${(stepX - 4).toFixed(1)}" height="${plotH}" rx="6" fill="currentColor" fill-opacity="0.07" />`;
+          }
+          const by = yLeft(r.kudir);
+          const bh = Math.max(2, Math.abs(zeroY - by));
+          barsHtml += `<rect x="${(cx - barW / 2).toFixed(1)}" y="${by.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="4" fill="url(#kudirBar)" opacity="${idx === focusIdx ? '1' : '0.78'}" />`;
+
+          const gy = yRight(r.gmv);
+          const ny = yLeft(r.net);
+          gmvPts.push({ x: cx, y: gy });
+          netPts.push({ x: cx, y: ny });
+
+          dotsHtml += `<circle cx="${cx.toFixed(1)}" cy="${gy.toFixed(1)}" r="${idx === focusIdx ? 5.5 : 3.5}" fill="#64748b" stroke="var(--surface)" stroke-width="1.5" />`;
+          dotsHtml += `<circle cx="${cx.toFixed(1)}" cy="${ny.toFixed(1)}" r="${idx === focusIdx ? 6 : 4}" fill="${r.net >= 0 ? '#16a34a' : '#dc2626'}" stroke="var(--surface)" stroke-width="2" />`;
+
+          labelsHtml += `<text x="${cx.toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="11.5" font-weight="${idx === focusIdx ? '700' : '500'}" fill="currentColor" opacity="${idx === focusIdx ? '1' : '0.72'}">M${r.month}</text>`;
+          hitsHtml += `<rect class="chart-hit" tabindex="0" data-idx="${idx}" x="${(pad.left + stepX * idx).toFixed(1)}" y="${pad.top}" width="${stepX.toFixed(1)}" height="${plotH}" fill="transparent" />`;
+        });
+
+        const fr = rows[focusIdx];
+        const topBadge = pillBadge(W / 2, 17, `M${fr.month}: GMV ${rubShort(fr.gmv)} • КУДиР ${rubShort(fr.kudir)} • Чистыми ${rubShort(fr.net, true)}`, 'var(--border)', 'var(--text)', pad.left, W - pad.right);
+        const gmvLine = `<path d="${straightLinePath(gmvPts)}" fill="none" stroke="#64748b" stroke-width="2.2" stroke-linejoin="round" stroke-dasharray="5 4" />`;
+        const netLine = `<path d="${straightLinePath(netPts)}" fill="none" stroke="#16a34a" stroke-width="2.8" stroke-linejoin="round" />`;
+        svg.innerHTML = `${defs}${gridHtml}${barsHtml}${gmvLine}${netLine}${dotsHtml}${topBadge}${labelsHtml}${hitsHtml}`;
+      } else {
+        legend.innerHTML = `
+          <span class="legend-item"><span class="swatch" style="background:#2563eb"></span>Чистая прибыль в месяц (после налогов и кассы)</span>
+          <span class="legend-item"><span class="swatch" style="background:#f2c900"></span>Точка полной безубыточности</span>
+        `;
+        const pts = ctx.curvePoints;
+        const vals = [0, ...pts.map((p) => p.net)];
+        const scale = niceScale(Math.min(...vals), Math.max(...vals), 6);
+        const span = Math.max(1, scale.max - scale.min);
+        const yOf = (v) => pad.top + ((scale.max - v) / span) * plotH;
+        const zeroY = yOf(0);
+        const stepX = plotW / pts.length;
+        const focusIdx = activeChartIdx !== null ? activeChartIdx : 3;
+
+        let gridHtml = '';
+        if (scale.min < 0) {
+          const negH = Math.max(0, pad.top + plotH - zeroY);
+          gridHtml += `<rect x="${pad.left}" y="${zeroY.toFixed(1)}" width="${plotW}" height="${negH.toFixed(1)}" fill="#dc2626" fill-opacity="0.04" />`;
+        }
+        for (const val of scale.ticks) {
+          const y = yOf(val);
+          const isZero = val === 0;
+          gridHtml += `<line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${W - pad.right}" y2="${y.toFixed(1)}" stroke="currentColor" stroke-opacity="${isZero ? '0.55' : '0.13'}" stroke-width="${isZero ? '1.6' : '1'}" ${isZero ? 'stroke-dasharray="5 4"' : ''} />`;
+          gridHtml += `<text x="${pad.left - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11.5" font-weight="${isZero ? '700' : '500'}" fill="currentColor" opacity="${isZero ? '1' : '0.68'}">${rubShort(val)}</text>`;
+        }
+
+        let lineCoords = [];
+        let dotsHtml = '';
+        let labelsHtml = '';
+        let hitsHtml = '';
+
+        pts.forEach((p, idx) => {
+          const cx = pad.left + stepX * (idx + 0.5);
+          gridHtml += `<line x1="${cx.toFixed(1)}" y1="${pad.top}" x2="${cx.toFixed(1)}" y2="${pad.top + plotH}" stroke="currentColor" stroke-opacity="0.06" />`;
+          if (idx === focusIdx) {
+            hitsHtml += `<rect x="${(pad.left + stepX * idx + 2).toFixed(1)}" y="${pad.top}" width="${(stepX - 4).toFixed(1)}" height="${plotH}" rx="6" fill="currentColor" fill-opacity="0.07" />`;
+          }
+          const py = yOf(p.net);
+          lineCoords.push({ x: cx, y: py });
+          dotsHtml += `<circle cx="${cx.toFixed(1)}" cy="${py.toFixed(1)}" r="${idx === focusIdx ? 6 : 4}" fill="${p.net >= 0 ? '#16a34a' : '#dc2626'}" stroke="var(--surface)" stroke-width="2" />`;
+          labelsHtml += `<text x="${cx.toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="11" font-weight="${idx === focusIdx ? '700' : '500'}" fill="currentColor" opacity="${idx === focusIdx ? '1' : '0.72'}">${rubShort(p.gmv).replace(' ₽', '')}</text>`;
+          hitsHtml += `<rect class="chart-hit" tabindex="0" data-idx="${idx}" x="${(pad.left + stepX * idx).toFixed(1)}" y="${pad.top}" width="${stepX.toFixed(1)}" height="${plotH}" fill="transparent" />`;
+        });
+
+        let beCallout = '';
+        if (Number.isFinite(ctx.beFull) && ctx.beFull <= 3000000) {
+          const beIdx = pts.findIndex((p, i) => i < pts.length - 1 && p.gmv <= ctx.beFull && pts[i + 1].gmv >= ctx.beFull);
+          if (beIdx !== -1) {
+            const g0 = pts[beIdx].gmv;
+            const g1 = pts[beIdx + 1].gmv;
+            const t = g1 > g0 ? (ctx.beFull - g0) / (g1 - g0) : 0;
+            const beX = pad.left + stepX * (beIdx + 0.5 + t);
+            beCallout = `
+              <line x1="${beX.toFixed(1)}" y1="28" x2="${beX.toFixed(1)}" y2="${pad.top + plotH}" stroke="#eab308" stroke-width="1.6" stroke-dasharray="3 3" />
+              <circle cx="${beX.toFixed(1)}" cy="${zeroY.toFixed(1)}" r="6" fill="#f2c900" stroke="var(--surface)" stroke-width="2" />
+              ${pillBadge(beX, 17, `Безубыточность: ${rubShort(ctx.beFull)}/мес`, '#eab308', 'var(--good)', pad.left, W - pad.right)}
+            `;
+          }
+        }
+
+        const curveD = straightLinePath(lineCoords);
+        const areaD = `${curveD} L ${lineCoords[lineCoords.length - 1].x.toFixed(1)},${zeroY.toFixed(1)} L ${lineCoords[0].x.toFixed(1)},${zeroY.toFixed(1)} Z`;
+        const areaEl = `<path d="${areaD}" fill="url(#cfArea)" />`;
+        const lineEl = `<path d="${curveD}" fill="none" stroke="#2563eb" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" />`;
+        svg.innerHTML = `${defs}${gridHtml}${hitsHtml}${areaEl}${lineEl}${dotsHtml}${beCallout}${labelsHtml}`;
+      }
+
+      updateChartInspector(activeChartIdx);
+    }
+
+    function render() {
+      const u = computeUnitRates(state);
+      const forecast = compute12MonthForecast(state);
+      const beOps = findBreakEvenGmv(state, u, false);
+      const beFull = findBreakEvenGmv(state, u, true);
+
+      const hint = document.getElementById('effective-payout-hint');
+      const floorActive = u.minFloorRate > state.payoutRatePct / 100;
+      hint.innerHTML = `Эффективная ставка выплаты: <strong>${pct(u.effectivePayoutRate)}</strong> (пачка ~${rub(u.avgBatchRub)})${floorActive ? ' <span class="warn">• упирается в фикс</span>' : ''}`;
+
+      const alertEl = document.getElementById('margin-alert');
+      if (u.gmvMarginRate <= 0) {
+        alertEl.hidden = false;
+        alertEl.textContent = `Отрицательная маржа (${pct(u.gmvMarginRate)}): комиссии на приём и выплату съедают больше, чем приносит комиссия площадки. Поднимите комиссию, сбор или порог выплаты.`;
+      } else {
+        alertEl.hidden = true;
+      }
+
+      const kpiMargin = document.getElementById('kpi-margin');
+      kpiMargin.textContent = pct(u.gmvMarginRate);
+      kpiMargin.className = `kpi-value num ${u.gmvMarginRate > 0 ? 'good' : 'bad'}`;
+      document.getElementById('kpi-margin-sub').textContent =
+        `Приём ${pct(u.acquiringOnGmv + u.refundLossOnGmv)} • Выплата ${pct(u.payoutCostOnGmv)}`;
+
+      document.getElementById('kpi-be-ops').textContent = Number.isFinite(beOps) ? `${rub(beOps)}/мес` : 'Не окупается';
+      document.getElementById('kpi-be-ops-sub').textContent = `Касса + ФН + КЭП + РКО`;
+
+      document.getElementById('kpi-be-full').textContent = Number.isFinite(beFull) ? `${rub(beFull)}/мес` : 'Не окупается';
+      document.getElementById('kpi-be-full-sub').textContent = `С учётом взносов ИП 61 154 ₽/год`;
+
+      const kpiPayback = document.getElementById('kpi-payback');
+      if (forecast.paybackMonth !== null) {
+        kpiPayback.textContent = `Месяц ${forecast.paybackMonth}`;
+        kpiPayback.className = 'kpi-value num good';
+      } else {
+        kpiPayback.textContent = '> 12 мес';
+        kpiPayback.className = 'kpi-value num warn';
+      }
+      document.getElementById('kpi-payback-sub').textContent = `Старт в M1: ${rub(forecast.startOutlay)}`;
+
+      document.getElementById('forecast-summary').textContent =
+        `GMV за год: ${rub(forecast.totalGmv)} • Кэшфлоу к M12: ${rub(forecast.cumCashflow, true)}`;
+
+      const curveGmvs = [0, 100000, 200000, 300000, 500000, 750000, 1000000, 1250000, 1500000, 2000000, 2500000, 3000000];
+      const curvePoints = curveGmvs.map((g) => computeSteadyMonth(g, state, u, 3));
+
+      renderBreakdownBar(u);
+      renderChart({ forecast, beFull, curvePoints });
+
+      // 12-month table
+      const cfBody = document.getElementById('cashflow-tbody');
+      cfBody.innerHTML = forecast.rows
+        .map((r) => {
+          const cls = r.month === forecast.paybackMonth ? 'payback-row' : '';
+          const netCls = r.net >= 0 ? 'good' : 'bad';
+          const cumCls = r.cumCashflow >= 0 ? 'good' : 'bad';
+          return `<tr class="${cls}">
+            <td>M${r.month}</td>
+            <td>${rub(r.gmv)}</td>
+            <td>${rub(r.kudir)}</td>
+            <td>${rub(r.grossMargin)}</td>
+            <td>${r.kktCash > 0 ? `−${rub(r.kktCash)}` : '0 ₽'}</td>
+            <td>${r.rkoFee > 0 ? `−${rub(r.rkoFee)}` : '0 ₽'}</td>
+            <td>${r.taxAndContrib > 0 ? `−${rub(r.taxAndContrib)}` : '0 ₽'}</td>
+            <td class="${netCls}">${rub(r.net, true)}</td>
+            <td class="${cumCls}">${rub(r.cumCashflow, true)}</td>
+          </tr>`;
+        })
+        .join('');
+
+      // Static stage table
+      const stages = [100000, 300000, 1000000, 3000000].map((gmv) => computeSteadyMonth(gmv, state, u, 3));
+      const stagesBody = document.getElementById('stages-tbody');
+      const makeRow = (label, getter, signed = false, clsFn = null) => {
+        const cells = stages
+          .map((s) => {
+            const v = getter(s);
+            const cls = clsFn ? clsFn(v) : '';
+            return `<td class="${cls}">${rub(v, signed)}</td>`;
+          })
+          .join('');
+        return `<tr><td>${label}</td>${cells}</tr>`;
+      };
+
+      stagesBody.innerHTML = [
+        makeRow('Выручка площадки (КУДиР)', (s) => s.kudir),
+        makeRow('Остаток после эквайринга и выплат', (s) => s.grossMargin),
+        makeRow('CloudKassir + ФН (556) + КЭП (333)', (s) => -s.kktMonthly),
+        makeRow('РКО Т-Банк + комиссия вывода', (s) => -s.rkoFee),
+        makeRow('Операционный результат', (s) => s.opResult, true, (v) => (v >= 0 ? 'good' : 'bad')),
+        makeRow('Взносы ИП 2027 + УСН 6%', (s) => -s.taxAndContrib),
+        makeRow('Чистыми на карту (в мес)', (s) => s.net, true, (v) => (v >= 0 ? 'good' : 'bad')),
+      ].join('');
+    }
+
+    // Event wiring
+    for (const el of controls) {
+      const eventName = el.tagName === 'SELECT' ? 'change' : 'input';
+      el.addEventListener(eventName, () => {
+        const key = el.dataset.key;
+        if (el.tagName === 'SELECT') {
+          state[key] = el.value;
+        } else {
+          let val = parseFloat(el.value);
+          if (!Number.isFinite(val)) return;
+          const min = el.min !== '' ? parseFloat(el.min) : -Infinity;
+          const max = el.max !== '' ? parseFloat(el.max) : Infinity;
+          val = Math.min(max, Math.max(min, val));
+          state[key] = val;
+          const pair = document.querySelector(`[data-range="${key}"]`);
+          if (pair) pair.value = val;
+        }
+        activeSlot = 'custom';
+        customState = { ...state };
+        saveWorkspace();
+        highlightPreset();
+        render();
+      });
+      if (el.tagName === 'INPUT') {
+        el.addEventListener('change', () => {
+          const key = el.dataset.key;
+          el.value = state[key];
+        });
+      }
+    }
+
+    for (const range of ranges) {
+      range.addEventListener('input', () => {
+        const key = range.dataset.range;
+        const val = parseFloat(range.value);
+        state[key] = val;
+        const numInput = document.querySelector(`[data-key="${key}"]`);
+        if (numInput) numInput.value = val;
+        activeSlot = 'custom';
+        customState = { ...state };
+        saveWorkspace();
+        highlightPreset();
+        render();
+      });
+    }
+
+    for (const btn of document.querySelectorAll('[data-preset]')) {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.preset;
+        activeSlot = target;
+        state = target === 'custom' ? { ...customState } : { ...PRESETS[target] };
+        saveWorkspace();
+        syncInputsFromState();
+        render();
+      });
+    }
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      customState = { ...PRESETS.pessimistic };
+      activeSlot = 'pessimistic';
+      state = { ...PRESETS.pessimistic };
+      saveWorkspace();
+      syncInputsFromState();
+      render();
+    });
+
+    const themeBtn = document.getElementById('btn-theme');
+    function applyTheme(t) {
+      if (t) document.documentElement.setAttribute('data-theme', t);
+      else document.documentElement.removeAttribute('data-theme');
+    }
+    try {
+      applyTheme(localStorage.getItem(THEME_KEY));
+    } catch { /* ignore */ }
+    themeBtn.addEventListener('click', () => {
+      const cur = document.documentElement.getAttribute('data-theme');
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const next = cur ? (cur === 'dark' ? 'light' : 'dark') : (prefersDark ? 'light' : 'dark');
+      applyTheme(next);
+      try { localStorage.setItem(THEME_KEY, next); } catch { /* ignore */ }
+    });
+
+    // Interactive chart modes + hover/click/focus inspector
+    for (const btn of document.querySelectorAll('[data-chart-mode]')) {
+      btn.addEventListener('click', () => {
+        chartMode = btn.dataset.chartMode;
+        activeChartIdx = null;
+        try { localStorage.setItem(CHART_MODE_KEY, chartMode); } catch { /* ignore */ }
+        if (lastContext) renderChart(lastContext);
+      });
+    }
+
+    const svgEl = document.getElementById('cashflow-chart');
+    const selectChartIdx = (idx) => {
+      if (activeChartIdx === idx) return;
+      activeChartIdx = idx;
+      if (lastContext) renderChart(lastContext);
+    };
+    svgEl.addEventListener('mousemove', (e) => {
+      const hit = e.target.closest('.chart-hit');
+      if (!hit) return;
+      selectChartIdx(Number(hit.dataset.idx));
+    });
+    svgEl.addEventListener('click', (e) => {
+      const hit = e.target.closest('.chart-hit');
+      if (!hit) return;
+      selectChartIdx(Number(hit.dataset.idx));
+    });
+    svgEl.addEventListener('focusin', (e) => {
+      const hit = e.target.closest('.chart-hit');
+      if (!hit) return;
+      selectChartIdx(Number(hit.dataset.idx));
+    });
+    svgEl.addEventListener('mouseleave', () => selectChartIdx(null));
+
+    syncInputsFromState();
+    render();
+  </script>
+</body>
+</html>
