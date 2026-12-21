@@ -9,16 +9,9 @@ defineOptions({
 
 const contacts = [
     {
-        title: "Telegram",
-        value: "@no_alone",
-        link: "https://t.me/no_alone",
-        icon: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69.01-.03.01-.14-.07-.2-.08-.06-.19-.04-.27-.02-.12.02-1.96 1.25-5.54 3.67-.52.36-.99.53-1.42.52-.47-.01-1.37-.26-2.03-.48-.82-.27-1.47-.42-1.42-.88.03-.24.37-.48 1.02-.73 3.99-1.74 6.66-2.89 8-3.45 3.81-1.58 4.6-1.85 5.12-1.86.11 0 .37.03.53.16.14.11.18.26.2.37.01.08.03.29.01.45z",
-        color: "#24A1DE",
-    },
-    {
-        title: "Email",
-        value: "adm@na.ru",
-        link: "mailto:adm@na.ru",
+        title: "Email поддержки",
+        value: "[[TODO_LEGAL: EMAIL_ПОДДЕРЖКИ]]",
+        link: "mailto:[[TODO_LEGAL: EMAIL_ПОДДЕРЖКИ]]",
         icon: "M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z",
         color: "#ffb2ef",
     },
@@ -55,6 +48,8 @@ const contacts = [
             <h2 class="legal-requisites__title">Реквизиты и юридические обращения</h2>
             <p class="legal-requisites__row"><strong>Оператор:</strong> ИП [[TODO_LEGAL: ФИО_ИП]]</p>
             <p class="legal-requisites__row"><strong>ИНН / ОГРНИП:</strong> [[TODO_LEGAL: ИНН_ИП]] / [[TODO_LEGAL: ОГРНИП]]</p>
+            <p class="legal-requisites__row"><strong>Банковские реквизиты:</strong> р/с [[TODO_LEGAL: РАСЧЕТНЫЙ_СЧЕТ_ИП]], [[TODO_LEGAL: НАИМЕНОВАНИЕ_БАНКА_ИП]], БИК [[TODO_LEGAL: БИК_БАНКА_ИП]], к/с [[TODO_LEGAL: КОРР_СЧЕТ_ИП]]</p>
+            <p class="legal-requisites__row"><strong>Поддержка и апелляции (30 дней):</strong> [[TODO_LEGAL: EMAIL_ПОДДЕРЖКИ]]</p>
             <p class="legal-requisites__row"><strong>Почтовый адрес для претензий:</strong> [[TODO_LEGAL: ПОЧТОВЫЙ_АДРЕС_ДЛЯ_ПРЕТЕНЗИЙ]]</p>
             <p class="legal-requisites__row"><strong>РКН, правообладатели и удаление контента (24 ч):</strong> [[TODO_LEGAL: EMAIL_РКН_И_ПРАВООБЛАДАТЕЛЕЙ]]</p>
             <p class="legal-requisites__row"><strong>Возрастное ограничение:</strong> 18+</p>
