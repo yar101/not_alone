@@ -96,10 +96,14 @@ class LegalAndFeatureGuardTest extends TestCase
             $this->assertStringNotContainsString($forbidden, $helpModalVue);
         }
 
-        foreach (glob(base_path('docs/legal/*.md')) as $docPath) {
+        foreach (glob(base_path('docs/legal/public/*.md')) as $docPath) {
             $content = file_get_contents($docPath);
             $this->assertDoesNotMatchRegularExpression('/PayAnyWay|payanyway|МОНЕТА|ЕАЭС|Украин/u', $content, "Forbidden stale term found in {$docPath}");
         }
+
+        $this->assertFileExists(base_path('docs/legal/internal/06d_cookie_notice.md'));
+        $this->assertFileExists(base_path('docs/legal/internal/08_ip_internal_docs_checklist.md'));
+        $this->assertSame([], glob(base_path('docs/legal/*.md')));
     }
 
     public function test_registration_requires_separate_checkboxes_and_logs_legal_acceptances(): void
@@ -316,5 +320,71 @@ class LegalAndFeatureGuardTest extends TestCase
         $this->assertSame('rejected', $app2->status);
         $this->assertNull($app2->face_photo_path);
         $this->assertFalse(Storage::exists('idol-photos/reject_face.jpg'));
+    }
+
+    public function test_cleanup_processed_application_photos_command(): void
+    {
+        Storage::fake();
+
+        $u1 = User::factory()->create();
+        $u2 = User::factory()->create();
+        $u3 = User::factory()->create();
+        $u4 = User::factory()->create();
+
+        Storage::put('idol-photos/old_approved.jpg', '1');
+        Storage::put('idol-photos/old_rejected.jpg', '2');
+        Storage::put('idol-photos/still_pending.jpg', '3');
+
+        $approved = IdolApplication::create(['user_id' => $u1->id, 'face_photo_path' => 'idol-photos/old_approved.jpg', 'status' => 'approved']);
+        $rejected = IdolApplication::create(['user_id' => $u2->id, 'face_photo_path' => 'idol-photos/old_rejected.jpg', 'status' => 'rejected']);
+        $pending = IdolApplication::create(['user_id' => $u3->id, 'face_photo_path' => 'idol-photos/still_pending.jpg', 'status' => 'pending']);
+        $generated = IdolApplication::create(['user_id' => $u4->id, 'face_photo_path' => 'generated', 'status' => 'approved']);
+
+        $this->artisan('applications:cleanup-photos --dry-run')->assertSuccessful();
+        $this->assertTrue(Storage::exists('idol-photos/old_approved.jpg'));
+        $this->assertNotNull($approved->refresh()->face_photo_path);
+
+        $this->artisan('applications:cleanup-photos')->assertSuccessful();
+        $this->assertFalse(Storage::exists('idol-photos/old_approved.jpg'));
+        $this->assertFalse(Storage::exists('idol-photos/old_rejected.jpg'));
+        $this->assertNull($approved->refresh()->face_photo_path);
+        $this->assertNull($rejected->refresh()->face_photo_path);
+        $this->assertTrue(Storage::exists('idol-photos/still_pending.jpg'));
+        $this->assertSame('idol-photos/still_pending.jpg', $pending->refresh()->face_photo_path);
+        $this->assertSame('generated', $generated->refresh()->face_photo_path);
+    }
+
+    public function test_payment_gateway_and_webhook_fail_closed_in_production(): void
+    {
+        $originalEnv = app()->environment();
+        try {
+            app()->detectEnvironment(fn () => 'production');
+
+            config()->set('services.payment_gateway.driver', 'stub');
+            $caughtStub = false;
+            try {
+                app(\App\Contracts\PaymentGatewayInterface::class);
+            } catch (\RuntimeException) {
+                $caughtStub = true;
+            }
+            $this->assertTrue($caughtStub, 'Stub driver must throw in production');
+
+            config()->set('services.payment_gateway.driver', 'unknown_driver');
+            $caughtUnknown = false;
+            try {
+                app(\App\Contracts\PaymentGatewayInterface::class);
+            } catch (\RuntimeException) {
+                $caughtUnknown = true;
+            }
+            $this->assertTrue($caughtUnknown, 'Unknown driver must throw in production');
+
+            config()->set('services.payment_gateway.is_sandbox', true);
+            config()->set('services.payment_gateway.webhook_secret', '');
+            $webhook = app(\App\Services\Payments\PaymentWebhookService::class);
+            $this->assertFalse($webhook->verifySignature('{}', 'test-signature', (string) now()->timestamp));
+            $this->assertFalse($webhook->verifySignature('{}', '', (string) now()->timestamp));
+        } finally {
+            app()->detectEnvironment(fn () => $originalEnv);
+        }
     }
 }

@@ -42,6 +42,7 @@ function inspectApplication(app) {
 const lightboxUrl = ref(null);
 
 function openLightbox(url) {
+    if (!url) return;
     lightboxUrl.value = url;
 }
 
@@ -233,7 +234,7 @@ const statusLabel = {
 
                 <!-- Face Photo Preview -->
                 <td class="py-3 px-4" @click.stop>
-                    <div class="relative group/thumb inline-block">
+                    <div v-if="app.face_photo_url" class="relative group/thumb inline-block">
                         <img
                             :src="app.face_photo_url"
                             class="w-12 h-12 rounded-lg object-cover border border-zinc-700/80 cursor-zoom-in hover:border-violet-500 transition-colors"
@@ -243,6 +244,13 @@ const statusLabel = {
                         <div class="absolute inset-0 bg-black/40 rounded-lg flex items-center justify-center opacity-0 group-hover/thumb:opacity-100 transition-opacity pointer-events-none text-white">
                             <el-icon :size="14"><ZoomIn /></el-icon>
                         </div>
+                    </div>
+                    <div
+                        v-else
+                        class="w-12 h-12 rounded-lg bg-zinc-900 border border-zinc-800 flex items-center justify-center text-[10px] text-zinc-500 text-center leading-tight px-1"
+                        title="Фото удалено после принятия решения"
+                    >
+                        Удалено
                     </div>
                 </td>
 
@@ -345,10 +353,11 @@ const statusLabel = {
                 <div class="space-y-2">
                     <div class="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center justify-between">
                         <span>Верификационное фото лица</span>
-                        <span class="text-[11px] text-zinc-500">Клик для зума</span>
+                        <span v-if="selectedApp.face_photo_url" class="text-[11px] text-zinc-500">Клик для зума</span>
                     </div>
 
                     <div
+                        v-if="selectedApp.face_photo_url"
                         class="relative rounded-2xl overflow-hidden border border-zinc-800 bg-zinc-900 cursor-zoom-in group max-h-96 flex items-center justify-center"
                         @click="openLightbox(selectedApp.face_photo_url)"
                     >
@@ -361,6 +370,12 @@ const statusLabel = {
                             <el-icon :size="16"><ZoomIn /></el-icon>
                             <span>Открыть в полном размере</span>
                         </div>
+                    </div>
+                    <div
+                        v-else
+                        class="rounded-2xl border border-zinc-800 bg-zinc-900/60 px-4 py-8 text-center text-xs text-zinc-400"
+                    >
+                        Фото удалено после принятия решения по заявке.
                     </div>
                 </div>
 

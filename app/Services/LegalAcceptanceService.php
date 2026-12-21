@@ -22,7 +22,7 @@ class LegalAcceptanceService
     public const OTP_MAX_ATTEMPTS = 5;
 
     /**
-     * Реестр публичных документов (ключ => файл в docs/legal/).
+     * Реестр публичных документов (ключ => файл в docs/legal/public/).
      *
      * @return array<string, array{file: string, title: string, version: string}>
      */
@@ -81,7 +81,7 @@ class LegalAcceptanceService
             return hash('sha256', $documentType.':'.self::DOCUMENT_VERSION);
         }
 
-        $path = base_path('docs/legal/'.$meta['file']);
+        $path = base_path('docs/legal/public/'.$meta['file']);
         if (! File::exists($path)) {
             return hash('sha256', $meta['file'].':'.$meta['version']);
         }
@@ -96,7 +96,7 @@ class LegalAcceptanceService
             return null;
         }
 
-        $path = base_path('docs/legal/'.$meta['file']);
+        $path = base_path('docs/legal/public/'.$meta['file']);
         if (! File::exists($path)) {
             return null;
         }

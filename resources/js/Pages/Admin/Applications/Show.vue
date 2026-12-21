@@ -93,10 +93,11 @@ const statusLabel = {
             <div class="md:col-span-5 space-y-3">
                 <div class="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center justify-between">
                     <span>Верификационное фото</span>
-                    <span class="text-[11px] text-zinc-500">Клик для зума</span>
+                    <span v-if="application.face_photo_url" class="text-[11px] text-zinc-500">Клик для зума</span>
                 </div>
 
                 <div
+                    v-if="application.face_photo_url"
                     class="relative rounded-2xl overflow-hidden border border-zinc-800 bg-zinc-900 cursor-zoom-in group shadow-lg"
                     @click="lightboxOpen = true"
                 >
@@ -109,6 +110,12 @@ const statusLabel = {
                         <el-icon :size="18"><ZoomIn /></el-icon>
                         <span>Увеличить фото</span>
                     </div>
+                </div>
+                <div
+                    v-else
+                    class="rounded-2xl border border-zinc-800 bg-zinc-900/60 px-6 py-16 text-center text-xs text-zinc-400"
+                >
+                    Верификационное фото удалено после принятия решения по заявке.
                 </div>
             </div>
 
@@ -292,7 +299,7 @@ const statusLabel = {
         <!-- ─── Lightbox Modal ──────────────────────────────────────────────── -->
         <Teleport to="body">
             <div
-                v-if="lightboxOpen"
+                v-if="lightboxOpen && application.face_photo_url"
                 class="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 cursor-zoom-out select-none"
                 @click="lightboxOpen = false"
             >

@@ -17,9 +17,13 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(\App\Contracts\PaymentGatewayInterface::class, function ($app) {
             $driver = (string) config('services.payment_gateway.driver', 'stub');
 
+            if ($app->environment('production') && $driver === 'stub') {
+                throw new \RuntimeException('PAYMENT_GATEWAY_DRIVER=stub запрещён в production.');
+            }
+
             return match ($driver) {
                 'stub' => new \App\Services\Payments\StubPaymentGateway,
-                default => new \App\Services\Payments\StubPaymentGateway,
+                default => throw new \RuntimeException("Неизвестный драйвер платёжного шлюза: {$driver}"),
             };
         });
 

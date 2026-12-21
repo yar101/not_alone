@@ -27,7 +27,8 @@ class PaymentWebhookService
      */
     public function verifySignature(string $rawPayload, ?string $signature, ?string $timestamp): bool
     {
-        $isSandbox = (bool) config('services.payment_gateway.is_sandbox', true);
+        $isSandbox = (bool) config('services.payment_gateway.is_sandbox', false);
+        $allowTestingBypass = app()->environment(['local', 'testing']);
         $secret = (string) config('services.payment_gateway.webhook_secret', '');
 
         if ($timestamp !== null) {
@@ -42,12 +43,12 @@ class PaymentWebhookService
             }
         }
 
-        if (($isSandbox || app()->environment(['local', 'testing'])) && $signature === 'test-signature') {
+        if ($allowTestingBypass && $isSandbox && $signature === 'test-signature') {
             return true;
         }
 
         if (empty($secret)) {
-            return $isSandbox || app()->environment(['local', 'testing']);
+            return $allowTestingBypass;
         }
 
         if (empty($signature)) {

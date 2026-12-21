@@ -46,6 +46,6 @@ return [
     'payment_gateway' => [
         'driver' => env('PAYMENT_GATEWAY_DRIVER', 'stub'),
         'webhook_secret' => env('PAYMENT_WEBHOOK_SECRET', ''),
-        'is_sandbox' => (bool) env('PAYMENT_GATEWAY_IS_SANDBOX', true),
+        'is_sandbox' => (bool) env('PAYMENT_GATEWAY_IS_SANDBOX', false),
     ],
 ];

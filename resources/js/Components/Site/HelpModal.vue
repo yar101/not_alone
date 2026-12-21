@@ -374,7 +374,6 @@ async function submitDispute() {
                                 v-for="c in contacts"
                                 :key="c.title"
                                 :href="c.link"
-                                target="_blank"
                                 class="faq-contact-card"
                             >
                                 <div class="faq-contact-card__icon" :style="{ color: c.color }">
