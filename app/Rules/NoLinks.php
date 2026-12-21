@@ -52,5 +52,25 @@ class NoLinks implements ValidationRule
 
             return;
         }
+
+        // 6. Detect email addresses including simple obfuscations (e.g. name [at] domain . ru)
+        $emailRegex = '/[a-z0-9._%+\-]+\s*(?:@|\[at\]|\(at\)|\sсобака\s)\s*[a-z0-9.\-]+\s*(?:\.|\s*\[dot\]\s*|\s*точка\s)\s*(ru|com|net|org|io|me|info|biz|by|kz|ua|рф)\b/ui';
+        if (preg_match($emailRegex, $value)) {
+            $fail('Поле :attribute не должно содержать email-адресов или личных контактов (п. 2.9 Правил).');
+
+            return;
+        }
+
+        // 7. Detect Russian / international phone numbers (10-12 digits, formatted or plain)
+        if (preg_match('/(?<!\d)(?:\+7|8|7)[\s\-().]*(?:\d[\s\-().]*){9}\d(?!\d)/u', $value)) {
+            $fail('Поле :attribute не должно содержать номеров телефонов (п. 2.9 Правил).');
+
+            return;
+        }
+
+        // 8. Detect messenger contact prefixes (e.g. tg:, telegram:, тг:, whatsapp:, ватсап:, discord:)
+        if (preg_match('/(?<![\p{L}\p{N}])(tg|telegram|телега|телеграм|тг|whatsapp|ватсап|вотсап|viber|вайбер|discord|дискорд)\s*[:=]\s*[^\s]{2,}/ui', $value)) {
+            $fail('Поле :attribute не должно содержать личных контактов в мессенджерах (п. 2.9 Правил).');
+        }
     }
 }

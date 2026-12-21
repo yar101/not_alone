@@ -479,10 +479,24 @@ class WalletService
                             $npdActive = app(TaxStatusGuardService::class)->verifyAndSyncBeforeOperation($lockedOrder->idol, $gateway);
 
                             if ($npdActive) {
+                                $lockedOrder->loadMissing('items.service.category');
+                                $itemDescriptions = $lockedOrder->items->map(function ($item) {
+                                    $serviceName = $item->service?->name ?? 'Онлайн-услуга';
+                                    $categoryName = $item->service?->category?->name;
+
+                                    return $categoryName
+                                        ? "«{$serviceName}» (категория «{$categoryName}»)"
+                                        : "«{$serviceName}»";
+                                })->filter()->unique()->values()->all();
+
+                                $receiptServiceName = $itemDescriptions !== []
+                                    ? \Illuminate\Support\Str::limit("Онлайн-услуга по заказу №{$lockedOrder->id}: ".implode(', ', $itemDescriptions), 240, '…')
+                                    : "Онлайн-услуга по заказу №{$lockedOrder->id}";
+
                                 $receipt = $gateway->registerSelfEmployedReceipt(
                                     inn: $lockedOrder->idol->inn,
                                     amount: (float) ($grossAmount ?: $lockedOrder->total_price),
-                                    serviceName: "Услуга по заказу #{$lockedOrder->id}",
+                                    serviceName: $receiptServiceName,
                                     clientContact: $lockedOrder->customer?->email,
                                     operationId: "order_{$lockedOrder->id}"
                                 );
@@ -769,10 +783,15 @@ class WalletService
                 try {
                     $gateway = app(PaymentGatewayInterface::class);
                     foreach ($createdPurchases as $entry) {
+                        $packServiceName = \Illuminate\Support\Str::limit(
+                            "Доступ к авторскому цифровому фото-набору «{$entry['pack']->title}» (материалы собственного создания)",
+                            240,
+                            '…'
+                        );
                         $gateway->registerSelfEmployedReceipt(
                             inn: $seller->inn,
                             amount: (float) $entry['purchase']->price_paid,
-                            serviceName: "Контент-пак «{$entry['pack']->title}»",
+                            serviceName: $packServiceName,
                             clientContact: $buyer->email,
                             operationId: "pack_{$entry['purchase']->id}"
                         );

@@ -571,6 +571,9 @@ class PayoutManagementService
                     'net_payout' => $amount,
                     'payout_status' => 'pending_bank',
                     'payout_batch_id' => $batchId,
+                    'payment_purpose' => $batchId
+                        ? "Выплата по агентскому договору (реестр #{$batchId})"
+                        : 'Внеочередная выплата по агентскому договору',
                     'is_out_of_turn' => $isOutOfTurn,
                     'dispatched_by_admin_id' => $adminId,
                 ],

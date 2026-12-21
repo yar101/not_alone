@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\OrderStatus;
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Models\Order;
+use App\Models\UserReport;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -50,8 +51,24 @@ class ProfileController extends Controller
 
         $user = $request->user();
 
+        if ($user->isActiveBanned()) {
+            return back()->withErrors(['password' => 'Удаление и анонимизация заблокированного аккаунта недоступны. Аккаунт деактивирован; вы можете подать апелляцию в течение 30 календарных дней (п. 10.2 Оферты).']);
+        }
+
+        $hasPendingReports = UserReport::where('reported_id', $user->id)
+            ->where('status', 'pending')
+            ->exists();
+
+        if ($hasPendingReports) {
+            return back()->withErrors(['password' => 'Невозможно удалить аккаунт во время проверки обращения о нарушении.']);
+        }
+
         if ($user->chargeback_debt > 0) {
             return back()->withErrors(['password' => 'Невозможно удалить аккаунт при наличии задолженности. Пожалуйста, погасите задолженность.']);
+        }
+
+        if ($user->wallet && (float) $user->wallet->pink_balance > 0) {
+            return back()->withErrors(['password' => 'Невозможно удалить аккаунт при наличии невыведенного остатка на балансе. Сначала завершите расчёт и вывод средств.']);
         }
 
         if ($user->wallet && (float) $user->wallet->pink_held_balance > 0) {
@@ -60,7 +77,7 @@ class ProfileController extends Controller
 
         $hasActiveOrders = Order::where(function ($q) use ($user) {
             $q->where('customer_id', $user->id)->orWhere('idol_id', $user->id);
-        })->whereIn('status', [OrderStatus::Pending, OrderStatus::Accepted, OrderStatus::Paid, OrderStatus::Disputed])->exists();
+        })->whereIn('status', [OrderStatus::Pending, OrderStatus::Accepted, OrderStatus::Paid, OrderStatus::Completed, OrderStatus::Disputed])->exists();
 
         if ($hasActiveOrders) {
             return back()->withErrors(['password' => 'Невозможно удалить аккаунт при наличии активных заказов.']);

@@ -92,6 +92,13 @@ function getReportBadgeVariant(status) {
                     Модерация пользовательских репортов на спам, мошенничество и неприемлемый контент
                 </p>
             </div>
+            <a
+                :href="route('admin.export.reports')"
+                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 transition-colors self-start sm:self-auto"
+            >
+                <el-icon :size="14"><Document /></el-icon>
+                <span>Экспорт CSV</span>
+            </a>
         </div>
 
         <!-- Status tabs -->

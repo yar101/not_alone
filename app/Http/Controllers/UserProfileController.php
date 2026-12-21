@@ -22,6 +22,7 @@ use App\Models\ServiceTimeUnit;
 use App\Models\TraitSuggestion;
 use App\Models\User;
 use App\Models\UserLanguage;
+use App\Rules\NoLinks;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -277,7 +278,7 @@ class UserProfileController extends Controller
 
     public function updateAbout(Request $request): RedirectResponse
     {
-        $data = $request->validate(['about' => ['nullable', 'string', 'max:200']]);
+        $data = $request->validate(['about' => ['nullable', 'string', 'max:200', new NoLinks]]);
         $request->user()->update($data);
 
         return back();
@@ -436,7 +437,7 @@ class UserProfileController extends Controller
         abort_unless($user->is_idol, 403, 'Только айдолы могут создавать публикации.');
 
         $request->validate([
-            'body' => ['required', 'string', 'max:377'],
+            'body' => ['required', 'string', 'max:377', new NoLinks],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
         ]);
 
@@ -651,7 +652,7 @@ class UserProfileController extends Controller
     public function storeComment(Request $request, Post $post): JsonResponse
     {
         $data = $request->validate([
-            'body' => ['required', 'string', 'max:177'],
+            'body' => ['required', 'string', 'max:177', new NoLinks],
             'parent_id' => ['nullable', 'integer', 'exists:post_comments,id'],
         ]);
 

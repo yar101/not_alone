@@ -884,5 +884,10 @@
     "common.price_limit_min": "Minimum price: :min",
     "common.price_limit_max": "Maximum price: :max",
     "common.price_limit_low_rating": "(limit for rating < :threshold)",
-    "pack.error.price_range": "Price must be between :min and :max ₽."
+    "pack.error.price_range": "Price must be between :min and :max ₽.",
+    "common.error": "Error",
+    "help.loading": "Loading...",
+    "help.select_article": "Select a section on the left",
+    "notification.type.review_dispute_rejected": "Review dispute rejected",
+    "profile.services.status.approved": "Approved"
 }

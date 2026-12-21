@@ -16,6 +16,7 @@ onMounted(() => {
 function choose(value) {
     try {
         window.localStorage.setItem(STORAGE_KEY, value);
+        window.dispatchEvent(new CustomEvent("na:cookie-consent", { detail: { value } }));
     } catch {
         // ignore storage restrictions
     }
@@ -26,9 +27,9 @@ function choose(value) {
 <template>
     <div v-if="visible" class="cookie-banner" role="region" aria-label="Уведомление о cookie">
         <p class="cookie-banner__text">
-            Мы используем обязательные технические файлы cookie для работы сайта и безопасности,
-            а также — с вашего согласия — российские сервисы веб-аналитики. Зарубежные трекеры не
-            используются. Подробнее — в
+            Мы используем обязательные технические файлы куки (cookie) для работы сайта, авторизации
+            и безопасности, а также — с вашего согласия — российские сервисы веб-аналитики для
+            улучшения сервиса. Зарубежные трекеры не используются. Подробнее — в
             <Link href="/privacy" class="cookie-banner__link">Политике обработки ПДн</Link>.
         </p>
         <div class="cookie-banner__actions">

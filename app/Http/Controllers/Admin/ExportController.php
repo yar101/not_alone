@@ -7,6 +7,7 @@ use App\Models\AdminLog;
 use App\Models\IdolApplication;
 use App\Models\Order;
 use App\Models\User;
+use App\Models\UserReport;
 use App\Models\WalletTransaction;
 use App\Services\KudirReportService;
 use Illuminate\Http\Request;
@@ -167,6 +168,39 @@ class ExportController extends Controller
         }, 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="admin_logs.csv"',
+        ]);
+    }
+
+    public function reports(): StreamedResponse
+    {
+        return response()->stream(function () {
+            $handle = fopen('php://output', 'w');
+            fwrite($handle, "\xEF\xBB\xBF");
+            fputcsv($handle, ['ID', 'Заявитель', 'На кого жалоба', 'Причина', 'Описание', 'Статус', 'Комментарий админа', 'Администратор', 'Дата создания', 'Дата рассмотрения'], ';');
+
+            UserReport::with(['reporter', 'reported', 'reviewer'])
+                ->chunkByIdDesc(500, function ($reports) use ($handle) {
+                    foreach ($reports as $report) {
+                        $row = [
+                            $report->id,
+                            $report->reporter?->name ?? '—',
+                            $report->reported?->name ?? '—',
+                            $report->reason,
+                            $report->details ?? '',
+                            $report->status,
+                            $report->admin_note ?? '',
+                            $report->reviewer?->name ?? '—',
+                            $report->created_at?->format('d.m.Y H:i') ?? '',
+                            $report->reviewed_at?->format('d.m.Y H:i') ?? '',
+                        ];
+                        fputcsv($handle, array_map([$this, 'sanitizeCsvCell'], $row), ';');
+                    }
+                });
+
+            fclose($handle);
+        }, 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="user_reports.csv"',
         ]);
     }
 

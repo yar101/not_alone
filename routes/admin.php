@@ -332,6 +332,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('/orders', [ExportController::class, 'orders'])->name('orders');
             Route::get('/transactions', [ExportController::class, 'transactions'])->name('transactions');
             Route::get('/logs', [ExportController::class, 'logs'])->name('logs');
+            Route::get('/reports', [ExportController::class, 'reports'])->name('reports');
             Route::get('/kudir', [ExportController::class, 'kudir'])->name('kudir');
         });
 

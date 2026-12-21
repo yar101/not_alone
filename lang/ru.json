@@ -1145,5 +1145,10 @@
     "common.price_limit_min": "Минимальная цена: от :min",
     "common.price_limit_max": "Максимальная цена: до :max",
     "common.price_limit_low_rating": "(лимит для рейтинга < :threshold)",
-    "pack.error.price_range": "Цена должна быть от :min до :max ₽."
+    "pack.error.price_range": "Цена должна быть от :min до :max ₽.",
+    "common.error": "Ошибка",
+    "help.loading": "Загрузка...",
+    "help.select_article": "Выберите раздел слева",
+    "notification.type.review_dispute_rejected": "Жалоба на отзыв отклонена",
+    "profile.services.status.approved": "Одобрено"
 }

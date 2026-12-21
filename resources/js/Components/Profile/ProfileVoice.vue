@@ -3,8 +3,10 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import WaveSurfer from 'wavesurfer.js';
 import { router } from '@inertiajs/vue3';
 import { useTranslations } from '@/composables/useTranslations';
+import SiteModal from '@/Components/Site/SiteModal.vue';
 
 const { __ } = useTranslations();
+const showDeleteModal = ref(false);
 
 const props = defineProps({
     voiceUrl: { type: String, default: null },
@@ -243,7 +245,11 @@ function upload() {
 }
 
 function deleteVoice() {
-    if (!confirm(__('profile.voice.confirm.del'))) return;
+    showDeleteModal.value = true;
+}
+
+function confirmDeleteVoice() {
+    showDeleteModal.value = false;
     if (ws) { ws.destroy(); ws = null; wsReady.value = false; playing.value = false; }
     router.delete(route('profile.delete.voice'), { preserveState: true, preserveScroll: true });
 }
@@ -325,10 +331,69 @@ function deleteVoice() {
             </svg>
             <span>{{ __('profile.voice.record') }}</span>
         </button>
+
+        <SiteModal
+            :show="showDeleteModal"
+            variant="pink"
+            :compact="true"
+            :no-history="true"
+            @close="showDeleteModal = false"
+        >
+            <div class="voice-confirm">
+                <p class="voice-confirm__title">{{ __('profile.voice.confirm.del') }}</p>
+                <div class="voice-confirm__actions">
+                    <button type="button" class="voice-confirm__btn voice-confirm__btn--cancel" @click="showDeleteModal = false">
+                        {{ __('common.cancel') || 'Отмена' }}
+                    </button>
+                    <button type="button" class="voice-confirm__btn voice-confirm__btn--danger" @click="confirmDeleteVoice">
+                        {{ __('common.delete') || 'Удалить' }}
+                    </button>
+                </div>
+            </div>
+        </SiteModal>
     </div>
 </template>
 
 <style scoped>
+.voice-confirm {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 0.25rem 0;
+    text-align: center;
+}
+.voice-confirm__title {
+    margin: 0;
+    font-size: 0.98rem;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.92);
+}
+.voice-confirm__actions {
+    display: flex;
+    justify-content: center;
+    gap: 0.65rem;
+}
+.voice-confirm__btn {
+    padding: 0.48rem 1rem;
+    border-radius: 10px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.15s ease;
+}
+.voice-confirm__btn--cancel {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: rgba(255, 255, 255, 0.85);
+}
+.voice-confirm__btn--danger {
+    background: rgba(239, 68, 68, 0.22);
+    border: 1px solid rgba(248, 113, 113, 0.45);
+    color: #fecaca;
+}
+.voice-confirm__btn:hover {
+    opacity: 0.9;
+}
 .voice-wrap {
     display: flex;
     flex-direction: column;

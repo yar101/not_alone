@@ -986,6 +986,9 @@ onMounted(async () => {
                 <p v-if="reportErrors.details" class="report-err">
                     {{ reportErrors.details }}
                 </p>
+                <p style="margin: 0.4rem 0 0; font-size: 0.72rem; line-height: 1.4; color: rgba(255, 255, 255, 0.52);">
+                    Для подтверждения нарушения допустимо сделать скриншот или короткую запись фрагмента исключительно для приложения к жалобе; публиковать их запрещено, после отправки удалите (п. 2.12 Правил).
+                </p>
             </div>
 
             <div class="report-actions">
