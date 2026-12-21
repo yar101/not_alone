@@ -29,7 +29,6 @@ const contacts = [
                 v-for="c in contacts"
                 :key="c.title"
                 :href="c.link"
-                target="_blank"
                 class="minimal-link group"
             >
                 <div class="minimal-link__icon" :style="{ color: c.color }">

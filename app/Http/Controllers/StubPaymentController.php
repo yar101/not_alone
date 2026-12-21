@@ -27,7 +27,7 @@ class StubPaymentController extends Controller
 <html lang="ru">
 <head>
     <meta charset="utf-8">
-    <title>Тестовая оплата PayAnyWay (Stub)</title>
+    <title>Тестовая оплата (Stub)</title>
     <style>
         body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
         .card { background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 32px; max-width: 420px; width: 100%; box-shadow: 0 20px 50px rgba(0,0,0,.4); }
@@ -42,7 +42,7 @@ class StubPaymentController extends Controller
 </head>
 <body>
     <div class="card">
-        <h1>Оплата Not Alone (Stub PayAnyWay)</h1>
+        <h1>Оплата Not Alone (Stub)</h1>
         <p>Операция: {$operationId}</p>
         <div class="amount">{$amount} ₽</div>
         <form method="POST" action="{$action}">

@@ -224,7 +224,7 @@ class OrderService
     /**
      * Initiate payment for an accepted order:
      * - Trial (0 ₽): transitions immediately to Paid without gateway.
-     * - Paid (> 0 ₽): creates PaymentIntent and returns ['payment_url' => ...] for PayAnyWay Safe Deal.
+     * - Paid (> 0 ₽): creates PaymentIntent and returns ['payment_url' => ...] for payment gateway Safe Deal.
      *
      * @return array{status: string, payment_url?: string, payment_intent_id?: int}
      */
@@ -304,7 +304,7 @@ class OrderService
     }
 
     /**
-     * Finalize Accepted -> Paid transition strictly upon idempotent PayAnyWay payment webhook.
+     * Finalize Accepted -> Paid transition strictly upon idempotent payment webhook.
      */
     public function confirmGatewayPayment(PaymentIntent $intent, string $paymentMethod = 'sbp', ?string $safeDealId = null): void
     {

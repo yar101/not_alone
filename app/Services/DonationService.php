@@ -69,7 +69,7 @@ class DonationService
     }
 
     /**
-     * Settle donation upon PayAnyWay webhook confirmation (instant split to idol pink_balance).
+     * Settle donation upon payment webhook confirmation (instant split to idol pink_balance).
      */
     public function settleGatewayDonation(PaymentIntent $intent, string $paymentMethod = 'sbp'): Donation
     {

@@ -377,9 +377,8 @@ const progressPercent = computed(() => Math.round((quizCurrentStage.value / 10) 
                     <p v-if="photoForm.errors.face_photo" class="error-msg">{{ photoForm.errors.face_photo }}</p>
 
                     <p class="step-sub" style="font-size: 0.78rem; margin-top: 0.5rem;">
-                        Фотография лица используется только для внутренней проверки модератором и не публикуется.
-                        Подробнее: <a href="/privacy" target="_blank" style="color: #ffb2ef; text-decoration: underline;">Политика ПДн</a>,
-                        <a href="/consents/pd-spread" target="_blank" style="color: #ffb2ef; text-decoration: underline;">Согласие ст. 10.1</a> и
+                        Фотография лица используется только для внутренней визуальной проверки модератором (без распознавания и сличения с документами), не публикуется, не входит в согласие на распространение (ст. 10.1) и удаляется сразу после проверки.
+                        Подробнее: <a href="/privacy" target="_blank" style="color: #ffb2ef; text-decoration: underline;">Политика ПДн</a> и
                         <a href="/rules" target="_blank" style="color: #ffb2ef; text-decoration: underline;">Правила площадки</a>.
                     </p>
 

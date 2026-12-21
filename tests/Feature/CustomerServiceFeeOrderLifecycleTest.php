@@ -128,7 +128,7 @@ class CustomerServiceFeeOrderLifecycleTest extends TestCase
         $this->assertEquals(3000.00, (float) $itemAddedMsg->metadata['service_price']);
         $this->assertEquals(3150.00, (float) $itemAddedMsg->metadata['total_price']);
 
-        // Now customer pays the order via PayAnyWay Safe Deal
+        // Now customer pays the order via payment gateway Safe Deal
         $this->orderService->accept($order, $idol);
         $this->payOrderViaWebhook($order, $customer);
 

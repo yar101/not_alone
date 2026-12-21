@@ -16,14 +16,9 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(\App\Contracts\PaymentGatewayInterface::class, function ($app) {
             $driver = (string) config('services.payment_gateway.driver', 'stub');
-            $mntId = (string) config('services.payment_gateway.payanyway.mnt_id', '');
-
-            if ($driver === 'stub' || empty($mntId) || $app->environment('local', 'testing')) {
-                return new \App\Services\Payments\StubPaymentGateway;
-            }
 
             return match ($driver) {
-                'payanyway' => new \App\Services\Payments\Drivers\PayAnyWayGateway,
+                'stub' => new \App\Services\Payments\StubPaymentGateway,
                 default => new \App\Services\Payments\StubPaymentGateway,
             };
         });

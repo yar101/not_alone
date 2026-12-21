@@ -43,7 +43,7 @@ class CustomerServiceFeeAndRefundTest extends TestCase
         $customer = User::factory()->create();
         $idol = User::factory()->create(['is_idol' => true]);
 
-        // Pay order directly via PayAnyWay Safe Deal
+        // Pay order directly via payment gateway Safe Deal
 
         $category = ServiceCategory::create(['name' => 'Категория']);
         $timeUnit = ServiceTimeUnit::create(['name' => 'Час']);
@@ -64,7 +64,7 @@ class CustomerServiceFeeAndRefundTest extends TestCase
 
         $this->orderService->accept($order, $idol);
 
-        // Pay order: 1000 service + 5% fee (50) = 1050 total via PayAnyWay Safe Deal
+        // Pay order: 1000 service + 5% fee (50) = 1050 total via payment gateway Safe Deal
         $this->payOrderViaWebhook($order, $customer);
 
         $order->refresh();

@@ -191,7 +191,7 @@ const previewBase = computed(() =>
                             <span class="w-2 h-2 rounded-full bg-violet-500"></span>
                             Тарифная сетка и Сервисные сборы
                         </h3>
-                        <p class="text-xs text-zinc-400 mt-0.5">В соответствии с прямыми расчётами через НКО «МОНЕТА.РУ» и фискализацией 54-ФЗ (БПА ПА). Комиссия вывода по СБП для самозанятых айдолов — 0% (за счёт платформы).</p>
+                        <p class="text-xs text-zinc-400 mt-0.5">В соответствии с прямыми безналичными расчётами через платёжного провайдера и фискализацией 54-ФЗ. Комиссия вывода по СБП для самозанятых айдолов — 0% (за счёт платформы).</p>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -200,7 +200,7 @@ const previewBase = computed(() =>
                             <div class="flex items-start justify-between">
                                 <div>
                                     <label for="setting-platform-fee" class="block text-xs font-semibold text-zinc-200">Комиссия платформы со сделок айдола, %</label>
-                                    <p class="text-[11px] text-zinc-400 mt-1">Удерживается при закрытии заказа, донате или продаже контент-пака (стартовая ставка: 5%)</p>
+                                    <p class="text-[11px] text-zinc-400 mt-1">Удерживается при закрытии заказа, донате или продаже контент-пака (стартовая ставка: 8%)</p>
                                 </div>
                                 <span class="text-xs font-mono font-bold text-violet-400">{{ form.platform_fee_percent }}%</span>
                             </div>

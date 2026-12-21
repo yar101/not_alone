@@ -45,7 +45,7 @@ function settleDonationIntent(PaymentIntent $intent): void
     app(PaymentWebhookService::class)->handleWebhook($payload, json_encode($payload), 'test-signature', (string) now()->timestamp);
 }
 
-it('sends donation via PayAnyWay PaymentIntent and credits pink immediately with 10% fee', function () {
+it('sends donation via payment gateway PaymentIntent and credits pink immediately with 10% fee', function () {
     $donor = User::factory()->create(['is_idol' => false]);
     $idol = User::factory()->create(['is_idol' => true]);
 

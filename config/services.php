@@ -46,18 +46,6 @@ return [
     'payment_gateway' => [
         'driver' => env('PAYMENT_GATEWAY_DRIVER', 'stub'),
         'webhook_secret' => env('PAYMENT_WEBHOOK_SECRET', ''),
-        'payanyway' => [
-            'mnt_id' => env('PAYANYWAY_MNT_ID', ''),
-            'mnt_integrity_code' => env('PAYANYWAY_INTEGRITY_CODE', ''),
-            'assistant_url' => env('PAYANYWAY_ASSISTANT_URL', 'https://www.payanyway.ru/assistant.htm'),
-            'api_url' => env('PAYANYWAY_API_URL', 'https://api.moneta.ru'),
-            'api_token' => env('PAYANYWAY_API_TOKEN', ''),
-            'bpa_url' => env('PAYANYWAY_BPA_URL', 'https://bpa.payanyway.ru/api'),
-            'bpa_key' => env('PAYANYWAY_BPA_KEY', ''),
-            'bpa_secret' => env('PAYANYWAY_BPA_SECRET', ''),
-            'bpa_transit_account' => env('PAYANYWAY_BPA_TRANSIT_ACCOUNT', ''),
-            'npd_api_url' => env('PAYANYWAY_NPD_API_URL', 'https://my.payanyway.ru/npdapi'),
-            'is_sandbox' => (bool) env('PAYANYWAY_IS_SANDBOX', true),
-        ],
+        'is_sandbox' => (bool) env('PAYMENT_GATEWAY_IS_SANDBOX', true),
     ],
 ];

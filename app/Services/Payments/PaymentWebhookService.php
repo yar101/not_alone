@@ -27,7 +27,7 @@ class PaymentWebhookService
      */
     public function verifySignature(string $rawPayload, ?string $signature, ?string $timestamp): bool
     {
-        $isSandbox = (bool) config('services.payment_gateway.payanyway.is_sandbox', true);
+        $isSandbox = (bool) config('services.payment_gateway.is_sandbox', true);
         $secret = (string) config('services.payment_gateway.webhook_secret', '');
 
         if ($timestamp !== null) {

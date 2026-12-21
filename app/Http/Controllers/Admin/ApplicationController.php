@@ -99,24 +99,29 @@ class ApplicationController extends Controller
                 return;
             }
 
+            $photoPath = $lockedApp->face_photo_path;
+
             $lockedApp->update([
                 'status' => 'approved',
+                'face_photo_path' => null,
                 'reviewed_by' => $adminId,
                 'reviewed_at' => now(),
             ]);
 
             $lockedApp->user?->update(['is_idol' => true]);
 
-            if ($lockedApp->user) {
-                DB::afterCommit(function () use ($lockedApp) {
+            DB::afterCommit(function () use ($lockedApp, $photoPath) {
+                $this->deleteModerationPhoto($photoPath);
+
+                if ($lockedApp->user) {
                     try {
                         $lockedApp->user?->notify(new IdolApprovedNotification);
                     } catch (\Throwable $e) {
                         Log::warning('IdolApprovedNotification failed: '.$e->getMessage());
                     }
                     $this->safeBroadcast(new NewNotification('private', $lockedApp->user_id));
-                });
-            }
+                }
+            });
 
             AdminLogService::log($adminId, 'approve_application', 'application', $lockedApp->id);
         });
@@ -146,9 +151,12 @@ class ApplicationController extends Controller
                 return;
             }
 
+            $photoPath = $lockedApp->face_photo_path;
+
             $lockedApp->update([
                 'status' => 'rejected',
                 'rejection_reason' => $validated['rejection_reason'],
+                'face_photo_path' => null,
                 'reviewed_by' => $adminId,
                 'reviewed_at' => now(),
             ]);
@@ -160,16 +168,18 @@ class ApplicationController extends Controller
                 $user->update(['idol_quiz_passed_at' => null, 'idol_quiz_cooldown_until' => null]);
             }
 
-            if ($lockedApp->user) {
-                DB::afterCommit(function () use ($lockedApp, $validated) {
+            DB::afterCommit(function () use ($lockedApp, $validated, $photoPath) {
+                $this->deleteModerationPhoto($photoPath);
+
+                if ($lockedApp->user) {
                     try {
                         $lockedApp->user?->notify(new IdolRejectedNotification($validated['rejection_reason']));
                     } catch (\Throwable $e) {
                         Log::warning('IdolRejectedNotification failed: '.$e->getMessage());
                     }
                     $this->safeBroadcast(new NewNotification('private', $lockedApp->user_id));
-                });
-            }
+                }
+            });
 
             AdminLogService::log(
                 $adminId,
@@ -185,5 +195,20 @@ class ApplicationController extends Controller
         }
 
         return back()->with('success', 'Заявка отклонена.');
+    }
+
+    private function deleteModerationPhoto(?string $path): void
+    {
+        if (! $path || $path === 'generated') {
+            return;
+        }
+
+        try {
+            if (Storage::exists($path)) {
+                Storage::delete($path);
+            }
+        } catch (\Throwable $e) {
+            Log::warning("Failed to delete idol moderation photo ({$path}): ".$e->getMessage());
+        }
     }
 }

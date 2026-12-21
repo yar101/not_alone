@@ -624,7 +624,7 @@ class WalletService
     }
 
     /**
-     * Settle content pack purchase after PayAnyWay webhook confirmation (instant split to idol pink_balance).
+     * Settle content pack purchase after payment webhook confirmation (instant split to idol pink_balance).
      */
     public function settleContentPackIntent(PaymentIntent $intent, string $paymentMethod = 'sbp'): void
     {
@@ -785,7 +785,7 @@ class WalletService
     }
 
     /**
-     * Settle paid avatar frame purchase after PayAnyWay webhook confirmation (100% platform revenue).
+     * Settle paid avatar frame purchase after payment webhook confirmation (100% platform revenue).
      */
     public function settleAvatarFrameIntent(PaymentIntent $intent, string $paymentMethod = 'sbp'): void
     {

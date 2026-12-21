@@ -8,7 +8,7 @@ use App\Models\User;
 interface PaymentGatewayInterface
 {
     /**
-     * Создание платежа «Безопасной сделки» (заказ услуг, SBP-First + карты, чек БПА ПА с агентскими тегами).
+     * Создание платежа «Безопасной сделки» (заказ услуг, SBP-First + карты, чек 54-ФЗ с агентскими тегами).
      *
      * @return array{id: string, payment_url: string, qr_code_url: ?string, status: string}
      */

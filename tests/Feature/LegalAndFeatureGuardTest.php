@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Enums\OrderStatus;
+use App\Models\Admin;
 use App\Models\ContentPack;
 use App\Models\ContentPackPurchase;
+use App\Models\IdolApplication;
 use App\Models\LegalAcceptance;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -19,6 +21,7 @@ use App\Services\LegalAcceptanceService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class LegalAndFeatureGuardTest extends TestCase
@@ -70,6 +73,9 @@ class LegalAndFeatureGuardTest extends TestCase
             $this->get($path)->assertOk();
         }
 
+        $this->get('/consents/cookie')->assertNotFound();
+        $this->get('/consents/cookies')->assertNotFound();
+
         $service = app(LegalAcceptanceService::class);
         $pdHash = $service->getDocumentHash('consent_pd');
         $spreadHash = $service->getDocumentHash('consent_pd_spread');
@@ -82,6 +88,18 @@ class LegalAndFeatureGuardTest extends TestCase
         $this->assertStringNotContainsString('распространение моих персональных данных', $service->getDocumentContent('consent_pd')['markdown']);
         $this->assertStringNotContainsString('рекламного характера', $service->getDocumentContent('consent_pd')['markdown']);
         $this->assertStringNotContainsString('cookie', mb_strtolower($service->getDocumentContent('consent_pd')['markdown']));
+
+        $contactsVue = file_get_contents(resource_path('js/Pages/Contacts/Index.vue'));
+        $helpModalVue = file_get_contents(resource_path('js/Components/Site/HelpModal.vue'));
+        foreach (['t.me/no_alone', '@no_alone', 'adm@na.ru'] as $forbidden) {
+            $this->assertStringNotContainsString($forbidden, $contactsVue);
+            $this->assertStringNotContainsString($forbidden, $helpModalVue);
+        }
+
+        foreach (glob(base_path('docs/legal/*.md')) as $docPath) {
+            $content = file_get_contents($docPath);
+            $this->assertDoesNotMatchRegularExpression('/PayAnyWay|payanyway|МОНЕТА|ЕАЭС|Украин/u', $content, "Forbidden stale term found in {$docPath}");
+        }
     }
 
     public function test_registration_requires_separate_checkboxes_and_logs_legal_acceptances(): void
@@ -248,5 +266,55 @@ class LegalAndFeatureGuardTest extends TestCase
         $this->assertSame('8.0', (string) PlatformSetting::get('platform_fee_percent'));
         $this->assertSame('0.0', (string) PlatformSetting::get('order_customer_service_fee_percent'));
         $this->assertSame('2300.0', (string) PlatformSetting::get('payout_min_threshold'));
+    }
+
+    public function test_idol_application_face_photo_is_deleted_immediately_after_approve_and_reject(): void
+    {
+        Storage::fake();
+        Notification::fake();
+
+        $admin = Admin::create([
+            'name' => 'ModAdmin',
+            'email' => 'modadmin@example.com',
+            'password' => bcrypt('StrongPass123!'),
+        ]);
+
+        // Approve flow
+        $applicant1 = User::factory()->create(['is_idol' => false]);
+        Storage::put('idol-photos/approve_face.jpg', 'fake-image-1');
+        $app1 = IdolApplication::create([
+            'user_id' => $applicant1->id,
+            'face_photo_path' => 'idol-photos/approve_face.jpg',
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($admin, 'admin')
+            ->patch(route('admin.applications.approve', $app1))
+            ->assertRedirect();
+
+        $app1->refresh();
+        $this->assertSame('approved', $app1->status);
+        $this->assertNull($app1->face_photo_path);
+        $this->assertFalse(Storage::exists('idol-photos/approve_face.jpg'));
+
+        // Reject flow
+        $applicant2 = User::factory()->create(['is_idol' => false]);
+        Storage::put('idol-photos/reject_face.jpg', 'fake-image-2');
+        $app2 = IdolApplication::create([
+            'user_id' => $applicant2->id,
+            'face_photo_path' => 'idol-photos/reject_face.jpg',
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($admin, 'admin')
+            ->patch(route('admin.applications.reject', $app2), [
+                'rejection_reason' => 'Размытое фото',
+            ])
+            ->assertRedirect();
+
+        $app2->refresh();
+        $this->assertSame('rejected', $app2->status);
+        $this->assertNull($app2->face_photo_path);
+        $this->assertFalse(Storage::exists('idol-photos/reject_face.jpg'));
     }
 }

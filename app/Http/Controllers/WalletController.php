@@ -383,7 +383,7 @@ class WalletController extends Controller
                 idempotencyKey: $idempotencyKey,
                 description: 'Вывод средств по СБП',
                 metadata: [
-                    'gateway' => config('services.payment_gateway.driver', 'payanyway'),
+                    'gateway' => config('services.payment_gateway.driver', 'stub'),
                     'method' => 'sbp',
                     'payout_phone' => $user->payout_phone,
                     'sbp_bank_id' => $user->sbp_bank_id,

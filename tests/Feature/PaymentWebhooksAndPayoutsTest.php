@@ -16,7 +16,7 @@ use App\Services\AgentReportService;
 use Illuminate\Support\Facades\Artisan;
 
 beforeEach(function () {
-    config()->set('services.payment_gateway.payanyway.is_sandbox', true);
+    config()->set('services.payment_gateway.is_sandbox', true);
     config()->set('services.payment_gateway.webhook_secret', 'test-secret-key-12345');
 });
 

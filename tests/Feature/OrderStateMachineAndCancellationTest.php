@@ -123,7 +123,7 @@ class OrderStateMachineAndCancellationTest extends TestCase
         $customer = $data['customer'];
         $idol = $data['idol'];
 
-        // Customer pays 1500 service price + 5% service fee (75) -> 1575 via PayAnyWay Safe Deal
+        // Customer pays 1500 service price + 5% service fee (75) -> 1575 via payment gateway Safe Deal
         $this->payOrderViaWebhook($order, $customer);
         $intent = \App\Models\PaymentIntent::where('payable_type', \App\Models\PaymentIntent::TYPE_ORDER)
             ->where('payable_id', $order->id)

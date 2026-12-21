@@ -322,7 +322,7 @@ function reconcileTransaction(tx) {
                     {{ autoEnabled ? 'Автовыплаты в Пн 06:00 UTC' : 'Крон формирует драфт-реестр' }}
                 </div>
                 <div class="text-[11px] text-zinc-500 mt-1">
-                    PayAnyWay / СБП (НКО «МОНЕТА»)
+                    СБП (через платёжного провайдера)
                 </div>
             </div>
         </div>
