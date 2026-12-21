@@ -69,6 +69,19 @@ class LegalAndFeatureGuardTest extends TestCase
         foreach ($paths as $path) {
             $this->get($path)->assertOk();
         }
+
+        $service = app(LegalAcceptanceService::class);
+        $pdHash = $service->getDocumentHash('consent_pd');
+        $spreadHash = $service->getDocumentHash('consent_pd_spread');
+        $marketingHash = $service->getDocumentHash('consent_marketing');
+
+        $this->assertNotSame($pdHash, $spreadHash);
+        $this->assertNotSame($pdHash, $marketingHash);
+        $this->assertNotSame($spreadHash, $marketingHash);
+
+        $this->assertStringNotContainsString('распространение моих персональных данных', $service->getDocumentContent('consent_pd')['markdown']);
+        $this->assertStringNotContainsString('рекламного характера', $service->getDocumentContent('consent_pd')['markdown']);
+        $this->assertStringNotContainsString('cookie', mb_strtolower($service->getDocumentContent('consent_pd')['markdown']));
     }
 
     public function test_registration_requires_separate_checkboxes_and_logs_legal_acceptances(): void

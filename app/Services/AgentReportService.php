@@ -151,7 +151,7 @@ class AgentReportService
             ];
         }
 
-        // Acceptance deadline: 10 business days (п. 2 ст. 1008 ГК РФ)
+        // Acceptance deadline: 10 business days (п. 3 ст. 1008 ГК РФ)
         $deadline = now()->addWeekdays(10);
 
         return AgentReport::create([

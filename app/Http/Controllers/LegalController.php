@@ -41,7 +41,9 @@ class LegalController extends Controller
                 ['type' => 'pep_agreement', 'href' => route('legal.pep'), 'label' => 'Соглашение ПЭП'],
                 ['type' => 'privacy', 'href' => route('legal.privacy'), 'label' => 'Политика ПДн'],
                 ['type' => 'rules', 'href' => route('legal.rules'), 'label' => 'Правила и арбитраж'],
-                ['type' => 'consent_pd', 'href' => route('legal.consents', 'pd'), 'label' => 'Согласия (152-ФЗ)'],
+                ['type' => 'consent_pd', 'href' => route('legal.consents', 'pd'), 'label' => 'Согласие на обработку ПДн'],
+                ['type' => 'consent_pd_spread', 'href' => route('legal.consents', 'pd-spread'), 'label' => 'Согласие на распространение ПДн'],
+                ['type' => 'consent_marketing', 'href' => route('legal.consents', 'marketing'), 'label' => 'Согласие на рассылки'],
             ])->all(),
         ]);
     }

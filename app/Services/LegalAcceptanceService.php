@@ -53,17 +53,17 @@ class LegalAcceptanceService
             'version' => self::DOCUMENT_VERSION,
         ],
         'consent_pd' => [
-            'file' => '06_consents.md',
+            'file' => '06a_consent_pd.md',
             'title' => 'Согласие на обработку персональных данных',
             'version' => self::DOCUMENT_VERSION,
         ],
         'consent_pd_spread' => [
-            'file' => '06_consents.md',
+            'file' => '06b_consent_pd_spread.md',
             'title' => 'Согласие на распространение персональных данных (ст. 10.1 152-ФЗ)',
             'version' => self::DOCUMENT_VERSION,
         ],
         'consent_marketing' => [
-            'file' => '06_consents.md',
+            'file' => '06c_consent_marketing.md',
             'title' => 'Согласие на рекламные и информационные рассылки (38-ФЗ)',
             'version' => self::DOCUMENT_VERSION,
         ],
