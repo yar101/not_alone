@@ -72,7 +72,7 @@ class UserProfileController extends Controller
                     ->exists()
                 : false,
             'followersCount' => $user->followers()->count(),
-            'platformFeePercent' => (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 5.0)),
+            'platformFeePercent' => (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 8.0)),
 
             // Deferred group "about" — traits, interests, languages + their catalogs
             'traits' => Inertia::defer(fn () => $user->load('traits')->traits->map(fn ($t) => [

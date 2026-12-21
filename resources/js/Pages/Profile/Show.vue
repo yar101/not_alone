@@ -488,7 +488,7 @@ onMounted(async () => {
                         </button>
 
                         <button
-                            v-if="isIdol"
+                            v-if="isIdol && page.props.features?.donations"
                             type="button"
                             class="sidebar-donate-btn"
                             @click="showDonationModal = true"
@@ -656,7 +656,7 @@ onMounted(async () => {
                             }}</span>
                         </button>
                         <button
-                            v-if="isIdol && isOwner"
+                            v-if="isIdol && isOwner && page.props.features?.donations"
                             class="tab-btn"
                             :class="{ active: tab === 'donations' }"
                             @click="switchTab('donations')"
@@ -831,7 +831,7 @@ onMounted(async () => {
                             </div>
 
                             <div
-                                v-else-if="tab === 'donations'"
+                                v-else-if="tab === 'donations' && page.props.features?.donations"
                                 key="donations"
                                 class="tab-panel"
                             >
@@ -904,6 +904,7 @@ onMounted(async () => {
 
     <!-- Donation modal -->
     <DonationModal
+        v-if="page.props.features?.donations"
         :show="showDonationModal"
         :idol="profileUser"
         :fee-percent="platformFeePercent"

@@ -324,14 +324,16 @@ test('Idol ApplicationController cleans up old face photo from storage on reappl
     expect(Storage::exists($newApp->face_photo_path))->toBeTrue();
 });
 
-test('platform fee settings default to 0% withdrawal, 5% platform fee, and 0% customer fee in DB migration and config', function () {
+test('platform fee settings default to 0% withdrawal, 8% platform fee, 0% customer fee, and 2300 payout threshold in DB migration and config', function () {
     expect((float) PlatformSetting::get('withdrawal_fee_percent'))->toBe(0.0);
-    expect((float) PlatformSetting::get('platform_fee_percent'))->toBe(5.0);
+    expect((float) PlatformSetting::get('platform_fee_percent'))->toBe(8.0);
     expect((float) PlatformSetting::get('order_customer_service_fee_percent'))->toBe(0.0);
+    expect((float) PlatformSetting::get('payout_min_threshold'))->toBe(2300.0);
 
     expect(config('services.payments.withdrawal_fee_percent'))->toBe(0.0);
-    expect(config('services.payments.platform_fee_percent'))->toBe(5.0);
+    expect(config('services.payments.platform_fee_percent'))->toBe(8.0);
     expect(config('services.payments.order_customer_service_fee_percent'))->toBe(0.0);
+    expect(config('services.payments.payout_min_threshold'))->toBe(2300.0);
 });
 
 test('test suite execution is isolated and does not flush or poison Redis DB 0 or DB 1', function () {

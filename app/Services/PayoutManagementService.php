@@ -40,7 +40,7 @@ class PayoutManagementService
      */
     public function previewNextPayout(bool $force = false): array
     {
-        $minThreshold = (float) PlatformSetting::get('payout_min_threshold', 1000.00);
+        $minThreshold = (float) PlatformSetting::get('payout_min_threshold', config('services.payments.payout_min_threshold', 2300.00));
         $manualMinAmount = max(1.0, (float) PlatformSetting::get('payout_manual_min_amount', 100.00));
         $requisitesHoldHours = max(0, (int) PlatformSetting::get('payout_requisites_hold_hours', 24));
         $firstFreezeHours = max(0, (int) PlatformSetting::get('payout_first_freeze_hours', 72));
@@ -576,7 +576,7 @@ class PayoutManagementService
                 ],
             ]);
 
-            // Call Mandarin Gateway for SBP payout
+            // Call Payment Gateway for SBP payout
             $gatewayResult = $this->gateway->executePayout(
                 idol: $idol,
                 amount: $amount,

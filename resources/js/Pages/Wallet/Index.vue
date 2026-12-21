@@ -66,7 +66,7 @@ const props = defineProps({
     },
     minPayoutThreshold: {
         type: Number,
-        default: 1000,
+        default: 2300,
     },
     taxStatus: {
         type: String,

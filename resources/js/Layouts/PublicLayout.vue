@@ -1,5 +1,7 @@
 <script setup>
 import SiteHeader from "@/Components/Site/SiteHeader.vue";
+import SiteFooter from "@/Components/Site/SiteFooter.vue";
+import CookieBanner from "@/Components/Site/CookieBanner.vue";
 import ImpersonateBanner from "@/Components/ImpersonateBanner.vue";
 
 defineProps({
@@ -26,6 +28,9 @@ defineProps({
             <div class="flex-1 flex flex-col relative w-full">
                 <slot />
             </div>
+
+            <SiteFooter />
+            <CookieBanner />
         </div>
     </div>
 </template>

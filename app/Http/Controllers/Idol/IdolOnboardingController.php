@@ -6,6 +6,8 @@ use App\Contracts\PaymentGatewayInterface;
 use App\Http\Controllers\Controller;
 use App\Models\TaxIdCooldown;
 use App\Models\User;
+use App\Services\LegalAcceptanceService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -48,7 +50,8 @@ class IdolOnboardingController extends Controller
     }
 
     public function __construct(
-        protected PaymentGatewayInterface $paymentGateway
+        protected PaymentGatewayInterface $paymentGateway,
+        protected LegalAcceptanceService $legalService
     ) {}
 
     /**
@@ -85,6 +88,11 @@ class IdolOnboardingController extends Controller
             'cooldownUntil' => $activeCooldown?->cooldown_until?->toIso8601String(),
             'cooldownReason' => $activeCooldown?->reason,
             'sbpBanks' => self::SBP_BANKS,
+            'legalStatus' => [
+                'agentOfferAccepted' => $this->legalService->hasAccepted($user, 'agent_offer', LegalAcceptanceService::DOCUMENT_VERSION),
+                'spreadConsentAccepted' => $this->legalService->hasAccepted($user, 'consent_pd_spread', LegalAcceptanceService::DOCUMENT_VERSION),
+                'documentVersion' => LegalAcceptanceService::DOCUMENT_VERSION,
+            ],
         ]);
     }
 
@@ -259,6 +267,68 @@ class IdolOnboardingController extends Controller
         }
 
         return back()->withErrors(['inn' => 'В ФНС «Мой налог» статус не подтверждён. Убедитесь, что приняли партнёрство в приложении.']);
+    }
+
+    /**
+     * Отправить бесплатный email OTP для подписания Агентской оферты и согласия ст. 10.1 (ПЭП, 63-ФЗ).
+     */
+    public function sendLegalOtp(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        if (! $user->is_idol) {
+            return response()->json(['message' => 'Доступно только Айдолам.'], 403);
+        }
+
+        $this->legalService->sendEmailOtp($user, 'idol_legal_acceptance', $request);
+
+        return response()->json([
+            'message' => 'Одноразовый код отправлен на ваш email.',
+            'email' => $user->email,
+            'ttl_minutes' => LegalAcceptanceService::OTP_TTL_MINUTES,
+        ]);
+    }
+
+    /**
+     * Подписать Агентскую оферту и согласие на распространение ПДн (ст. 10.1) с помощью ПЭП (email OTP).
+     */
+    public function acceptLegalDocuments(Request $request): RedirectResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        if (! $user->is_idol) {
+            abort(403, 'Только айдолы могут подписывать агентскую оферту.');
+        }
+
+        $validated = $request->validate([
+            'accept_agent_offer' => ['accepted'],
+            'accept_pd_spread' => ['accepted'],
+            'spread_prohibit_transfer' => ['sometimes', 'boolean'],
+            'spread_conditions' => ['nullable', 'string', 'max:500'],
+            'otp_code' => ['required', 'string', 'regex:/^\d{6}$/'],
+        ], [
+            'accept_agent_offer.accepted' => 'Необходимо принять Агентский договор-оферту и поручение на обработку ПДн.',
+            'accept_pd_spread.accepted' => 'Необходимо дать отдельное согласие на распространение ПДн (ст. 10.1 № 152-ФЗ).',
+            'otp_code.required' => 'Введите 6-значный код из письма для подписания ПЭП.',
+            'otp_code.regex' => 'Код подтверждения должен состоять ровно из 6 цифр.',
+        ]);
+
+        try {
+            $otpLog = $this->legalService->verifyEmailOtp($user, 'idol_legal_acceptance', $validated['otp_code']);
+        } catch (\DomainException $e) {
+            return back()->withErrors(['otp_code' => $e->getMessage()]);
+        }
+
+        $this->legalService->recordAcceptance($user, 'agent_offer', $request, $otpLog->id);
+        $this->legalService->recordAcceptance($user, 'pep_agreement', $request, $otpLog->id);
+        $this->legalService->recordAcceptance($user, 'consent_pd_spread', $request, $otpLog->id, [
+            'prohibit_transfer_to_third_parties' => (bool) ($validated['spread_prohibit_transfer'] ?? false),
+            'conditions' => $validated['spread_conditions'] ?? null,
+        ]);
+
+        return back()->with('success', 'Агентская оферта и согласие на распространение ПДн подписаны ПЭП.');
     }
 
     /**

@@ -188,7 +188,7 @@ class TransactionController extends Controller
             'selectedUser' => $selectedUser,
             'fees' => [
                 'withdrawal_fee_percent' => (float) PlatformSetting::get('withdrawal_fee_percent', config('services.payments.withdrawal_fee_percent', 0.0)),
-                'platform_fee_percent' => (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 5.0)),
+                'platform_fee_percent' => (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 8.0)),
             ],
             'types' => array_map(fn (WalletTransactionType $t) => [
                 'value' => $t->value,

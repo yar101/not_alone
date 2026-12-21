@@ -56,6 +56,14 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    legalStatus: {
+        type: Object,
+        default: () => ({
+            agentOfferAccepted: false,
+            spreadConsentAccepted: false,
+            documentVersion: 'v1.0',
+        }),
+    },
 });
 
 const page = usePage();
@@ -247,7 +255,7 @@ const brokenBankIcons = ref({});
 
 function getBankIconUrl(bankId) {
     const slug = BANK_ICON_SLUGS[String(bankId)];
-    return slug ? `https://cdn.jsdelivr.net/gh/melpnz/rblp@master/dark/svg/icon/${slug}.svg` : null;
+    return slug ? `/images/banks/${slug}.svg` : null;
 }
 
 function markIconBroken(bankId) {
@@ -339,6 +347,50 @@ const isVerified = computed(() => props.taxStatus === 'self_employed');
 const verifiedDateFormatted = computed(() => formatDateRu(props.taxVerifiedAt));
 const cooldownDateFormatted = computed(() => formatDateRu(props.cooldownUntil));
 const innDisplayError = computed(() => innForm.errors.inn || syncError.value);
+
+// ── Legal Acceptance & Email OTP (ПЭП, 63-ФЗ) ────────────────
+const otpSending = ref(false);
+const otpSentMessage = ref('');
+const otpSendError = ref('');
+
+const legalForm = useForm({
+    accept_agent_offer: false,
+    accept_pd_spread: false,
+    spread_prohibit_transfer: false,
+    spread_conditions: '',
+    otp_code: '',
+});
+
+const isLegalAccepted = computed(() =>
+    Boolean(props.legalStatus?.agentOfferAccepted && props.legalStatus?.spreadConsentAccepted)
+);
+
+async function requestLegalOtp() {
+    otpSending.value = true;
+    otpSentMessage.value = '';
+    otpSendError.value = '';
+    try {
+        const res = await window.axios.post(route('profile.idol_onboarding.legal.send_otp'));
+        otpSentMessage.value = res.data?.message || 'Код отправлен на ваш email.';
+    } catch (e) {
+        otpSendError.value = e.response?.data?.message || 'Не удалось отправить код на email.';
+    } finally {
+        otpSending.value = false;
+    }
+}
+
+function submitLegalAcceptance() {
+    legalForm.post(route('profile.idol_onboarding.legal.accept'), {
+        preserveScroll: true,
+        onSuccess: () => {
+            showToast({
+                title: 'Документы подписаны ПЭП',
+                message: 'Агентский договор и согласие по ст. 10.1 зафиксированы.',
+            });
+            legalForm.reset('otp_code');
+        },
+    });
+}
 </script>
 
 <template>
@@ -597,6 +649,78 @@ const innDisplayError = computed(() => innForm.errors.inn || syncError.value);
                             >
                                 <el-icon v-if="requisitesForm.processing" class="is-loading"><Loading /></el-icon>
                                 <span>Сохранить реквизиты</span>
+                            </button>
+                        </div>
+                    </form>
+                </section>
+
+                <!-- Step 3: Legal Acceptance & Email OTP (ПЭП 63-ФЗ & ст. 10.1 152-ФЗ) -->
+                <section class="ob-card">
+                    <div class="ob-card__header">
+                        <div class="ob-card__step-wrap">
+                            <h2 class="ob-card__title">Шаг 3. Агентская оферта и согласие (ПЭП)</h2>
+                            <p class="ob-card__desc">
+                                Подтвердите документы одноразовым 6-значным кодом на ваш email (без SMS, 63-ФЗ).
+                            </p>
+                        </div>
+                        <span v-if="isLegalAccepted" class="ob-badge ob-badge--success">
+                            <el-icon><CircleCheckFilled /></el-icon>
+                            Подписано ({{ legalStatus.documentVersion }})
+                        </span>
+                    </div>
+
+                    <form v-if="!isLegalAccepted" class="ob-form" @submit.prevent="submitLegalAcceptance">
+                        <label style="display:flex;gap:0.6rem;align-items:flex-start;font-size:0.86rem;color:rgba(255,255,255,0.84);">
+                            <input v-model="legalForm.accept_agent_offer" type="checkbox" style="margin-top:0.2rem;" required />
+                            <span>
+                                Принимаю <a href="/agent-offer" target="_blank" style="color:#ffb2ef;text-decoration:underline;">Агентский договор-оферту</a>,
+                                <a href="/tariffs" target="_blank" style="color:#ffb2ef;text-decoration:underline;">Тарифное приложение</a>,
+                                <a href="/pep-agreement" target="_blank" style="color:#ffb2ef;text-decoration:underline;">Соглашение о ПЭП</a>
+                                и поручение на обработку ПДн (ч. 3 ст. 6 № 152-ФЗ).
+                            </span>
+                        </label>
+                        <p v-if="legalForm.errors.accept_agent_offer" class="ob-error">{{ legalForm.errors.accept_agent_offer }}</p>
+
+                        <label style="display:flex;gap:0.6rem;align-items:flex-start;font-size:0.86rem;color:rgba(255,255,255,0.84);">
+                            <input v-model="legalForm.accept_pd_spread" type="checkbox" style="margin-top:0.2rem;" required />
+                            <span>
+                                Даю отдельное <a href="/consents/pd-spread" target="_blank" style="color:#ffb2ef;text-decoration:underline;">Согласие на распространение ПДн</a>
+                                (ст. 10.1 № 152-ФЗ, Приказ РКН № 18) для публичного отображения анкеты.
+                            </span>
+                        </label>
+                        <p v-if="legalForm.errors.accept_pd_spread" class="ob-error">{{ legalForm.errors.accept_pd_spread }}</p>
+
+                        <label style="display:flex;gap:0.6rem;align-items:flex-start;font-size:0.8rem;color:rgba(255,255,255,0.65);">
+                            <input v-model="legalForm.spread_prohibit_transfer" type="checkbox" style="margin-top:0.15rem;" />
+                            <span>Установить запрет на передачу моих публичных ПДн третьим лицам вне Платформы (ч. 9 ст. 10.1 № 152-ФЗ)</span>
+                        </label>
+
+                        <div style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:center;">
+                            <button
+                                type="button"
+                                class="ob-btn ob-btn--secondary"
+                                :disabled="otpSending"
+                                @click="requestLegalOtp"
+                            >
+                                {{ otpSending ? 'Отправка...' : 'Получить код на email' }}
+                            </button>
+                            <input
+                                v-model="legalForm.otp_code"
+                                type="text"
+                                inputmode="numeric"
+                                maxlength="6"
+                                placeholder="Код из письма (6 цифр)"
+                                class="ob-input"
+                                style="max-width:210px;"
+                            />
+                        </div>
+                        <p v-if="otpSentMessage" style="font-size:0.8rem;color:#4ade80;margin:0;">{{ otpSentMessage }}</p>
+                        <p v-if="otpSendError" class="ob-error">{{ otpSendError }}</p>
+                        <p v-if="legalForm.errors.otp_code" class="ob-error">{{ legalForm.errors.otp_code }}</p>
+
+                        <div class="ob-actions">
+                            <button type="submit" class="ob-btn ob-btn--primary" :disabled="legalForm.processing">
+                                {{ legalForm.processing ? 'Подписание...' : 'Подписать документы (ПЭП)' }}
                             </button>
                         </div>
                     </form>

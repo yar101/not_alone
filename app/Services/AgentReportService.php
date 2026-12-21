@@ -6,12 +6,14 @@ use App\Enums\OrderStatus;
 use App\Enums\WalletTransactionStatus;
 use App\Enums\WalletTransactionType;
 use App\Models\AgentReport;
+use App\Models\ContentPackPurchase;
 use App\Models\Order;
 use App\Models\PlatformSetting;
 use App\Models\User;
 use App\Models\WalletTransaction;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class AgentReportService
@@ -41,14 +43,21 @@ class AgentReportService
             return $existing;
         }
 
-        // Fetch all completed/closed orders for this idol in the specified period
+        // Fetch all closed (settled) orders for this idol in the specified period
         $orders = Order::where('idol_id', $idol->id)
-            ->whereIn('status', [OrderStatus::Completed, OrderStatus::Closed])
-            ->whereBetween('created_at', [$periodStart, $periodEnd])
+            ->where('status', OrderStatus::Closed)
+            ->whereBetween(DB::raw('COALESCE(payout_released_at, updated_at)'), [$periodStart, $periodEnd])
             ->with(['items.service', 'customer'])
             ->get();
 
-        if ($orders->isEmpty()) {
+        // Fetch all content pack sales for this idol in the specified period
+        $packPurchases = ContentPackPurchase::query()
+            ->whereHas('contentPack', fn ($q) => $q->withTrashed()->where('user_id', $idol->id))
+            ->whereBetween('purchased_at', [$periodStart, $periodEnd])
+            ->with(['contentPack', 'user'])
+            ->get();
+
+        if ($orders->isEmpty() && $packPurchases->isEmpty()) {
             return null;
         }
 
@@ -60,11 +69,12 @@ class AgentReportService
         $netPayoutAmount = 0.00;
         $breakdown = [];
 
-        $defaultPlatformFeePercent = (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 5.0));
+        $defaultPlatformFeePercent = (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 8.0));
         $defaultCustomerFeePercent = (float) PlatformSetting::get('order_customer_service_fee_percent', config('services.payments.order_customer_service_fee_percent', 0.0));
 
         foreach ($orders as $order) {
-            $orderTotal = (float) $order->total_price;
+            $orderBaseTotal = (float) $order->total_price;
+            $orderTotal = (float) bcadd((string) $orderBaseTotal, (string) ($order->idol_fee_covered ?? 0), 2);
 
             // Берём фактическую комиссию из завершённой/проведённой транзакции заказа, чтобы отчёт агента
             // на 100% совпадал с леджером; иначе считаем через roundFee() (PHP_ROUND_HALF_UP).
@@ -81,7 +91,7 @@ class AgentReportService
 
             $custFee = $order->customer_service_fee !== null
                 ? (float) $order->customer_service_fee
-                : $this->walletService->roundFee($orderTotal, $defaultCustomerFeePercent);
+                : $this->walletService->roundFee($orderBaseTotal, $defaultCustomerFeePercent);
 
             $net = (float) bcsub((string) $orderTotal, (string) $platformFee, 2);
 
@@ -93,9 +103,10 @@ class AgentReportService
             $serviceNames = $order->items->map(fn ($i) => $i->service?->name ?? 'Услуга')->join(', ');
 
             $breakdown[] = [
+                'item_type' => 'order',
                 'order_id' => $order->id,
                 'created_at' => $order->created_at->toISOString(),
-                'completed_at' => $order->completed_at?->toISOString() ?? $order->created_at->toISOString(),
+                'completed_at' => ($order->payout_released_at ?? $order->completed_at ?? $order->updated_at)?->toISOString(),
                 'customer_id' => $order->customer_id,
                 'services' => $serviceNames,
                 'gross_amount' => $orderTotal,
@@ -106,15 +117,49 @@ class AgentReportService
             ];
         }
 
-        // Acceptance deadline: 10 business days (~14 calendar days)
-        $deadline = now()->addDays(14);
+        foreach ($packPurchases as $purchase) {
+            $grossPack = (float) ($purchase->amount_charged ?: $purchase->price_paid);
+            $feeTx = WalletTransaction::where('reference_type', ContentPackPurchase::class)
+                ->where('reference_id', $purchase->id)
+                ->where('type', WalletTransactionType::PlatformFee)
+                ->where('status', '!=', WalletTransactionStatus::Cancelled)
+                ->latest('id')
+                ->first();
+
+            $platformFee = $feeTx
+                ? abs((float) $feeTx->amount)
+                : $this->walletService->roundFee($grossPack, $defaultPlatformFeePercent);
+            $net = (float) bcsub((string) $grossPack, (string) $platformFee, 2);
+
+            $grossSales = (float) bcadd((string) $grossSales, (string) $grossPack, 2);
+            $platformFeeAmount = (float) bcadd((string) $platformFeeAmount, (string) $platformFee, 2);
+            $netPayoutAmount = (float) bcadd((string) $netPayoutAmount, (string) $net, 2);
+
+            $breakdown[] = [
+                'item_type' => 'content_pack',
+                'content_pack_purchase_id' => $purchase->id,
+                'content_pack_id' => $purchase->content_pack_id,
+                'created_at' => $purchase->purchased_at?->toISOString(),
+                'completed_at' => $purchase->purchased_at?->toISOString(),
+                'customer_id' => $purchase->user_id,
+                'services' => 'Контент-пак: '.($purchase->contentPack?->title ?? "#{$purchase->content_pack_id}"),
+                'gross_amount' => $grossPack,
+                'platform_fee' => $platformFee,
+                'customer_fee' => 0.00,
+                'net_payout' => $net,
+                'status' => 'closed',
+            ];
+        }
+
+        // Acceptance deadline: 10 business days (п. 2 ст. 1008 ГК РФ)
+        $deadline = now()->addWeekdays(10);
 
         return AgentReport::create([
             'idol_id' => $idol->id,
             'report_number' => $reportNumber,
             'period_start' => $periodStart->toDateString(),
             'period_end' => $periodEnd->toDateString(),
-            'orders_count' => $orders->count(),
+            'orders_count' => $orders->count() + $packPurchases->count(),
             'gross_sales' => $grossSales,
             'platform_fee_amount' => $platformFeeAmount,
             'customer_service_fee_amount' => $customerServiceFeeAmount,

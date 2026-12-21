@@ -14,6 +14,8 @@ import PwaUpdateModal from "@/Components/PwaUpdateModal.vue";
 import StrikeAlertModal from "@/Components/Site/StrikeAlertModal.vue";
 import IdolNpdUnavailableModal from "@/Components/Common/IdolNpdUnavailableModal.vue";
 import ImpersonateBanner from "@/Components/ImpersonateBanner.vue";
+import SiteFooter from "@/Components/Site/SiteFooter.vue";
+import CookieBanner from "@/Components/Site/CookieBanner.vue";
 import { useTranslations } from "@/composables/useTranslations";
 
 const { __ } = useTranslations();
@@ -399,6 +401,9 @@ onUnmounted(() => {
         <main class="app-main">
             <slot />
         </main>
+
+        <SiteFooter />
+        <CookieBanner />
 
         <AuthModal
             :show="showAuthModal"

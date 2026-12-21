@@ -281,7 +281,7 @@ function reconcileTransaction(tx) {
                     {{ formatMoney(preview?.total_eligible_amount ?? 0) }} ₽
                 </div>
                 <div class="text-[11px] text-zinc-500 mt-1">
-                    {{ preview?.total_eligible_count ?? 0 }} айдолов (баланс &ge; {{ formatMoney(preview?.min_payout_threshold ?? 1000) }} ₽)
+                    {{ preview?.total_eligible_count ?? 0 }} айдолов (баланс &ge; {{ formatMoney(preview?.min_payout_threshold ?? 2300) }} ₽)
                 </div>
             </div>
 
@@ -398,7 +398,7 @@ function reconcileTransaction(tx) {
                             : 'border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:text-zinc-200'"
                         @click="thresholdFilter = 'under_threshold'"
                     >
-                        Менее 1 000 ₽ или алерт
+                        Менее {{ formatMoney(preview?.min_payout_threshold ?? 2300) }} ₽ или алерт
                     </button>
                 </div>
             </div>
@@ -469,13 +469,13 @@ function reconcileTransaction(tx) {
                                             v-if="idol.meets_threshold"
                                             class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-emerald-950/60 text-emerald-400 border border-emerald-800/40"
                                         >
-                                            &ge; 1 000 ₽ (Автобатч)
+                                            &ge; {{ formatMoney(preview?.min_payout_threshold ?? 2300) }} ₽ (Автобатч)
                                         </span>
                                         <span
                                             v-else
                                             class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-zinc-800 text-zinc-400"
                                         >
-                                            &lt; 1 000 ₽ (Вручную)
+                                            &lt; {{ formatMoney(preview?.min_payout_threshold ?? 2300) }} ₽ (Вручную)
                                         </span>
                                     </div>
                                 </td>

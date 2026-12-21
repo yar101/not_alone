@@ -13,6 +13,7 @@ use App\Http\Controllers\HelpController;
 use App\Http\Controllers\Idol\ApplicationController as IdolApplicationController;
 use App\Http\Controllers\Idol\IdolOnboardingController;
 use App\Http\Controllers\Idol\QuizController;
+use App\Http\Controllers\LegalController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OrderController;
@@ -38,6 +39,15 @@ Route::get('/about', AboutController::class)->name('about');
 Route::get('/contacts', function () {
     return Inertia::render('Contacts/Index');
 })->name('contacts');
+
+// Public legal documents (152-ФЗ, 422-ФЗ, 63-ФЗ, 149-ФЗ)
+Route::get('/terms', [LegalController::class, 'show'])->defaults('type', 'terms')->name('legal.terms');
+Route::get('/agent-offer', [LegalController::class, 'show'])->defaults('type', 'agent_offer')->name('legal.agent-offer');
+Route::get('/tariffs', [LegalController::class, 'show'])->defaults('type', 'tariffs')->name('legal.tariffs');
+Route::get('/pep-agreement', [LegalController::class, 'show'])->defaults('type', 'pep_agreement')->name('legal.pep');
+Route::get('/privacy', [LegalController::class, 'show'])->defaults('type', 'privacy')->name('legal.privacy');
+Route::get('/rules', [LegalController::class, 'show'])->defaults('type', 'rules')->name('legal.rules');
+Route::get('/consents/{consent}', [LegalController::class, 'consent'])->name('legal.consents');
 
 Route::get('/', function () {
     return Inertia::render('Welcome', [
@@ -95,8 +105,10 @@ Route::middleware(['auth', 'not_banned'])->group(function () {
         Route::get('/search', [UserSearchController::class, 'index'])->name('users.search');
         Route::get('/tracked', [FollowController::class, 'index'])->name('tracked.index');
         Route::post('/users/{user}/follow', [FollowController::class, 'toggle'])->name('users.follow');
-        Route::post('/users/{user}/donate', [DonationController::class, 'store'])->name('users.donate');
-        Route::get('/users/{user}/donations', [DonationController::class, 'index'])->name('users.donations');
+        Route::middleware('feature:donations')->group(function () {
+            Route::post('/users/{user}/donate', [DonationController::class, 'store'])->name('users.donate');
+            Route::get('/users/{user}/donations', [DonationController::class, 'index'])->name('users.donations');
+        });
 
         // Account settings
         Route::get('/settings', [ProfileController::class, 'edit'])->name('settings.edit');
@@ -111,11 +123,13 @@ Route::middleware(['auth', 'not_banned'])->group(function () {
         Route::post('/idol/quiz/start', [QuizController::class, 'start'])->name('idol.quiz.start');
         Route::post('/idol/quiz/answer', [QuizController::class, 'answer'])->name('idol.quiz.answer');
 
-        // Idol Self-Employed Onboarding & SBP Requisites (422-ФЗ & PayAnyWay)
+        // Idol Self-Employed Onboarding & SBP Requisites (422-ФЗ & Payment Gateway)
         Route::get('/profile/idol-onboarding', [IdolOnboardingController::class, 'show'])->name('profile.idol_onboarding');
         Route::post('/profile/idol-onboarding/inn', [IdolOnboardingController::class, 'submitInn'])->name('profile.idol_onboarding.inn');
         Route::post('/profile/idol-onboarding/payout-requisites', [IdolOnboardingController::class, 'savePayoutRequisites'])->name('profile.idol_onboarding.payout_requisites');
         Route::post('/profile/idol-onboarding/sync', [IdolOnboardingController::class, 'syncTaxStatus'])->name('profile.idol_onboarding.sync');
+        Route::post('/profile/idol-onboarding/legal/send-otp', [IdolOnboardingController::class, 'sendLegalOtp'])->middleware('throttle:5,1')->name('profile.idol_onboarding.legal.send_otp');
+        Route::post('/profile/idol-onboarding/legal/accept', [IdolOnboardingController::class, 'acceptLegalDocuments'])->middleware('throttle:10,1')->name('profile.idol_onboarding.legal.accept');
 
         // Services management
         Route::get('/profile/services/for-offer', [ServiceController::class, 'forOffer'])->name('profile.services.for-offer');

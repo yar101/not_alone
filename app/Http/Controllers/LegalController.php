@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Services\LegalAcceptanceService;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class LegalController extends Controller
+{
+    public function __construct(
+        protected LegalAcceptanceService $legalService
+    ) {}
+
+    public function show(string $type): Response
+    {
+        $doc = $this->legalService->getDocumentContent($type);
+
+        if (! $doc) {
+            abort(404);
+        }
+
+        $html = Str::markdown($doc['markdown'], [
+            'html_input' => 'strip',
+            'allow_unsafe_links' => false,
+        ]);
+
+        return Inertia::render('Legal/Document', [
+            'document' => [
+                'type' => $doc['type'],
+                'title' => $doc['title'],
+                'version' => $doc['version'],
+                'sha256' => $doc['sha256'],
+                'html' => $html,
+            ],
+            'allDocuments' => collect([
+                ['type' => 'terms', 'href' => route('legal.terms'), 'label' => 'Оферта и ПС'],
+                ['type' => 'agent_offer', 'href' => route('legal.agent-offer'), 'label' => 'Агентский договор'],
+                ['type' => 'tariffs', 'href' => route('legal.tariffs'), 'label' => 'Тарифы и выплаты'],
+                ['type' => 'pep_agreement', 'href' => route('legal.pep'), 'label' => 'Соглашение ПЭП'],
+                ['type' => 'privacy', 'href' => route('legal.privacy'), 'label' => 'Политика ПДн'],
+                ['type' => 'rules', 'href' => route('legal.rules'), 'label' => 'Правила и арбитраж'],
+                ['type' => 'consent_pd', 'href' => route('legal.consents', 'pd'), 'label' => 'Согласия (152-ФЗ)'],
+            ])->all(),
+        ]);
+    }
+
+    public function consent(string $consent): Response
+    {
+        $map = [
+            'pd' => 'consent_pd',
+            'pd-spread' => 'consent_pd_spread',
+            'marketing' => 'consent_marketing',
+        ];
+
+        $type = $map[$consent] ?? null;
+        if (! $type) {
+            abort(404);
+        }
+
+        return $this->show($type);
+    }
+}

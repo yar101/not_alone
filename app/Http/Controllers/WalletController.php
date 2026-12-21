@@ -61,7 +61,7 @@ class WalletController extends Controller
             $walletData['chargeback_debt'] = (float) $user->chargeback_debt;
         }
 
-        $minPayout = (float) PlatformSetting::get('payout_min_threshold', 1000.0);
+        $minPayout = (float) PlatformSetting::get('payout_min_threshold', config('services.payments.payout_min_threshold', 2300.0));
         $withdrawalFeePercent = (float) PlatformSetting::get('withdrawal_fee_percent', config('services.payments.withdrawal_fee_percent', 0.0));
 
         return Inertia::render('Wallet/Index', [
@@ -347,7 +347,7 @@ class WalletController extends Controller
             return response()->json(['error' => 'Реквизиты для выплат по СБП не настроены.'], 422);
         }
 
-        $minThreshold = (float) PlatformSetting::get('payout_min_threshold', 1000.0);
+        $minThreshold = (float) PlatformSetting::get('payout_min_threshold', config('services.payments.payout_min_threshold', 2300.0));
 
         $data = $request->validate([
             'amount' => ['required', 'numeric', "min:{$minThreshold}", 'max:1000000', 'regex:/^\d+(\.\d{1,2})?$/'],

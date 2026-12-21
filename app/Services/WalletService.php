@@ -50,7 +50,7 @@ class WalletService
         ?float $customPlatformFeePercent = null,
         ?float $customWithdrawalFeePercent = null
     ): array {
-        $pPercent = $customPlatformFeePercent ?? (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 5.0));
+        $pPercent = $customPlatformFeePercent ?? (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 8.0));
         $wPercent = $customWithdrawalFeePercent ?? (float) PlatformSetting::get('withdrawal_fee_percent', config('services.payments.withdrawal_fee_percent', 0.0));
 
         if ($pPercent < 0 || $pPercent >= 100) {
@@ -198,7 +198,7 @@ class WalletService
                 throw new \DomainException('Счёт исполнителя деактивирован.');
             }
 
-            $feePercent = $platformFeePercent ?? (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 5.0));
+            $feePercent = $platformFeePercent ?? (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 8.0));
             $feeAmount = $this->roundFee($grossAmount, $feePercent);
             $netPayout = (float) bcsub((string) $grossAmount, (string) $feeAmount, 2);
 
@@ -641,7 +641,7 @@ class WalletService
 
         $feeCoveredPlatform = (bool) ($intent->payload['fee_covered_platform'] ?? false);
         $feeCoveredWithdrawal = (bool) ($intent->payload['fee_covered_withdrawal'] ?? false);
-        $platformFeePercent = (float) ($intent->payload['platform_fee_percent'] ?? PlatformSetting::get('platform_fee_percent', 5.0));
+        $platformFeePercent = (float) ($intent->payload['platform_fee_percent'] ?? PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 8.0)));
 
         $packs = ContentPack::whereIn('id', $packIds)->orderBy('id')->get();
         $buyerWallet = $this->getOrCreateWallet($buyer);

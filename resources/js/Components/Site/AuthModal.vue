@@ -75,6 +75,9 @@ const registerForm = useForm({
     password: "",
     password_confirmation: "",
     is_adult: false,
+    accept_terms: false,
+    accept_pd: false,
+    accept_marketing: false,
 });
 
 // ── Birth date selects ─────────────────────────────────────
@@ -693,7 +696,7 @@ function submitRegister() {
                                 </Transition>
                             </div>
 
-                            <div class="auth-remember" style="margin-bottom: 1rem;">
+                            <div class="auth-remember" style="margin-bottom: 0.65rem;">
                                 <label class="auth-remember-label">
                                     <input
                                         v-model="registerForm.is_adult"
@@ -713,6 +716,75 @@ function submitRegister() {
                                         {{ registerForm.errors.is_adult }}
                                     </p>
                                 </Transition>
+                            </div>
+
+                            <div class="auth-remember" style="margin-bottom: 0.65rem;">
+                                <label class="auth-remember-label">
+                                    <input
+                                        v-model="registerForm.accept_terms"
+                                        type="checkbox"
+                                        class="auth-checkbox-native"
+                                        required
+                                    />
+                                    <span class="auth-checkbox-box">
+                                        <svg class="auth-checkbox-check" viewBox="0 0 10 8" fill="none">
+                                            <path d="M1 4L3.5 6.5L9 1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                                        </svg>
+                                    </span>
+                                    <span class="auth-remember-text">
+                                        Принимаю <a href="/terms" target="_blank" class="auth-switch-link">Оферту и ПС</a>,
+                                        <a href="/rules" target="_blank" class="auth-switch-link">Правила</a> и
+                                        <a href="/pep-agreement" target="_blank" class="auth-switch-link">Соглашение ПЭП</a>
+                                    </span>
+                                </label>
+                                <Transition name="err-fade">
+                                    <p v-show="registerForm.errors.accept_terms" class="auth-error">
+                                        {{ registerForm.errors.accept_terms }}
+                                    </p>
+                                </Transition>
+                            </div>
+
+                            <div class="auth-remember" style="margin-bottom: 0.65rem;">
+                                <label class="auth-remember-label">
+                                    <input
+                                        v-model="registerForm.accept_pd"
+                                        type="checkbox"
+                                        class="auth-checkbox-native"
+                                        required
+                                    />
+                                    <span class="auth-checkbox-box">
+                                        <svg class="auth-checkbox-check" viewBox="0 0 10 8" fill="none">
+                                            <path d="M1 4L3.5 6.5L9 1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                                        </svg>
+                                    </span>
+                                    <span class="auth-remember-text">
+                                        Даю отдельное <a href="/consents/pd" target="_blank" class="auth-switch-link">Согласие на обработку ПДн</a>
+                                        (<a href="/privacy" target="_blank" class="auth-switch-link">Политика ПДн</a>)
+                                    </span>
+                                </label>
+                                <Transition name="err-fade">
+                                    <p v-show="registerForm.errors.accept_pd" class="auth-error">
+                                        {{ registerForm.errors.accept_pd }}
+                                    </p>
+                                </Transition>
+                            </div>
+
+                            <div class="auth-remember" style="margin-bottom: 1rem;">
+                                <label class="auth-remember-label">
+                                    <input
+                                        v-model="registerForm.accept_marketing"
+                                        type="checkbox"
+                                        class="auth-checkbox-native"
+                                    />
+                                    <span class="auth-checkbox-box">
+                                        <svg class="auth-checkbox-check" viewBox="0 0 10 8" fill="none">
+                                            <path d="M1 4L3.5 6.5L9 1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                                        </svg>
+                                    </span>
+                                    <span class="auth-remember-text">
+                                        Согласен(на) получать <a href="/consents/marketing" target="_blank" class="auth-switch-link">рекламные рассылки</a> (необязательно)
+                                    </span>
+                                </label>
                             </div>
 
                             <button

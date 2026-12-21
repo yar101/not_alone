@@ -24,7 +24,7 @@ class PlatformSettingsController extends Controller
                 'content_pack_low_rating_max_price' => ($val = PlatformSetting::get('content_pack_low_rating_max_price')) !== null && $val !== '' ? (int) $val : null,
                 'moderate_new_packs' => (bool) (int) PlatformSetting::get('moderate_new_packs', 1),
                 'moderate_existing_packs' => (bool) (int) PlatformSetting::get('moderate_existing_packs', 0),
-                'platform_fee_percent' => (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 5.0)),
+                'platform_fee_percent' => (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 8.0)),
                 'order_customer_service_fee_percent' => (float) PlatformSetting::get('order_customer_service_fee_percent', config('services.payments.order_customer_service_fee_percent', 0.0)),
                 'donation_min_amount' => (int) PlatformSetting::get('donation_min_amount', 100),
                 'donation_max_amount' => (int) PlatformSetting::get('donation_max_amount', 15000),

@@ -37,9 +37,10 @@ return [
 
     'payments' => [
         'mock_purchases' => (bool) env('PAYMENTS_MOCK_PURCHASES', false),
-        'platform_fee_percent' => (float) env('PLATFORM_FEE_PERCENT', 5.0),
+        'platform_fee_percent' => (float) env('PLATFORM_FEE_PERCENT', 8.0),
         'order_customer_service_fee_percent' => (float) env('ORDER_CUSTOMER_SERVICE_FEE_PERCENT', 0.0),
         'withdrawal_fee_percent' => (float) env('WITHDRAWAL_FEE_PERCENT', 0.0),
+        'payout_min_threshold' => (float) env('PAYOUT_MIN_THRESHOLD', 2300.0),
     ],
 
     'payment_gateway' => [

@@ -14,6 +14,9 @@ test('new users can register with valid fields', function () {
         'email' => 'test@example.com',
         'password' => 'password',
         'password_confirmation' => 'password',
+        'is_adult' => true,
+        'accept_terms' => true,
+        'accept_pd' => true,
     ]);
 
     $this->assertAuthenticated();
@@ -28,6 +31,9 @@ test('new users can register with numbers and underscores in username', function
         'email' => 'cool_123@example.com',
         'password' => 'password',
         'password_confirmation' => 'password',
+        'is_adult' => true,
+        'accept_terms' => true,
+        'accept_pd' => true,
     ]);
 
     $this->assertAuthenticated();

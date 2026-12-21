@@ -168,7 +168,7 @@ class FinancialSecurityDeepAuditTest extends TestCase
             'payout_phone' => '+79991234567',
         ]);
         $response3 = $this->actingAs($idolUser)->postJson('/api/wallet/withdraw', [
-            'amount' => 1000,
+            'amount' => 2300,
             'idempotency_key' => $longKey,
         ]);
         $response3->assertStatus(422);
@@ -177,7 +177,7 @@ class FinancialSecurityDeepAuditTest extends TestCase
         $response4 = $this->actingAs($idolUser)
             ->withHeader('X-Idempotency-Key', $longKey)
             ->postJson('/api/wallet/withdraw', [
-                'amount' => 1000,
+                'amount' => 2300,
             ]);
         $response4->assertStatus(422);
         $response4->assertJsonValidationErrors('idempotency_key');
@@ -696,14 +696,14 @@ class FinancialSecurityDeepAuditTest extends TestCase
         // 1. Idol A successfully withdraws with key
         $resA = $this->actingAs($idolA)
             ->withHeader('X-Idempotency-Key', $key)
-            ->postJson('/api/wallet/withdraw', ['amount' => 1000]);
+            ->postJson('/api/wallet/withdraw', ['amount' => 2300]);
         $resA->assertOk();
         $txAId = $resA->json('transaction.id');
 
         // 2. Idol B tries to withdraw with Idol A's key -> 409 Conflict
         $resB = $this->actingAs($idolB)
             ->withHeader('X-Idempotency-Key', $key)
-            ->postJson('/api/wallet/withdraw', ['amount' => 1000]);
+            ->postJson('/api/wallet/withdraw', ['amount' => 2300]);
         $resB->assertStatus(409);
         $resB->assertJson(['error' => 'Ключ идемпотентности уже использован для другой операции.']);
         $this->assertEquals(5000, $this->walletService->getOrCreateWallet($idolB)->pink_balance);
@@ -711,17 +711,17 @@ class FinancialSecurityDeepAuditTest extends TestCase
         // 3. Idol A tries to withdraw with different amount -> 409 Conflict
         $resA2 = $this->actingAs($idolA)
             ->withHeader('X-Idempotency-Key', $key)
-            ->postJson('/api/wallet/withdraw', ['amount' => 1500]);
+            ->postJson('/api/wallet/withdraw', ['amount' => 2500]);
         $resA2->assertStatus(409);
         $resA2->assertJson(['error' => 'Ключ идемпотентности уже использован с другими параметрами.']);
 
         // 4. Idol A repeats withdraw with same key and amount -> 200 OK, returns same transaction
         $resA3 = $this->actingAs($idolA)
             ->withHeader('X-Idempotency-Key', $key)
-            ->postJson('/api/wallet/withdraw', ['amount' => 1000]);
+            ->postJson('/api/wallet/withdraw', ['amount' => 2300]);
         $resA3->assertOk();
         $this->assertEquals($txAId, $resA3->json('transaction.id'));
-        $this->assertEquals(4000, $this->walletService->getOrCreateWallet($idolA)->pink_balance);
+        $this->assertEquals(2700, $this->walletService->getOrCreateWallet($idolA)->pink_balance);
     }
 
     public function test_admin_adjust_is_idempotent_with_idempotency_key(): void

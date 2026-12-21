@@ -51,12 +51,46 @@ const contacts = [
             </a>
         </div>
 
+        <div class="legal-requisites">
+            <h2 class="legal-requisites__title">Реквизиты и юридические обращения</h2>
+            <p class="legal-requisites__row"><strong>Оператор:</strong> ИП [[TODO_LEGAL: ФИО_ИП]]</p>
+            <p class="legal-requisites__row"><strong>ИНН / ОГРНИП:</strong> [[TODO_LEGAL: ИНН_ИП]] / [[TODO_LEGAL: ОГРНИП]]</p>
+            <p class="legal-requisites__row"><strong>Почтовый адрес для претензий:</strong> [[TODO_LEGAL: ПОЧТОВЫЙ_АДРЕС_ДЛЯ_ПРЕТЕНЗИЙ]]</p>
+            <p class="legal-requisites__row"><strong>РКН, правообладатели и удаление контента (24 ч):</strong> [[TODO_LEGAL: EMAIL_РКН_И_ПРАВООБЛАДАТЕЛЕЙ]]</p>
+            <p class="legal-requisites__row"><strong>Возрастное ограничение:</strong> 18+</p>
+        </div>
+
         <!-- Балансировочный отступ снизу -->
-        <div class="h-32"></div>
+        <div class="h-16"></div>
     </main>
 </template>
 
 <style scoped>
+.legal-requisites {
+    width: 100%;
+    max-width: 500px;
+    margin-top: 1.5rem;
+    padding: 1.1rem 1.5rem;
+    border-radius: 12px;
+    background: rgba(10, 7, 20, 0.7);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+}
+
+.legal-requisites__title {
+    margin: 0 0 0.65rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #ffb2ef;
+}
+
+.legal-requisites__row {
+    margin: 0.3rem 0;
+    font-size: 0.82rem;
+    line-height: 1.45;
+    color: rgba(255, 255, 255, 0.74);
+}
 .minimal-link {
     display: flex;
     align-items: center;

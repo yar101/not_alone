@@ -1,0 +1,239 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\OrderStatus;
+use App\Models\ContentPack;
+use App\Models\ContentPackPurchase;
+use App\Models\LegalAcceptance;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\PlatformSetting;
+use App\Models\Service;
+use App\Models\ServiceCategory;
+use App\Models\ServiceTimeUnit;
+use App\Models\User;
+use App\Notifications\LegalOtpNotification;
+use App\Services\AgentReportService;
+use App\Services\LegalAcceptanceService;
+use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
+use Tests\TestCase;
+
+class LegalAndFeatureGuardTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_donations_routes_are_blocked_by_feature_guard_by_default(): void
+    {
+        config(['features.donations' => false]);
+
+        $donor = User::factory()->create(['email_verified_at' => now()]);
+        $idol = User::factory()->create(['is_idol' => true, 'email_verified_at' => now()]);
+
+        $this->actingAs($donor)
+            ->postJson(route('users.donate', $idol), ['amount' => 200])
+            ->assertNotFound();
+
+        $this->actingAs($idol)
+            ->getJson(route('users.donations', $idol))
+            ->assertNotFound();
+    }
+
+    public function test_donations_routes_work_when_feature_flag_enabled(): void
+    {
+        config(['features.donations' => true]);
+
+        $idol = User::factory()->create(['is_idol' => true, 'email_verified_at' => now()]);
+
+        $this->actingAs($idol)
+            ->getJson(route('users.donations', $idol))
+            ->assertOk();
+    }
+
+    public function test_public_legal_pages_are_accessible(): void
+    {
+        $paths = [
+            '/terms',
+            '/agent-offer',
+            '/tariffs',
+            '/pep-agreement',
+            '/privacy',
+            '/rules',
+            '/consents/pd',
+            '/consents/pd-spread',
+            '/consents/marketing',
+        ];
+
+        foreach ($paths as $path) {
+            $this->get($path)->assertOk();
+        }
+    }
+
+    public function test_registration_requires_separate_checkboxes_and_logs_legal_acceptances(): void
+    {
+        $base = [
+            'name' => 'TestUser_1',
+            'gender' => 'male',
+            'birth_date' => now()->subYears(22)->toDateString(),
+            'email' => 'legaltest@example.com',
+            'password' => 'StrongPass123!',
+            'password_confirmation' => 'StrongPass123!',
+        ];
+
+        $this->post('/register', $base)
+            ->assertSessionHasErrors(['is_adult', 'accept_terms', 'accept_pd']);
+
+        $this->post('/register', array_merge($base, [
+            'is_adult' => true,
+            'accept_terms' => true,
+            'accept_pd' => true,
+            'accept_marketing' => true,
+        ]))->assertRedirect(route('profile', absolute: false));
+
+        $user = User::where('email', 'legaltest@example.com')->firstOrFail();
+
+        $types = LegalAcceptance::where('user_id', $user->id)->pluck('document_type')->all();
+        $this->assertContains('terms', $types);
+        $this->assertContains('rules', $types);
+        $this->assertContains('pep_agreement', $types);
+        $this->assertContains('consent_pd', $types);
+        $this->assertContains('consent_marketing', $types);
+
+        $acceptance = LegalAcceptance::where('user_id', $user->id)->firstOrFail();
+        $this->assertSame(64, strlen($acceptance->document_sha256));
+
+        $this->expectException(\LogicException::class);
+        $acceptance->update(['document_version' => 'hacked']);
+    }
+
+    public function test_idol_can_sign_agent_offer_and_spread_consent_with_email_otp(): void
+    {
+        Notification::fake();
+
+        $idol = User::factory()->create([
+            'is_idol' => true,
+            'email_verified_at' => now(),
+        ]);
+
+        $this->actingAs($idol)
+            ->postJson(route('profile.idol_onboarding.legal.send_otp'))
+            ->assertOk();
+
+        $capturedCode = null;
+        Notification::assertSentTo($idol, LegalOtpNotification::class, function (LegalOtpNotification $notification) use (&$capturedCode) {
+            $capturedCode = $notification->code;
+
+            return strlen($notification->code) === 6;
+        });
+
+        $this->assertNotNull($capturedCode);
+
+        $this->actingAs($idol)
+            ->post(route('profile.idol_onboarding.legal.accept'), [
+                'accept_agent_offer' => true,
+                'accept_pd_spread' => true,
+                'spread_prohibit_transfer' => true,
+                'otp_code' => $capturedCode,
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $service = app(LegalAcceptanceService::class);
+        $this->assertTrue($service->hasAccepted($idol, 'agent_offer'));
+        $this->assertTrue($service->hasAccepted($idol, 'pep_agreement'));
+        $this->assertTrue($service->hasAccepted($idol, 'consent_pd_spread'));
+
+        $spread = LegalAcceptance::where('user_id', $idol->id)
+            ->where('document_type', 'consent_pd_spread')
+            ->firstOrFail();
+        $this->assertNotNull($spread->otp_log_id);
+        $this->assertTrue((bool) ($spread->metadata['prohibit_transfer_to_third_parties'] ?? false));
+    }
+
+    public function test_agent_report_includes_closed_orders_and_content_packs_with_10_business_days_deadline(): void
+    {
+        PlatformSetting::set('platform_fee_percent', '8.0');
+        PlatformSetting::set('order_customer_service_fee_percent', '0.0');
+
+        $idol = User::factory()->create(['is_idol' => true]);
+        $customer = User::factory()->create();
+        $category = ServiceCategory::create(['name' => 'Категория тест']);
+        $unit = ServiceTimeUnit::create(['name' => 'Час тест']);
+        $service = Service::create([
+            'user_id' => $idol->id,
+            'category_id' => $category->id,
+            'time_unit_id' => $unit->id,
+            'name' => 'Услуга тест',
+            'price' => 1000.00,
+            'is_active' => true,
+            'status' => 'approved',
+        ]);
+
+        $month = Carbon::create(2026, 11, 15, 12, 0, 0);
+
+        $closedOrder = Order::factory()->create([
+            'customer_id' => $customer->id,
+            'idol_id' => $idol->id,
+            'status' => OrderStatus::Closed,
+            'payout_released_at' => $month,
+            'completed_at' => $month->copy()->subHour(),
+            'created_at' => $month->copy()->subDays(2),
+        ]);
+        OrderItem::create([
+            'order_id' => $closedOrder->id,
+            'service_id' => $service->id,
+            'price' => 1000.00,
+            'quantity' => 1,
+        ]);
+
+        // Completed (not closed) order must be excluded
+        $completedOrder = Order::factory()->create([
+            'customer_id' => $customer->id,
+            'idol_id' => $idol->id,
+            'status' => OrderStatus::Completed,
+            'completed_at' => $month,
+            'created_at' => $month,
+        ]);
+        OrderItem::create([
+            'order_id' => $completedOrder->id,
+            'service_id' => $service->id,
+            'price' => 500.00,
+            'quantity' => 1,
+        ]);
+
+        $pack = ContentPack::create([
+            'user_id' => $idol->id,
+            'title' => 'Тестовый пак',
+            'price' => 500.00,
+            'status' => 'published',
+        ]);
+        ContentPackPurchase::create([
+            'content_pack_id' => $pack->id,
+            'user_id' => $customer->id,
+            'price_paid' => 500.00,
+            'amount_charged' => 500.00,
+            'purchased_at' => $month,
+        ]);
+
+        $report = app(AgentReportService::class)->generateMonthlyReport($idol, $month);
+
+        $this->assertNotNull($report);
+        $this->assertSame(2, $report->orders_count);
+        $this->assertEquals(1500.00, (float) $report->gross_sales);
+        $this->assertEquals(120.00, (float) $report->platform_fee_amount);
+        $this->assertEquals(1380.00, (float) $report->net_payout_amount);
+        $this->assertSame(
+            now()->addWeekdays(10)->toDateString(),
+            $report->acceptance_deadline->toDateString()
+        );
+    }
+
+    public function test_default_tariffs_migration_values(): void
+    {
+        $this->assertSame('8.0', (string) PlatformSetting::get('platform_fee_percent'));
+        $this->assertSame('0.0', (string) PlatformSetting::get('order_customer_service_fee_percent'));
+        $this->assertSame('2300.0', (string) PlatformSetting::get('payout_min_threshold'));
+    }
+}

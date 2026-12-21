@@ -81,7 +81,7 @@ class DonationService
         $feeCoveredWithdrawal = (bool) ($payload['fee_covered_withdrawal'] ?? false);
         $message = $payload['message'] ?? null;
         $effectiveKey = (string) ($payload['idempotency_key'] ?? ('donation_pi_'.$intent->id));
-        $platformFeePercent = (float) ($payload['platform_fee_percent'] ?? PlatformSetting::get('platform_fee_percent', 5.0));
+        $platformFeePercent = (float) ($payload['platform_fee_percent'] ?? PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 8.0)));
 
         $amountCharged = (float) $intent->amount;
         $feeAmount = (float) $intent->platform_fee;

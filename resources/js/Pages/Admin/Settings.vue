@@ -25,7 +25,7 @@ const form = useForm({
     content_pack_low_rating_max_price: props.settings.content_pack_low_rating_max_price ?? null,
     moderate_new_packs:        Boolean(props.settings.moderate_new_packs),
     moderate_existing_packs:   Boolean(props.settings.moderate_existing_packs),
-    platform_fee_percent:      props.settings.platform_fee_percent ?? 5,
+    platform_fee_percent:      props.settings.platform_fee_percent ?? 8,
     order_customer_service_fee_percent: props.settings.order_customer_service_fee_percent ?? 0,
     donation_min_amount:       props.settings.donation_min_amount ?? 1,
     donation_max_amount:       props.settings.donation_max_amount ?? 15000,

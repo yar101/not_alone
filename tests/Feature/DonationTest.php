@@ -24,6 +24,7 @@ beforeEach(function () {
     Notification::fake();
     Cache::flush();
 
+    config(['features.donations' => true]);
     PlatformSetting::set('platform_fee_percent', '10.0');
     PlatformSetting::set('donation_min_amount', '100');
     PlatformSetting::set('donation_max_amount', '15000');

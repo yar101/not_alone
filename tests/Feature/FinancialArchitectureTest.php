@@ -233,23 +233,23 @@ it('allows idols to withdraw funds with sufficient balance', function () {
         'sbp_bank_id' => '100000000004',
     ]);
     $walletService = app(WalletService::class);
-    $walletService->getOrCreateWallet($idol)->forceFill(['pink_balance' => 2000.00])->save();
+    $walletService->getOrCreateWallet($idol)->forceFill(['pink_balance' => 3000.00])->save();
 
-    $response = $this->actingAs($idol)->postJson(route('wallet.withdraw'), ['amount' => 1000]);
+    $response = $this->actingAs($idol)->postJson(route('wallet.withdraw'), ['amount' => 2300]);
     $response->assertOk();
     $response->assertJsonPath('success', true);
-    $response->assertJsonPath('pink_balance', 1000);
+    $response->assertJsonPath('pink_balance', 700);
 
     $wallet = $idol->wallet->fresh();
-    expect((float) $wallet->pink_balance)->toBe(1000.00);
+    expect((float) $wallet->pink_balance)->toBe(700.00);
 
     $tx = WalletTransaction::where('wallet_id', $wallet->id)
         ->where('type', WalletTransactionType::Withdrawal)
         ->first();
     expect($tx)->not->toBeNull();
-    expect((float) $tx->amount)->toBe(-1000.00);
+    expect((float) $tx->amount)->toBe(-2300.00);
     expect((float) $tx->metadata['fee_amount'])->toBe(0.0);
-    expect((float) $tx->metadata['payout_amount'])->toBe(1000.0);
+    expect((float) $tx->metadata['payout_amount'])->toBe(2300.0);
     expect($tx->status)->toBe(WalletTransactionStatus::Completed);
 });
 

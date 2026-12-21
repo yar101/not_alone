@@ -59,7 +59,7 @@ class DirectPaymentService
             : $this->walletService->roundFee($servicePrice, $feePercent));
 
         $idolFeeCovered = 0.00;
-        $platformFeePercent = (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 5.0));
+        $platformFeePercent = (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 8.0));
         if ($feeCoveredPlatform || $feeCoveredWithdrawal) {
             $coverage = $this->walletService->calculateFeeCoverage($servicePrice, $feeCoveredPlatform, $feeCoveredWithdrawal, $platformFeePercent);
             $idolFeeCovered = (float) bcsub((string) $coverage['amount_charged'], (string) $servicePrice, 2);
@@ -156,7 +156,7 @@ class DirectPaymentService
             throw new \DomainException('Один или несколько контент-паков уже приобретены.');
         }
 
-        $platformFeePercent = (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 5.0));
+        $platformFeePercent = (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 8.0));
         $totalNominal = '0.00';
         $totalCharged = '0.00';
         $totalFee = '0.00';
@@ -228,7 +228,7 @@ class DirectPaymentService
         $donationService = app(DonationService::class);
         $donationService->validateDonationRequest($donor, $idol, $amount);
 
-        $platformFeePercent = (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 5.0));
+        $platformFeePercent = (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 8.0));
         $coverage = $this->walletService->calculateFeeCoverage($amount, $feeCoveredByDonor, $feeCoveredWithdrawal, $platformFeePercent);
         $idolFeeCovered = (float) bcsub((string) $coverage['amount_charged'], (string) $amount, 2);
 

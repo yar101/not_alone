@@ -195,7 +195,7 @@ it('prevents double purchase of content packs and enforces transaction locking',
     expect(fn () => $directPaymentService->createContentPackIntent($buyer, collect([$pack])))
         ->toThrow(\DomainException::class, 'Один или несколько контент-паков уже приобретены.');
 
-    // Seller received net 95% (190.00) into pink_balance
-    expect((float) $seller->wallet->fresh()->pink_balance)->toBe(190.00);
+    // Seller received net 92% (184.00) into pink_balance
+    expect((float) $seller->wallet->fresh()->pink_balance)->toBe(184.00);
     expect(ContentPackPurchase::where('content_pack_id', $pack->id)->count())->toBe(1);
 });

@@ -90,6 +90,7 @@ class KudirAndRoundingTest extends TestCase
 
         $order->refresh();
         $this->assertEquals(OrderStatus::Completed, $order->status);
+        $order->update(['status' => OrderStatus::Closed, 'payout_released_at' => now()]);
 
         // Manually test a fractional order total 10.46 (where 12% = 1.2552 -> 1.26 HALF_UP vs 1.25 bcdiv)
         $order2 = Order::create([

@@ -237,6 +237,7 @@ class DirectPaymentIntentFlowTest extends TestCase
 
     public function test_donation_enforces_min_100_rubles_and_settles_via_webhook(): void
     {
+        config(['features.donations' => true]);
         PlatformSetting::set('platform_fee_percent', '5.0');
         PlatformSetting::set('donation_min_amount', '100');
 

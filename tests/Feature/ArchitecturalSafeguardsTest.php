@@ -92,6 +92,7 @@ test('refunding a completed order auto-hides its review and reverts review ratin
 });
 
 test('NPD status guard blocks paid orders, content packs, and donations with idol_npd_unavailable code', function () {
+    config(['features.donations' => true]);
     $customer = User::factory()->create();
     $idol = User::factory()->create([
         'is_idol' => true,

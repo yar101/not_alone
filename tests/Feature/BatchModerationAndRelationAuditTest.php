@@ -58,6 +58,9 @@ test('RegisteredUserController::store validates name min:2 and max:100', functio
         'email' => 'valid_r9_ok@example.com',
         'password' => 'password123',
         'password_confirmation' => 'password123',
+        'is_adult' => true,
+        'accept_terms' => true,
+        'accept_pd' => true,
     ]);
     $responseOk->assertSessionHasNoErrors();
     $this->assertDatabaseHas('users', ['email' => 'valid_r9_ok@example.com']);
