@@ -28,6 +28,8 @@ class User extends Authenticatable implements MustVerifyEmail
         'name',
         'gender',
         'birth_date',
+        'show_age',
+        'is_profile_public',
         'about',
         'voice_path',
         'avatar_path',
@@ -63,6 +65,10 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $hidden = [
         'password',
         'remember_token',
+        'birth_date',
+        'inn',
+        'payout_phone',
+        'sbp_bank_id',
     ];
 
     protected $appends = ['age', 'avatar_url'];
@@ -73,6 +79,8 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'birth_date' => 'date',
+            'show_age' => 'boolean',
+            'is_profile_public' => 'boolean',
             'profile_checklist_snoozed_until' => 'datetime',
             'is_idol' => 'boolean',
             'disallow_idol_messages' => 'boolean',
@@ -327,6 +335,8 @@ class User extends Authenticatable implements MustVerifyEmail
             'ban_reason' => null,
             'banned_by' => null,
             'gender' => null,
+            'show_age' => false,
+            'is_profile_public' => false,
             'pd_spread_notice' => null,
         ]);
 

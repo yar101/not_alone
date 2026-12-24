@@ -137,14 +137,45 @@ const TAB_ORDER = props.isIdol
         ? ["about", "posts", "services", "content", "reviews", "donations"]
         : ["about", "posts", "services", "content", "reviews"])
     : ["about"];
-const storedTab = sessionStorage.getItem(`profile_tab_${props.profileUser.id}`);
-const hashTab = window.location.hash.slice(1);
-const initialTab = TAB_ORDER.includes(hashTab)
-    ? hashTab
-    : TAB_ORDER.includes(storedTab)
-      ? storedTab
-      : "about";
-const tab = ref(initialTab);
+const tab = ref("about");
+
+onMounted(() => {
+    try {
+        const storedTab = sessionStorage.getItem(`profile_tab_${props.profileUser.id}`);
+        const hashTab = window.location.hash.slice(1);
+        const initialTab = TAB_ORDER.includes(hashTab)
+            ? hashTab
+            : TAB_ORDER.includes(storedTab)
+              ? storedTab
+              : "about";
+        tab.value = initialTab;
+    } catch {
+        tab.value = "about";
+    }
+});
+
+const pdRestrictedCategories = computed(() => {
+    const cats = props.pdSpreadNotice?.categories;
+    if (!cats || typeof cats !== "object") return [];
+    const labels = {
+        profile: "данные профиля",
+        activity: "описание, интересы, посты",
+        images: "изображения",
+        voice: "голосовое приветствие",
+    };
+    return Object.entries(labels)
+        .filter(([k]) => cats[k] === false)
+        .map(([, label]) => label);
+});
+
+const showPdSpreadNotice = computed(() => {
+    if (!props.isIdol || !props.pdSpreadNotice) return false;
+    return Boolean(
+        props.pdSpreadNotice.prohibit_transfer_to_third_parties ||
+        props.pdSpreadNotice.conditions ||
+        pdRestrictedCategories.value.length > 0
+    );
+});
 
 const serviceNav = reactive({
     inCategory: false,
@@ -1025,12 +1056,15 @@ onMounted(async () => {
     </SiteModal>
 
     <aside
-        v-if="isIdol && pdSpreadNotice && (pdSpreadNotice.prohibit_transfer_to_third_parties || pdSpreadNotice.conditions)"
+        v-if="showPdSpreadNotice"
         class="pd-spread-notice"
         aria-label="Условия распространения персональных данных"
         style="max-width: 1120px; margin: 0.75rem auto 1.5rem; padding: 0.6rem 0.9rem; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(10, 7, 20, 0.6); font-size: 0.76rem; line-height: 1.45; color: rgba(255, 255, 255, 0.68);"
     >
         <strong style="color: rgba(255, 255, 255, 0.88);">Условия распространения ПДн (ч. 10 ст. 10.1 № 152-ФЗ):</strong>
+        <span v-if="pdRestrictedCategories.length">
+            Ограничен показ категорий: {{ pdRestrictedCategories.join(', ') }}.
+        </span>
         <span v-if="pdSpreadNotice.prohibit_transfer_to_third_parties">
             Запрещена передача данных третьим лицам вне Платформы.
         </span>

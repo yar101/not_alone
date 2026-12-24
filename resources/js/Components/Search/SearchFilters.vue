@@ -247,8 +247,8 @@ function filteredInterests(cat) {
             <label class="filter-label">{{ __("search.filters.idol") }}</label>
             <div class="btn-group">
                 <button
-                    :class="['btn-toggle', { active: modelValue.is_idol === '' }]"
-                    @click="$emit('update:modelValue', { ...modelValue, is_idol: '' })"
+                    :class="['btn-toggle', { active: modelValue.is_idol === 'all' }]"
+                    @click="$emit('update:modelValue', { ...modelValue, is_idol: 'all' })"
                 >
                     {{ __("common.any") }}
                 </button>

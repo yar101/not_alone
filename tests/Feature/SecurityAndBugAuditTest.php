@@ -310,6 +310,7 @@ test('Idol ApplicationController cleans up old face photo from storage on reappl
 
     $response = $this->actingAs($user)->post(route('idol.apply.store'), [
         'face_photo' => $newFile,
+        'accept_pd_idol' => true,
     ]);
 
     $response->assertRedirect(route('idol.apply'));

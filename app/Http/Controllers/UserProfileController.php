@@ -38,8 +38,37 @@ class UserProfileController extends Controller
         private \App\Services\PriceLimitService $priceLimitService
     ) {}
 
-    public function show(User $user): Response
+    public function show(User $user): Response|\Illuminate\Http\RedirectResponse
     {
+        $authUser = auth()->user();
+        $isOwner = $authUser?->id === $user->id;
+        $isAdmin = auth('admin')->check();
+
+        // Обычные клиенты без согласия ст. 10.1 (is_profile_public = false) скрыты от гостей и посторонних
+        if (! $isOwner && ! $isAdmin && ! $user->is_idol && ! $user->is_profile_public) {
+            $hasSharedContext = false;
+            if ($authUser) {
+                $hasSharedContext = \App\Models\Order::where(function ($q) use ($authUser, $user) {
+                    $q->where('customer_id', $authUser->id)->where('idol_id', $user->id);
+                })->orWhere(function ($q) use ($authUser, $user) {
+                    $q->where('customer_id', $user->id)->where('idol_id', $authUser->id);
+                })->exists();
+            }
+
+            if (! $hasSharedContext) {
+                if (! $authUser) {
+                    return redirect()->route('users.catalog')->with('info', 'Профиль скрыт настройками приватности.');
+                }
+                abort(403, 'Профиль скрыт настройками приватности пользователя.');
+            }
+        }
+
+        $spreadNotice = $user->is_idol ? $user->pd_spread_notice : null;
+        $spreadCats = is_array($spreadNotice['categories'] ?? null) ? $spreadNotice['categories'] : [];
+        $allowActivity = $isOwner || $isAdmin || ! $user->is_idol || (($spreadCats['activity'] ?? true) !== false);
+        $allowImages = $isOwner || $isAdmin || ! $user->is_idol || (($spreadCats['images'] ?? true) !== false);
+        $allowVoice = $isOwner || $isAdmin || ! $user->is_idol || (($spreadCats['voice'] ?? true) !== false);
+
         $checklistSnoozed = false;
         if ($user->profile_checklist_snoozed_until !== null) {
             $checklistSnoozed = $user->profile_checklist_snoozed_until->isFuture();
@@ -50,21 +79,23 @@ class UserProfileController extends Controller
                 'id' => $user->id,
                 'name' => $user->name,
                 'gender' => $user->gender,
-                'age' => $user->age,
-                'birth_date' => $user->birth_date?->toDateString(),
-                'about' => $user->about,
-                'voice_url' => $user->voice_path ? Storage::url($user->voice_path) : null,
-                'avatar_url' => $user->avatar_url,
+                'age' => ($isOwner || $isAdmin || $user->show_age) ? $user->age : null,
+                'birth_date' => $isOwner ? $user->birth_date?->toDateString() : null,
+                'show_age' => $isOwner ? (bool) $user->show_age : false,
+                'is_profile_public' => $isOwner ? (bool) $user->is_profile_public : false,
+                'about' => $allowActivity ? $user->about : null,
+                'voice_url' => ($allowVoice && $user->voice_path) ? Storage::url($user->voice_path) : null,
+                'avatar_url' => $allowImages ? $user->avatar_url : null,
                 'timezone' => $user->timezone,
                 'checklist_snoozed' => $checklistSnoozed,
                 'is_banned' => $user->isActiveBanned(),
-                'active_frame' => $user->activeFrame,
+                'active_frame' => $allowImages ? $user->activeFrame : null,
                 'is_newbie' => cache()->remember("user_is_newbie_{$user->id}", 3600, fn () => \App\Models\Order::where('idol_id', $user->id)->whereIn('status', ['completed', 'closed'])->count() < 25
                 ),
             ],
-            'isOwner' => auth()->id() === $user->id,
+            'isOwner' => $isOwner,
             'isIdol' => (bool) $user->is_idol,
-            'pdSpreadNotice' => $user->is_idol ? $user->pd_spread_notice : null,
+            'pdSpreadNotice' => $spreadNotice,
             'completedOrdersCount' => $user->is_idol ? $user->ordersAsIdol()->whereIn('status', ['completed', 'closed'])->count() : 0,
             'purchasedOrdersCount' => ! $user->is_idol ? $user->ordersAsCustomer()->whereIn('status', ['completed', 'closed'])->count() : 0,
             'rating' => $user->rating,
@@ -79,12 +110,12 @@ class UserProfileController extends Controller
             'platformFeePercent' => (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 8.0)),
 
             // Deferred group "about" — traits, interests, languages + their catalogs
-            'traits' => Inertia::defer(fn () => $user->load('traits')->traits->map(fn ($t) => [
+            'traits' => Inertia::defer(fn () => $allowActivity ? $user->load('traits')->traits->map(fn ($t) => [
                 'id' => $t->id,
                 'name_ru' => $t->getTranslation('name', 'ru'),
                 'name_en' => $t->getTranslation('name', 'en', false) ?: null,
-            ]), 'about'),
-            'interests' => Inertia::defer(fn () => $user->load('interests.category')->interests->map(fn ($i) => [
+            ]) : collect(), 'about'),
+            'interests' => Inertia::defer(fn () => $allowActivity ? $user->load('interests.category')->interests->map(fn ($i) => [
                 'id' => $i->id,
                 'name_ru' => $i->getTranslation('name', 'ru'),
                 'name_en' => $i->getTranslation('name', 'en', false) ?: null,
@@ -93,7 +124,7 @@ class UserProfileController extends Controller
                     'name_ru' => $i->category->getTranslation('name', 'ru'),
                     'name_en' => $i->category->getTranslation('name', 'en', false) ?: null,
                 ] : null,
-            ]), 'about'),
+            ]) : collect(), 'about'),
             'languages' => Inertia::defer(fn () => $user->load('languages')->languages->pluck('language_code'), 'about'),
             'allTraits' => Inertia::defer(fn () => cache()->rememberForever('search_traits', fn () => PersonalityTrait::orderBy('sort_order')->get(['id', 'name'])->map(fn ($t) => [
                 'id' => $t->id,
@@ -325,14 +356,58 @@ class UserProfileController extends Controller
         return back();
     }
 
-    public function updateHeader(Request $request): RedirectResponse
+    public function updateHeader(Request $request, \App\Services\LegalAcceptanceService $legalService): RedirectResponse
     {
         $data = $request->validate([
             'gender' => ['nullable', 'in:male,female'],
             'birth_date' => ['nullable', 'date', 'before:'.now()->subYears(18)->toDateString()],
             'timezone' => ['nullable', 'string', 'max:60', 'timezone:all'],
+            'show_age' => ['sometimes', 'boolean'],
+            'is_profile_public' => ['sometimes', 'boolean'],
         ]);
-        $request->user()->update($data);
+
+        $user = $request->user();
+        $wasPublic = (bool) $user->is_profile_public;
+
+        $update = [
+            'gender' => $data['gender'] ?? $user->gender,
+            'birth_date' => array_key_exists('birth_date', $data) ? $data['birth_date'] : $user->birth_date,
+            'timezone' => array_key_exists('timezone', $data) ? $data['timezone'] : $user->timezone,
+        ];
+
+        if (array_key_exists('show_age', $data)) {
+            $update['show_age'] = (bool) $data['show_age'];
+        }
+
+        // Обычные клиенты управляют публичностью профиля через отдельное согласие ст. 10.1 № 152-ФЗ
+        if (! $user->is_idol && array_key_exists('is_profile_public', $data)) {
+            $nowPublic = (bool) $data['is_profile_public'];
+            $update['is_profile_public'] = $nowPublic;
+
+            if ($nowPublic && ! $wasPublic) {
+                $update['pd_spread_notice'] = [
+                    'categories' => [
+                        'profile' => true,
+                        'activity' => true,
+                        'images' => true,
+                        'voice' => true,
+                    ],
+                    'prohibit_transfer_to_third_parties' => false,
+                    'conditions' => null,
+                    'published_at' => now()->toIso8601String(),
+                ];
+                $legalService->recordAcceptance($user, 'consent_pd_spread', $request, null, [
+                    'context' => 'profile_header_toggle',
+                ]);
+            } elseif (! $nowPublic && $wasPublic) {
+                $update['pd_spread_notice'] = null;
+                $legalService->recordAcceptance($user, 'consent_pd_spread_revoked', $request, null, [
+                    'context' => 'profile_header_toggle',
+                ]);
+            }
+        }
+
+        $user->update($update);
 
         return back();
     }

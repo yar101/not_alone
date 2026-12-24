@@ -354,6 +354,7 @@ class IdolOnboardingController extends Controller
 
         // Публикуем только обезличенные условия и запреты (ч. 10 ст. 10.1 № 152-ФЗ) — без ФИО
         $user->forceFill([
+            'is_profile_public' => true,
             'pd_spread_notice' => [
                 'categories' => $categories,
                 'prohibit_transfer_to_third_parties' => $prohibitTransfer,
@@ -363,6 +364,30 @@ class IdolOnboardingController extends Controller
         ])->save();
 
         return back()->with('success', 'Агентская оферта и согласие на распространение ПДн подписаны ПЭП.');
+    }
+
+    /**
+     * Отозвать согласие на распространение ПДн (ч. 12–14 ст. 10.1 № 152-ФЗ — прекращение в срок до 3 р.д.).
+     */
+    public function revokeSpreadConsent(Request $request): RedirectResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        if (! $user->is_idol) {
+            abort(403, 'Доступно только айдолам.');
+        }
+
+        $this->legalService->recordAcceptance($user, 'consent_pd_spread_revoked', $request, null, [
+            'context' => 'idol_onboarding_revoke',
+        ]);
+
+        $user->forceFill([
+            'is_profile_public' => false,
+            'pd_spread_notice' => null,
+        ])->save();
+
+        return back()->with('success', 'Согласие на распространение ПДн отозвано. Профиль скрыт из публичного каталога.');
     }
 
     /**

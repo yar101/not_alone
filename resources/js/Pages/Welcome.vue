@@ -54,17 +54,11 @@ const handleLearnMoreClick = () => {
         />
     </Head>
     <LocaleLoader />
-    <!-- Фоновое изображение (Пикачу) с адаптивным позиционированием -->
-    <img
-        src="/pika.webp"
-        alt="pika"
-        class="fixed max-w-[800px] md:max-w-[1400px] left-1/2 -translate-x-1/3 max-[756px]:-translate-y-[20%] md:left-[20rem] md:translate-x-0 opacity-20 md:opacity-100 pointer-events-none z-0"
-    />
-
-    <!-- Адаптивное изображение звезды -->
+    <!-- Адаптивное декоративное изображение звезды -->
     <img
         src="/star.webp"
-        alt="star"
+        alt=""
+        aria-hidden="true"
         class="fixed w-[200px] sm:w-[350px] md:w-[500px] lg:w-[570px] rotate-[15deg] opacity-[30%] md:opacity-[50%] right-[2%] bottom-[5%] md:right-[5%] md:bottom-[8%] pointer-events-none select-none z-0"
     />
 
@@ -89,7 +83,7 @@ const handleLearnMoreClick = () => {
                 </button>
                 <button
                     class="learn-more-btn"
-                    @click="router.visit(route('users.search'))"
+                    @click="router.visit(route('users.catalog'))"
                 >
                     Смотреть каталог
                 </button>

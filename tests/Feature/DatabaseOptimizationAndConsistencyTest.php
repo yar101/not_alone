@@ -198,6 +198,6 @@ test('UserProfileController::show handles user interests with null category safe
     // Delete category forcefully via DB to simulate orphaned interest
     DB::table('interests')->where('id', $interest->id)->update(['category_id' => $category->id]);
 
-    $resp = $this->get(route('profile.show', $user));
+    $resp = $this->actingAs($user)->get(route('profile.show', $user));
     $resp->assertOk();
 });

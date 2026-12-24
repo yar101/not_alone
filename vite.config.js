@@ -63,7 +63,8 @@ export default defineConfig({
             manifest: {
                 name: 'Not Alone',
                 short_name: 'Not Alone',
-                description: 'Найди своего айдола',
+                lang: 'ru',
+                description: 'Платформа дружеского онлайн-общения и авторского цифрового контента (18+).',
                 theme_color: '#0e0e1a',
                 background_color: '#0e0e1a',
                 display: 'standalone',

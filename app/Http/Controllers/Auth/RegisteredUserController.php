@@ -39,6 +39,8 @@ class RegisteredUserController extends Controller
             'accept_terms' => ['accepted'],
             'accept_pd' => ['accepted'],
             'accept_marketing' => ['sometimes', 'boolean'],
+            'show_age' => ['sometimes', 'boolean'],
+            'is_profile_public' => ['sometimes', 'boolean'],
         ], [
             'name.min' => __('auth.name.min'),
             'name.max' => __('auth.name.max'),
@@ -49,13 +51,28 @@ class RegisteredUserController extends Controller
             'accept_pd.accepted' => 'Необходимо дать отдельное согласие на обработку персональных данных.',
         ]);
 
+        $isProfilePublic = $request->boolean('is_profile_public');
+
         $user = User::create([
             'name' => $request->name,
             'gender' => $request->gender,
             'birth_date' => $request->birth_date,
+            'show_age' => $request->boolean('show_age'),
+            'is_profile_public' => $isProfilePublic,
             'email' => $request->email,
             'locale' => app()->getLocale(),
             'password' => Hash::make($request->password),
+            'pd_spread_notice' => $isProfilePublic ? [
+                'categories' => [
+                    'profile' => true,
+                    'activity' => true,
+                    'images' => true,
+                    'voice' => true,
+                ],
+                'prohibit_transfer_to_third_parties' => false,
+                'conditions' => null,
+                'published_at' => now()->toIso8601String(),
+            ] : null,
         ]);
 
         $legalService->recordAcceptance($user, 'terms', $request, null, ['is_adult_confirmed' => true]);
@@ -65,6 +82,13 @@ class RegisteredUserController extends Controller
 
         if ($request->boolean('accept_marketing')) {
             $legalService->recordAcceptance($user, 'consent_marketing', $request);
+        }
+
+        if ($isProfilePublic) {
+            $legalService->recordAcceptance($user, 'consent_pd_spread', $request, null, [
+                'context' => 'registration_public_profile',
+                'show_age' => $request->boolean('show_age'),
+            ]);
         }
 
         event(new Registered($user));

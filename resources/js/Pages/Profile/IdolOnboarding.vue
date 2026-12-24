@@ -398,6 +398,26 @@ function submitLegalAcceptance() {
         },
     });
 }
+
+const revokeSpreadProcessing = ref(false);
+function revokeSpreadConsent() {
+    if (!window.confirm('Отозвать согласие на распространение ПДн (ст. 10.1 № 152-ФЗ)? Ваш профиль будет скрыт из публичного каталога.')) {
+        return;
+    }
+    revokeSpreadProcessing.value = true;
+    router.post(route('profile.idol_onboarding.legal.revoke_spread'), {}, {
+        preserveScroll: true,
+        onSuccess: () => {
+            showToast({
+                title: 'Согласие отозвано',
+                message: 'Профиль скрыт из публичного каталога.',
+            });
+        },
+        onFinish: () => {
+            revokeSpreadProcessing.value = false;
+        },
+    });
+}
 </script>
 
 <template>
@@ -803,6 +823,21 @@ function submitLegalAcceptance() {
                             </button>
                         </div>
                     </form>
+                    <div v-else class="ob-form" style="gap:0.75rem;">
+                        <p style="margin:0;font-size:0.84rem;line-height:1.5;color:rgba(255,255,255,0.75);">
+                            Документы подписаны. Вы вправе в любой момент отозвать согласие на распространение ПДн (ч. 12–14 ст. 10.1 № 152-ФЗ) — профиль будет немедленно скрыт из публичного каталога.
+                        </p>
+                        <div class="ob-actions">
+                            <button
+                                type="button"
+                                class="ob-btn ob-btn--secondary"
+                                :disabled="revokeSpreadProcessing"
+                                @click="revokeSpreadConsent"
+                            >
+                                {{ revokeSpreadProcessing ? 'Отзыв...' : 'Отозвать согласие на распространение ПДн' }}
+                            </button>
+                        </div>
+                    </div>
                 </section>
             </div>
         </div>

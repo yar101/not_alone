@@ -104,6 +104,24 @@ function startEditPrice() {
     showEditMenu.value = false;
 }
 function cancelEditPrice() { editingPrice.value = false; priceError.value = ''; }
+function clampPriceDraftInput(e) {
+    const raw = String(e.target.value ?? '').replace(/[^\d]/g, '');
+    if (raw === '') {
+        priceDraft.value = '';
+        if (e.target.value !== '') e.target.value = '';
+        return;
+    }
+    const maxVal = Number(props.contentPackPriceLimits?.max ?? 999999);
+    let num = parseInt(raw, 10);
+    if (Number.isFinite(maxVal) && maxVal > 0 && num > maxVal) {
+        num = maxVal;
+    }
+    const str = String(num);
+    priceDraft.value = str;
+    if (e.target.value !== str) {
+        e.target.value = str;
+    }
+}
 async function savePrice() {
     const val = parseInt(priceDraft.value, 10);
     if (!val || val === detailPack.value.price) { editingPrice.value = false; return; }
@@ -860,7 +878,8 @@ const ownerSortOptions = computed(() => [
                                     <input class="pcd-price-input" v-model="priceDraft" type="number"
                                         :min="contentPackPriceLimits?.min ?? 1"
                                         :max="contentPackPriceLimits?.max ?? 999999"
-                                        :disabled="priceUpdating" @keydown.enter="savePrice"
+                                        :disabled="priceUpdating" @input="clampPriceDraftInput"
+                                        @keydown.enter="savePrice"
                                         @keydown.esc="cancelEditPrice" autofocus />
                                     <span class="pcd-price-rub"><span class="font-semibold">₽</span></span>
                                     <button class="pcd-inline-btn pcd-inline-btn--save" :disabled="priceUpdating"

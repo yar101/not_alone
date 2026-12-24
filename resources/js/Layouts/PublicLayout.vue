@@ -20,11 +20,11 @@ defineProps({
         </div>
 
         <!-- Основная обертка с градиентным фоном -->
-        <div class="min-h-screen text-white overflow-x-hidden main-gradient relative z-10 flex flex-col">
-            <!-- Зафиксированная шапка (без перезагрузок) -->
+        <div class="min-h-screen text-white overflow-x-clip main-gradient relative z-10 flex flex-col">
+            <!-- Шапка в нормальном потоке (sticky) -->
             <SiteHeader :activePage="activePage" />
 
-            <!-- Мгновенная смена контента без анимационных лагов -->
+            <!-- Контент -->
             <div class="flex-1 flex flex-col relative w-full">
                 <slot />
             </div>

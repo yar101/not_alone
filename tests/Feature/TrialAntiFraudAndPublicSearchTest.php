@@ -20,7 +20,17 @@ class TrialAntiFraudAndPublicSearchTest extends TestCase
 
     private function createIdolWithServices(bool $withTrial = true, float $paidPrice = 500.0): array
     {
-        $idol = User::factory()->create(['is_idol' => true, 'email_verified_at' => now()]);
+        $idol = User::factory()->create([
+            'is_idol' => true,
+            'is_profile_public' => true,
+            'email_verified_at' => now(),
+            'pd_spread_notice' => [
+                'categories' => ['profile' => true, 'activity' => true, 'images' => true, 'voice' => true],
+                'prohibit_transfer_to_third_parties' => false,
+                'conditions' => null,
+                'published_at' => now()->toIso8601String(),
+            ],
+        ]);
         $cat = ServiceCategory::first() ?? ServiceCategory::create(['name' => ['ru' => 'Общение тест']]);
         $unit = ServiceTimeUnit::first() ?? ServiceTimeUnit::create(['name' => ['ru' => 'Час тест']]);
 
@@ -55,42 +65,117 @@ class TrialAntiFraudAndPublicSearchTest extends TestCase
     public function test_guest_can_access_public_search_payment_info_and_sitemap(): void
     {
         [$idol] = $this->createIdolWithServices(withTrial: true, paidPrice: 750.0);
-        $client = User::factory()->create(['is_idol' => false, 'email_verified_at' => now()]);
+        $publicClient = User::factory()->create([
+            'is_idol' => false,
+            'is_profile_public' => true,
+            'show_age' => false,
+            'birth_date' => '1995-05-15',
+            'email_verified_at' => now(),
+        ]);
+        $hiddenClient = User::factory()->create([
+            'is_idol' => false,
+            'is_profile_public' => false,
+            'email_verified_at' => now(),
+        ]);
 
-        Order::factory()->create(['customer_id' => $client->id, 'idol_id' => $idol->id, 'status' => OrderStatus::Completed]);
-        Order::factory()->create(['customer_id' => $client->id, 'idol_id' => $idol->id, 'status' => OrderStatus::Closed]);
-        Order::factory()->create(['customer_id' => $client->id, 'idol_id' => $idol->id, 'status' => OrderStatus::Cancelled]);
+        Order::factory()->create(['customer_id' => $publicClient->id, 'idol_id' => $idol->id, 'status' => OrderStatus::Completed]);
+        Order::factory()->create(['customer_id' => $publicClient->id, 'idol_id' => $idol->id, 'status' => OrderStatus::Closed]);
+        Order::factory()->create(['customer_id' => $publicClient->id, 'idol_id' => $idol->id, 'status' => OrderStatus::Cancelled]);
 
         $this->get('/payment-info')->assertOk();
+
+        // /search redirects 301 to /catalog
+        $this->get('/search')->assertRedirect('/catalog')->assertStatus(301);
+
+        $robots = $this->get('/robots.txt')->assertOk();
+        $this->assertStringContainsString('Sitemap: http', $robots->getContent());
+        $this->assertStringContainsString('/sitemap.xml', $robots->getContent());
+
         $sitemap = $this->get('/sitemap.xml')->assertOk();
         $sitemap->assertHeader('Content-Type', 'application/xml; charset=UTF-8');
-        $this->assertStringContainsString('/search', $sitemap->getContent());
+        $this->assertStringContainsString('/catalog', $sitemap->getContent());
         $this->assertStringContainsString('/payment-info', $sitemap->getContent());
 
-        $this->get('/search')
-            ->assertOk()
-            ->assertInertia(function ($page) use ($idol, $client) {
-                $users = $page->toArray()['props']['users']['data'];
-                $idolRow = collect($users)->firstWhere('id', $idol->id);
-                $clientRow = collect($users)->firstWhere('id', $client->id);
+        // Default /catalog shows only idols and sets SecurityHeaders, never leaks birth_date
+        $catalogResp = $this->get('/catalog')->assertOk();
+        $catalogResp->assertHeader('X-Content-Type-Options', 'nosniff');
+        $catalogResp->assertHeader('X-Frame-Options', 'SAMEORIGIN');
+        $catalogResp->assertInertia(function ($page) use ($idol, $publicClient, $hiddenClient) {
+            $users = $page->toArray()['props']['users']['data'];
+            $idolRow = collect($users)->firstWhere('id', $idol->id);
 
-                $this->assertNotNull($idolRow);
-                $this->assertSame(2, $idolRow['active_services_count']);
-                $this->assertSame(1, $idolRow['trial_services_count']);
-                $this->assertEquals(750.0, $idolRow['min_service_price']);
-                $this->assertSame(2, $idolRow['completed_orders_count']);
+            $this->assertNotNull($idolRow);
+            $this->assertArrayNotHasKey('birth_date', $idolRow);
+            $this->assertSame(2, $idolRow['active_services_count']);
+            $this->assertSame(1, $idolRow['trial_services_count']);
+            $this->assertEquals(750.0, $idolRow['min_service_price']);
+            $this->assertSame(2, $idolRow['completed_orders_count']);
+            $this->assertNull(collect($users)->firstWhere('id', $publicClient->id));
+            $this->assertNull(collect($users)->firstWhere('id', $hiddenClient->id));
+        });
+
+        // is_idol=all includes public clients (without birth_date and age when show_age=false), still excludes hidden clients
+        $this->get('/catalog?is_idol=all')
+            ->assertOk()
+            ->assertInertia(function ($page) use ($publicClient, $hiddenClient) {
+                $users = $page->toArray()['props']['users']['data'];
+                $clientRow = collect($users)->firstWhere('id', $publicClient->id);
 
                 $this->assertNotNull($clientRow);
+                $this->assertArrayNotHasKey('birth_date', $clientRow);
+                $this->assertNull($clientRow['age']);
                 $this->assertSame(2, $clientRow['purchased_orders_count']);
+                $this->assertNull(collect($users)->firstWhere('id', $hiddenClient->id));
+            });
+
+        // Age filter excludes users with show_age = false
+        $this->get('/catalog?is_idol=all&age_from=18&age_to=60')
+            ->assertOk()
+            ->assertInertia(function ($page) use ($publicClient) {
+                $users = $page->toArray()['props']['users']['data'];
+                $this->assertNull(collect($users)->firstWhere('id', $publicClient->id));
             });
 
         $this->get(route('profile.show', $idol))
             ->assertOk()
-            ->assertInertia(fn ($page) => $page->where('completedOrdersCount', 2));
+            ->assertInertia(fn ($page) => $page
+                ->where('completedOrdersCount', 2)
+                ->where('profileUser.birth_date', null));
 
-        $this->get(route('profile.show', $client))
+        $this->get(route('profile.show', $publicClient))
             ->assertOk()
-            ->assertInertia(fn ($page) => $page->where('purchasedOrdersCount', 2));
+            ->assertInertia(fn ($page) => $page
+                ->where('purchasedOrdersCount', 2)
+                ->where('profileUser.birth_date', null)
+                ->where('profileUser.age', null));
+
+        // Hidden client profile redirects guest to /catalog
+        $this->get(route('profile.show', $hiddenClient))
+            ->assertRedirect(route('users.catalog'));
+    }
+
+    public function test_idol_can_revoke_spread_consent_and_is_hidden_from_catalog(): void
+    {
+        [$idol] = $this->createIdolWithServices(withTrial: false, paidPrice: 500.0);
+
+        $this->actingAs($idol)
+            ->post(route('profile.idol_onboarding.legal.revoke_spread'))
+            ->assertRedirect();
+
+        $idol->refresh();
+        $this->assertFalse((bool) $idol->is_profile_public);
+        $this->assertNull($idol->pd_spread_notice);
+        $this->assertDatabaseHas('legal_acceptances', [
+            'user_id' => $idol->id,
+            'document_type' => 'consent_pd_spread_revoked',
+        ]);
+
+        $this->get('/catalog')
+            ->assertOk()
+            ->assertInertia(function ($page) use ($idol) {
+                $users = $page->toArray()['props']['users']['data'];
+                $this->assertNull(collect($users)->firstWhere('id', $idol->id));
+            });
     }
 
     public function test_trial_weekly_limit_blocks_fourth_trial_by_account_device_or_ip_and_releases_on_cancel(): void

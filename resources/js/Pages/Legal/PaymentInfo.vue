@@ -26,8 +26,12 @@ defineOptions({
             <h1 class="payinfo-title">Оплата, оказание услуг и возврат средств</h1>
 
             <div class="payinfo-logos">
-                <img src="/images/payments/sbp.svg" alt="СБП" width="110" height="40" />
-                <img src="/images/payments/mir.svg" alt="Мир" width="110" height="40" />
+                <span class="payment-pill">
+                    <img src="/images/payments/sbp.svg" alt="Система быстрых платежей (СБП)" class="payment-pill__img payment-pill__img--sbp" />
+                </span>
+                <span class="payment-pill">
+                    <img src="/images/payments/mir.svg" alt="Платёжная система Мир" class="payment-pill__img payment-pill__img--mir" />
+                </span>
             </div>
 
             <section class="payinfo-section">
@@ -80,7 +84,7 @@ defineOptions({
             </section>
 
             <div class="payinfo-links">
-                <Link href="/search" class="payinfo-link">Перейти в каталог</Link>
+                <Link href="/catalog" class="payinfo-link">Перейти в каталог</Link>
                 <Link href="/tariffs" class="payinfo-link">Тарифы и выплаты</Link>
                 <Link href="/terms" class="payinfo-link">Публичная оферта</Link>
                 <Link href="/contacts" class="payinfo-link">Контакты и реквизиты</Link>
@@ -133,14 +137,34 @@ defineOptions({
 
 .payinfo-logos {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.85rem;
     margin-bottom: 1.5rem;
 }
 
-.payinfo-logos img {
-    height: 34px;
+.payment-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #ffffff;
+    border-radius: 10px;
+    padding: 8px 14px;
+    height: 46px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+}
+
+.payment-pill__img {
+    display: block;
     width: auto;
+}
+
+.payment-pill__img--sbp {
+    height: 32px;
+}
+
+.payment-pill__img--mir {
+    height: 22px;
 }
 
 .payinfo-section {

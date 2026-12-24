@@ -1914,7 +1914,7 @@ function formatDate(iso) {
                                     </p>
                                     <a
                                         v-if="$page.props.is_idol"
-                                        :href="route('users.search')"
+                                        :href="route('users.catalog')"
                                         >{{ __("chat.find_users") }}</a
                                     >
                                 </div>

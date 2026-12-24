@@ -19,6 +19,25 @@ const effectiveLimits = computed(() => ({
     isLowRatingCapped: Boolean(props.priceLimits?.is_low_rating_capped),
     threshold: props.priceLimits?.threshold ?? 30,
 }));
+
+function clampPackPriceInput(e) {
+    const raw = String(e.target.value ?? '').replace(/[^\d]/g, '');
+    if (raw === '') {
+        form.price = '';
+        if (e.target.value !== '') e.target.value = '';
+        return;
+    }
+    const maxVal = Number(effectiveLimits.value.max);
+    let num = parseInt(raw, 10);
+    if (Number.isFinite(maxVal) && maxVal > 0 && num > maxVal) {
+        num = maxVal;
+    }
+    const str = String(num);
+    form.price = str;
+    if (e.target.value !== str) {
+        e.target.value = str;
+    }
+}
 const emit = defineEmits(['close', 'created']);
 
 const MAX_FILES         = 50;
@@ -219,6 +238,7 @@ async function submit() {
                     :min="effectiveLimits.min"
                     :max="effectiveLimits.max"
                     :placeholder="String(effectiveLimits.min)"
+                    @input="clampPackPriceInput"
                 />
                 <span v-if="errors.price" class="cpm-err">{{ errors.price }}</span>
                 <PriceLimitHint

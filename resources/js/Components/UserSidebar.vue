@@ -119,8 +119,8 @@ function ageLabel(n) { return `${n} ${transChoice('search.age.years', n)}`; }
                         {{ __('nav.profile') }}
                     </Link>
 
-                    <!-- Поиск -->
-                    <Link :href="route('users.search')" class="usb-item" @click="closeForNav">
+                    <!-- Каталог -->
+                    <Link :href="route('users.catalog')" class="usb-item" @click="closeForNav">
                         <div class="usb-item__icon search-user-icon">
                             <el-icon><UserFilled /></el-icon>
                             <div class="search-user-icon__badge">
@@ -130,7 +130,7 @@ function ageLabel(n) { return `${n} ${transChoice('search.age.years', n)}`; }
                                 </svg>
                             </div>
                         </div>
-                        {{ __('common.search') }}
+                        Каталог
                     </Link>
 
                     <!-- Галерея -->

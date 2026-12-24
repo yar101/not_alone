@@ -259,13 +259,14 @@ function setHistoryFilter(tabId) {
 const historyTabs = computed(() => {
     const tabs = [
         { id: 'all', label: 'Все' },
-        { id: 'deposit', label: 'Пополнения' },
         { id: 'orders', label: 'Заказы' },
-        { id: 'holds', label: 'Заморозки' },
         { id: 'packs', label: 'Контент' },
-        { id: 'donations', label: 'Донаты' },
     ];
+    if (page.props.features?.donations) {
+        tabs.push({ id: 'donations', label: 'Донаты' });
+    }
     if (props.isIdol) {
+        tabs.push({ id: 'holds', label: 'Заморозки' });
         tabs.push({ id: 'withdrawal', label: 'Вывод' });
     }
     return tabs;
@@ -538,20 +539,28 @@ function formatInteger(val) {
                         <div class="wallet-empty-icon">
                             <el-icon><Tickets /></el-icon>
                         </div>
-                        <h3 class="wallet-empty-title">Транзакции не найдены</h3>
+                        <h3 class="wallet-empty-title">Операции не найдены</h3>
                         <p class="wallet-empty-text">
-                            {{ activeHistoryTab === 'all' 
-                                ? 'В вашем кошельке пока нет завершённых операций.' 
+                            {{ activeHistoryTab === 'all'
+                                ? (isIdol ? 'В разделе «Финансы» пока нет завершённых операций.' : 'История платежей и возвратов пока пуста.')
                                 : 'В выбранной категории операций записей не обнаружено.' }}
                         </p>
                         <button
+                            v-if="isIdol"
                             type="button"
                             class="wallet-empty-btn"
                             @click="setView('overview')"
                         >
-                            <el-icon class="wallet-empty-btn__icon"><Plus /></el-icon>
-                            <span>Пополнить</span>
+                            <el-icon class="wallet-empty-btn__icon"><Wallet /></el-icon>
+                            <span>Перейти к счёту</span>
                         </button>
+                        <Link
+                            v-else
+                            :href="route('users.catalog')"
+                            class="wallet-empty-btn"
+                        >
+                            <span>Перейти в каталог</span>
+                        </Link>
                     </div>
 
                     <!-- Transaction Table / Ledger -->

@@ -355,7 +355,7 @@ test('Admin QuickSearchController handles null status gracefully', function () {
 test('UserSearchController filters traits and interests safely with invalid/non-numeric input', function () {
     $user = User::factory()->create();
 
-    $response = $this->actingAs($user)->get(route('users.search', [
+    $response = $this->actingAs($user)->get(route('users.catalog', [
         'traits' => ['abc', '-1', ''],
         'interests' => ['xyz', 'invalid'],
     ]));

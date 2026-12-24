@@ -117,7 +117,7 @@ class LegalAuditCommand extends Command
         }
         $allowedConsents = ['pd', 'pd-idol', 'pd-spread', 'marketing'];
 
-        $linkPattern = '/\]\((\/(?:terms|agent-offer|tariffs|pep-agreement|privacy|rules|contacts|settings|payment-info|search|consents\/[a-z-]+))\)/u';
+        $linkPattern = '/\]\((\/(?:terms|agent-offer|tariffs|pep-agreement|privacy|rules|contacts|settings|payment-info|search|catalog|consents\/[a-z-]+))\)/u';
         foreach (File::glob(base_path('docs/legal/public/*.md')) as $docPath) {
             $docText = File::get($docPath);
             $rel = basename($docPath);
@@ -135,16 +135,23 @@ class LegalAuditCommand extends Command
             }
         }
 
-        // 6. Проверка банковского комплаенса (СБП/Мир SVG, /payment-info, публичный /search, /sitemap.xml, отсутствие «анонимный чат»)
+        // 6. Проверка банковского комплаенса (СБП/Мир SVG, /payment-info, публичный /catalog, /sitemap.xml, отсутствие «анонимный чат» и pika.webp)
         foreach (['public/images/payments/sbp.svg', 'public/images/payments/mir.svg'] as $svgRel) {
             if (! File::exists(base_path($svgRel))) {
                 $errors[] = "Отсутствует локальный логотип платёжной системы: {$svgRel}";
             }
         }
-        foreach (['/payment-info', '/sitemap.xml', '/search'] as $reqPublicUri) {
+        foreach (['/payment-info', '/sitemap.xml', '/catalog', '/robots.txt'] as $reqPublicUri) {
             if (! isset($publicUris[$reqPublicUri])) {
                 $errors[] = "Маршрут {$reqPublicUri} отсутствует или закрыт авторизацией (требование банковского комплаенса)";
             }
+        }
+        if (File::exists(base_path('public/pika.webp'))) {
+            $errors[] = 'Обнаружен сторонний защищённый персонаж public/pika.webp (риск нарушения авторских прав)';
+        }
+        $welcomePath = base_path('resources/js/Pages/Welcome.vue');
+        if (File::exists($welcomePath) && str_contains(File::get($welcomePath), 'pika.webp')) {
+            $errors[] = 'В Welcome.vue осталась ссылка на pika.webp';
         }
         $footerPath = base_path('resources/js/Components/Site/SiteFooter.vue');
         if (File::exists($footerPath)) {
@@ -161,6 +168,29 @@ class LegalAuditCommand extends Command
                     $errors[] = "Обнаружена стоп-фраза для банковского комплаенса («анонимный чат») в {$rel}";
                 }
             }
+        }
+
+        // 7. Проверка защиты ПДн, чистоты UI от старого «кошелька», SSR-безопасности и SecurityHeaders
+        $userReflection = new \ReflectionClass(\App\Models\User::class);
+        $hiddenProp = $userReflection->getDefaultProperties()['hidden'] ?? [];
+        foreach (['birth_date', 'inn', 'payout_phone', 'sbp_bank_id'] as $sensitiveCol) {
+            if (! in_array($sensitiveCol, $hiddenProp, true)) {
+                $errors[] = "Поле {$sensitiveCol} отсутствует в User::\$hidden (риск утечки ПДн)";
+            }
+        }
+        if (! class_exists(\App\Http\Middleware\SecurityHeaders::class)) {
+            $errors[] = 'Отсутствует middleware App\\Http\\Middleware\\SecurityHeaders';
+        }
+        $walletVuePath = base_path('resources/js/Pages/Wallet/Index.vue');
+        if (File::exists($walletVuePath)) {
+            $walletContent = File::get($walletVuePath);
+            if (str_contains($walletContent, '<span>Пополнить</span>') || str_contains($walletContent, "id: 'deposit'")) {
+                $errors[] = 'В Wallet/Index.vue остались артефакты клиентского пополнения/кошелька';
+            }
+        }
+        $ruLangPath = base_path('lang/ru.json');
+        if (File::exists($ruLangPath) && str_contains(File::get($ruLangPath), '"Баланс кошелька"')) {
+            $errors[] = 'В lang/ru.json осталась строка «Баланс кошелька»';
         }
 
         // Вывод результата

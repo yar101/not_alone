@@ -553,6 +553,25 @@ const activePriceLimit = computed(() => {
     };
 });
 
+function clampServicePriceInput(e) {
+    const raw = String(e.target.value ?? '').replace(/[^\d]/g, '');
+    if (raw === '') {
+        form.price = '';
+        if (e.target.value !== '') e.target.value = '';
+        return;
+    }
+    const maxVal = Number(activePriceLimit.value.max ?? 999999);
+    let num = parseInt(raw, 10);
+    if (Number.isFinite(maxVal) && maxVal > 0 && num > maxVal) {
+        num = maxVal;
+    }
+    form.price = num;
+    const str = String(num);
+    if (e.target.value !== str) {
+        e.target.value = str;
+    }
+}
+
 // ── #1 Price preview ─────────────────────────────────────────
 const pricePreview = computed(() => {
     if (!form.price || !form.time_unit_id) return null;
@@ -1882,6 +1901,7 @@ watch(selectedCategory, (cat) => {
                                             type="number"
                                             :min="activePriceLimit.min"
                                             :max="activePriceLimit.max ?? 999999"
+                                            @input="clampServicePriceInput"
                                             class="sf-input"
                                             :class="{
                                                 'sf-input--err':

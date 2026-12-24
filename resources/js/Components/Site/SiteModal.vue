@@ -65,6 +65,9 @@ defineExpose({
 watch(
     () => props.show,
     async () => {
+        if (typeof document === "undefined") {
+            return;
+        }
         if (props.show) {
             document.body.style.overflow = "hidden";
             showSlot.value = true;

@@ -7,6 +7,7 @@ use App\Models\PersonalityTrait;
 use App\Models\ServiceCategory;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -14,7 +15,10 @@ class UserSearchController extends Controller
 {
     public function index(Request $request): Response
     {
-        $query = User::query()->where('is_banned', false);
+        // Только незабаненные пользователи с явным согласием на публичное распространение ПДн (ст. 10.1 № 152-ФЗ)
+        $query = User::query()
+            ->where('is_banned', false)
+            ->where('is_profile_public', true);
 
         // Текстовые фильтры
         if ($v = $request->name) {
@@ -26,17 +30,23 @@ class UserSearchController extends Controller
             $query->where('gender', $v);
         }
 
-        // Возраст (через birth_date)
-        if ($request->filled('age_from')) {
-            $query->whereDate('birth_date', '<=', now()->subYears((int) $request->age_from));
-        }
-        if ($request->filled('age_to')) {
-            $query->whereDate('birth_date', '>=', now()->subYears((int) $request->age_to + 1)->addDay());
+        // Возраст (только для пользователей с включённым show_age = true, чтобы скрывшие возраст не вычислялись фильтром)
+        if ($request->filled('age_from') || $request->filled('age_to')) {
+            $query->where('show_age', true);
+            if ($request->filled('age_from')) {
+                $query->whereDate('birth_date', '<=', now()->subYears((int) $request->age_from));
+            }
+            if ($request->filled('age_to')) {
+                $query->whereDate('birth_date', '>=', now()->subYears((int) $request->age_to + 1)->addDay());
+            }
         }
 
-        // Айдол
-        if ($request->filled('is_idol') && $request->is_idol !== '') {
-            $query->where('is_idol', (bool) (int) $request->is_idol);
+        // Айдол (по умолчанию при первом заходе — '1' / «Да»; 'all' — все публичные; '0' — только клиенты)
+        $isIdolFilter = $request->has('is_idol') ? (string) $request->input('is_idol') : '1';
+        if ($isIdolFilter === '1') {
+            $query->where('is_idol', true);
+        } elseif ($isIdolFilter === '0') {
+            $query->where('is_idol', false);
         }
 
         // Рейтинг
@@ -82,13 +92,15 @@ class UserSearchController extends Controller
             );
         }
 
-        // Сортировка
-        $sortBy = in_array($request->sort_by, ['rating', 'created_at']) ? $request->sort_by : 'rating';
+        // Сортировка (строго детерминированная, без рекомендательных алгоритмов по ст. 10.2-2 № 149-ФЗ)
+        $sortBy = in_array($request->sort_by, ['rating', 'created_at'], true) ? $request->sort_by : 'rating';
         $sortDir = $request->sort_dir === 'asc' ? 'asc' : 'desc';
         $query->orderBy($sortBy, $sortDir)->orderBy('id', $sortDir);
 
-        $users = $query
-            ->select(['id', 'name', 'avatar_path', 'active_frame_id', 'gender', 'birth_date', 'is_idol', 'rating', 'about', 'timezone', 'created_at'])
+        $totalCount = (clone $query)->count();
+
+        $paginator = $query
+            ->select(['id', 'name', 'avatar_path', 'active_frame_id', 'gender', 'birth_date', 'show_age', 'is_idol', 'rating', 'about', 'timezone', 'pd_spread_notice', 'created_at'])
             ->with('activeFrame')
             ->withCount([
                 'ordersAsIdol as completed_orders_count' => fn ($q) => $q->whereIn('status', ['completed', 'closed']),
@@ -103,18 +115,55 @@ class UserSearchController extends Controller
                     ->where('is_trial', false)
                     ->where('price', '>', 0),
             ], 'price')
-            ->cursorPaginate(20)
+            ->cursorPaginate(21)
             ->withQueryString();
 
-        $users->getCollection()->transform(function ($user) {
-            $user->is_newbie = $user->completed_orders_count < 25;
-            $user->min_service_price = $user->min_service_price !== null ? (float) $user->min_service_price : null;
+        // Безопасная проекция без birth_date и с учётом категорий согласия ст. 10.1 № 152-ФЗ
+        $paginator->setCollection(
+            $paginator->getCollection()->map(function (User $user): array {
+                $spreadCats = is_array($user->pd_spread_notice['categories'] ?? null)
+                    ? $user->pd_spread_notice['categories']
+                    : [];
+                $allowImages = ! $user->is_idol || (($spreadCats['images'] ?? true) !== false);
+                $allowActivity = ! $user->is_idol || (($spreadCats['activity'] ?? true) !== false);
 
-            return $user;
-        });
+                return [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'avatar_url' => $allowImages ? $user->avatar_url : null,
+                    'active_frame_url' => $allowImages ? $user->activeFrame?->image_url : null,
+                    'active_frame' => ($allowImages && $user->activeFrame) ? [
+                        'id' => $user->activeFrame->id,
+                        'image_url' => $user->activeFrame->image_url,
+                    ] : null,
+                    'gender' => $user->gender,
+                    'age' => $user->show_age ? $user->age : null,
+                    'is_idol' => (bool) $user->is_idol,
+                    'rating' => $user->rating !== null ? (float) $user->rating : null,
+                    'about' => ($allowActivity && $user->about) ? Str::limit(trim(strip_tags($user->about)), 140) : null,
+                    'timezone' => $user->timezone,
+                    'is_newbie' => (int) $user->completed_orders_count < 25,
+                    'active_services_count' => (int) $user->active_services_count,
+                    'trial_services_count' => (int) $user->trial_services_count,
+                    'completed_orders_count' => (int) $user->completed_orders_count,
+                    'purchased_orders_count' => (int) $user->purchased_orders_count,
+                    'min_service_price' => $user->min_service_price !== null ? (float) $user->min_service_price : null,
+                ];
+            })
+        );
+
+        $filters = array_merge(
+            $request->only([
+                'name', 'gender', 'age_from', 'age_to',
+                'rating_from', 'rating_to', 'traits', 'interests', 'languages',
+                'timezone', 'service_categories', 'sort_by', 'sort_dir',
+            ]),
+            ['is_idol' => $isIdolFilter]
+        );
 
         return Inertia::render('Search/Index', [
-            'users' => $users,
+            'users' => Inertia::scroll(fn () => $paginator),
+            'totalCount' => $totalCount,
             'traits' => cache()->rememberForever('search_traits', fn () => PersonalityTrait::orderBy('sort_order')->get(['id', 'name'])->map(fn ($t) => [
                 'id' => $t->id, 'name_ru' => $t->getTranslation('name', 'ru'), 'name_en' => $t->getTranslation('name', 'en', false) ?: null,
             ])),
@@ -130,11 +179,7 @@ class UserSearchController extends Controller
             'serviceCategories' => cache()->rememberForever('search_service_categories', fn () => ServiceCategory::where('is_active', true)->orderBy('sort_order')->get(['id', 'name'])->map(fn ($c) => [
                 'id' => $c->id, 'name_ru' => $c->getTranslation('name', 'ru'), 'name_en' => $c->getTranslation('name', 'en', false) ?: null,
             ])),
-            'filters' => $request->only([
-                'name', 'gender', 'age_from', 'age_to', 'is_idol',
-                'rating_from', 'rating_to', 'traits', 'interests', 'languages',
-                'timezone', 'service_categories', 'sort_by', 'sort_dir',
-            ]),
+            'filters' => $filters,
         ]);
     }
 }

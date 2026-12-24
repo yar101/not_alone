@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from "vue";
-import { router, usePage, Link } from "@inertiajs/vue3";
+import { router, usePage, InfiniteScroll } from "@inertiajs/vue3";
 import AppLayout from "@/Layouts/AppLayout.vue";
 import PublicLayout from "@/Layouts/PublicLayout.vue";
 import { Head } from "@inertiajs/vue3";
@@ -31,6 +31,7 @@ function localName(item) {
 
 const props = defineProps({
     users: Object,
+    totalCount: { type: Number, default: null },
     traits: Array,
     interestCategories: Array,
     serviceCategories: Array,
@@ -72,7 +73,7 @@ const f = ref({
     gender: props.filters.gender ?? "",
     age_from: props.filters.age_from ?? "",
     age_to: props.filters.age_to ?? "",
-    is_idol: props.filters.is_idol ?? "",
+    is_idol: props.filters.is_idol ?? "1",
     rating_from: props.filters.rating_from ?? "",
     rating_to: props.filters.rating_to ?? "",
     traits: props.filters.traits
@@ -99,7 +100,7 @@ watch(
         f.value.gender = val.gender ?? "";
         f.value.age_from = val.age_from ?? "";
         f.value.age_to = val.age_to ?? "";
-        f.value.is_idol = val.is_idol ?? "";
+        f.value.is_idol = val.is_idol ?? "1";
         f.value.rating_from = val.rating_from ?? "";
         f.value.rating_to = val.rating_to ?? "";
         f.value.traits = val.traits ? [].concat(val.traits).map(Number) : [];
@@ -148,6 +149,7 @@ const isDirty = computed(() =>
 const hasNonDefaultFilters = computed(() =>
     DIRTY_KEYS.some((k) => {
         const val = f.value[k];
+        if (k === "is_idol") return val !== "1";
         if (Array.isArray(val)) return val.length > 0;
         return val !== "" && val !== null && val !== undefined;
     }),
@@ -158,13 +160,18 @@ const showFooter = computed(() => isDirty.value || hasNonDefaultFilters.value);
 function apply() {
     const params = {};
     Object.entries(f.value).forEach(([k, v]) => {
+        if (k === "is_idol") {
+            if (v !== "1") params[k] = v;
+            return;
+        }
         if (v !== "" && v !== null && !(Array.isArray(v) && v.length === 0)) {
             params[k] = v;
         }
     });
-    router.get(route("users.search"), params, {
+    router.get(route("users.catalog"), params, {
         preserveState: true,
         replace: true,
+        reset: ["users"],
         onStart: () => {
             loading.value = true;
             startTime = Date.now();
@@ -194,7 +201,7 @@ function resetFilters() {
         gender: "",
         age_from: "",
         age_to: "",
-        is_idol: "",
+        is_idol: "1",
         rating_from: "",
         rating_to: "",
         traits: [],
@@ -207,11 +214,12 @@ function resetFilters() {
     };
     appliedFilters.value = JSON.parse(JSON.stringify(f.value));
     router.get(
-        route("users.search"),
+        route("users.catalog"),
         {},
-        { 
-            preserveState: false, 
+        {
+            preserveState: false,
             replace: true,
+            reset: ["users"],
             onStart: () => {
                 loading.value = true;
                 startTime = Date.now();
@@ -296,12 +304,12 @@ const activeChips = computed(() => {
             }),
             key: "age",
         });
-    if (f.value.is_idol !== "")
+    if (f.value.is_idol !== "1")
         chips.push({
             label: __("search.active.idol", {
                 value:
-                    f.value.is_idol === "1"
-                        ? __("common.yes")
+                    f.value.is_idol === "all"
+                        ? __("common.any")
                         : __("common.no"),
             }),
             key: "is_idol",
@@ -357,7 +365,7 @@ function resetChip(chip) {
     else if (chip.key === "age") {
         f.value.age_from = "";
         f.value.age_to = "";
-    } else if (chip.key === "is_idol") f.value.is_idol = "";
+    } else if (chip.key === "is_idol") f.value.is_idol = "1";
     else if (chip.key === "rating") {
         f.value.rating_from = "";
         f.value.rating_to = "";
@@ -417,10 +425,10 @@ function genderLabel(g) {
 
 <template>
     <Head>
-        <title>{{ __('search.title') }}</title>
+        <title>Каталог</title>
         <meta name="description" content="Каталог исполнителей и собеседников (18+) на платформе Not Alone: фильтры по интересам, категориям услуг и ценам в рублях (₽)." />
     </Head>
-    <component :is="activeLayout" v-bind="isGuest ? { activePage: 'search' } : {}">
+    <component :is="activeLayout" v-bind="isGuest ? { activePage: 'catalog' } : {}">
         <div class="search-page">
             <!-- Results -->
             <div class="search-results">
@@ -451,10 +459,10 @@ function genderLabel(g) {
                     </div>
                     <div class="sort-bar-right">
                         <div class="found-count">
-                            <template v-if="users.total !== undefined">
-                                {{ __("search.found", { count: users.total }) }}
+                            <template v-if="totalCount !== null">
+                                {{ __("search.found", { count: totalCount }) }}
                             </template>
-                            <template v-else-if="users.data">
+                            <template v-else-if="users?.data">
                                 Показано: {{ users.data.length }}
                             </template>
                         </div>
@@ -473,7 +481,7 @@ function genderLabel(g) {
                     </div>
                 </div>
 
-                <!-- Cards -->
+                <!-- Cards (единый скролл страницы + нативный Inertia v3 InfiniteScroll) -->
                 <div class="results-body">
                     <Transition name="results-fade" mode="out-in">
                         <div v-if="loading" key="loader" class="results-loading">
@@ -484,76 +492,43 @@ function genderLabel(g) {
                             </div>
                         </div>
 
-                        <div v-else-if="users.data.length > 0" key="grid" class="user-grid">
-                            <UserCard
-                                v-for="user in users.data"
-                                :key="user.id"
-                                :user="user"
-                                :show-newbie-badge="false"
-                            />
+                        <div v-else-if="users?.data?.length > 0" key="grid">
+                            <InfiniteScroll
+                                data="users"
+                                manual
+                                preserve-url
+                                items-element=".user-grid"
+                            >
+                                <div class="user-grid">
+                                    <UserCard
+                                        v-for="user in users.data"
+                                        :key="user.id"
+                                        :user="user"
+                                        :wide="true"
+                                        :show-newbie-badge="false"
+                                    />
+                                </div>
+
+                                <template #next="{ fetch, loading: loadingMore, hasMore }">
+                                    <div v-if="hasMore" class="load-more-wrap">
+                                        <button
+                                            type="button"
+                                            class="load-more-btn"
+                                            :disabled="loadingMore"
+                                            @click="fetch"
+                                        >
+                                            <span v-if="loadingMore">Загружаем…</span>
+                                            <span v-else>Показать ещё</span>
+                                        </button>
+                                    </div>
+                                </template>
+                            </InfiniteScroll>
                         </div>
 
                         <div v-else key="empty" class="no-results">
                             <p>{{ __("search.empty") }}</p>
                         </div>
                     </Transition>
-                </div>
-
-                <!-- Pagination -->
-                <div v-if="users.prev_page_url || users.next_page_url || users.last_page > 1" class="pagination">
-                    <!-- Prev -->
-                    <Link
-                        v-if="users.prev_page_url || users.links?.[0]?.url"
-                        :href="users.prev_page_url || users.links[0].url"
-                        class="page-btn"
-                        preserve-scroll
-                    >
-                        <el-icon><ArrowLeft /></el-icon>
-                        <span v-if="users.prev_page_url || users.next_page_url" style="margin-left: 0.35rem">Назад</span>
-                    </Link>
-                    <span v-else class="page-btn page-btn--disabled">
-                        <el-icon><ArrowLeft /></el-icon>
-                        <span v-if="users.prev_page_url || users.next_page_url" style="margin-left: 0.35rem">Назад</span>
-                    </span>
-
-                    <!-- Page numbers -->
-                    <template v-if="visiblePageLinks.length" v-for="(link, i) in visiblePageLinks" :key="i">
-                        <span v-if="link.isEllipsis" class="page-ellipsis"
-                            >…</span
-                        >
-                        <Link
-                            v-else-if="link.url && !link.active"
-                            :href="link.url"
-                            class="page-btn"
-                            >{{ link.label }}</Link
-                        >
-                        <span
-                            v-else
-                            :class="[
-                                'page-btn',
-                                {
-                                    'page-btn--active': link.active,
-                                    'page-btn--disabled': !link.url,
-                                },
-                            ]"
-                            >{{ link.label }}</span
-                        >
-                    </template>
-
-                    <!-- Next -->
-                    <Link
-                        v-if="users.next_page_url || users.links?.[users.links?.length - 1]?.url"
-                        :href="users.next_page_url || users.links[users.links.length - 1].url"
-                        class="page-btn"
-                        preserve-scroll
-                    >
-                        <span v-if="users.prev_page_url || users.next_page_url" style="margin-right: 0.35rem">Вперед</span>
-                        <el-icon><ArrowRight /></el-icon>
-                    </Link>
-                    <span v-else class="page-btn page-btn--disabled">
-                        <span v-if="users.prev_page_url || users.next_page_url" style="margin-right: 0.35rem">Вперед</span>
-                        <el-icon><ArrowRight /></el-icon>
-                    </span>
                 </div>
             </div>
 
@@ -678,31 +653,32 @@ function genderLabel(g) {
 </template>
 
 <style scoped>
-/* ── Page layout ─────────────────────────────────────────── */
+/* ── Page layout (единый глобальный скролл + sticky-фильтры справа) ─── */
 .search-page {
+    max-width: 1680px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 1.25rem 1.5rem 2.5rem;
     display: flex;
-    gap: 0;
-    height: calc(100vh - 60px);
-    overflow: hidden;
+    gap: 1.5rem;
     align-items: flex-start;
 }
 
 /* ── Sidebar ─────────────────────────────────────────────── */
 .search-sidebar {
-    width: 25%;
-    max-width: 300px;
-    min-width: 220px;
+    width: 300px;
     flex-shrink: 0;
-    margin: 1.5rem;
+    position: sticky;
+    top: calc(84px + var(--impersonate-banner-height, 0px));
+    max-height: calc(100vh - 84px - 3.75rem - var(--impersonate-banner-height, 0px));
     display: flex;
     flex-direction: column;
-    height: calc(100vh - 60px - 3rem);
     border-radius: 16px;
-    background: rgba(20, 15, 25, 0.4);
+    background: rgba(20, 15, 25, 0.48);
     backdrop-filter: blur(24px);
     -webkit-backdrop-filter: blur(24px);
     border: 1px solid rgba(255, 255, 255, 0.08);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 4px 20px rgba(0,0,0,0.2);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 20px rgba(0, 0, 0, 0.2);
     overflow: hidden;
 }
 
@@ -850,22 +826,60 @@ function genderLabel(g) {
 .search-results {
     flex: 1;
     min-width: 0;
-    height: 100%;
-    overflow: hidden;
-    padding: 0.5rem;
     display: flex;
     flex-direction: column;
-    gap: 1.25rem;
+    gap: 1rem;
 }
 
 .results-body {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
     display: flex;
     flex-direction: column;
-    justify-content: start;
     position: relative;
+}
+
+.load-more-wrap {
+    display: flex;
+    justify-content: center;
+    padding: 1.75rem 0 0.5rem;
+}
+
+.load-more-btn {
+    min-width: 220px;
+    padding: 0.72rem 1.8rem;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 178, 239, 0.36);
+    background: rgba(255, 178, 239, 0.12);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    color: #ffb2ef;
+    font-family: inherit;
+    font-size: 0.94rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+}
+
+.load-more-btn:hover:not(:disabled) {
+    background: rgba(255, 178, 239, 0.22);
+    border-color: rgba(255, 178, 239, 0.6);
+    color: #fff;
+    transform: translateY(-1px);
+}
+
+.load-more-btn:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.results-loading-more {
+    display: flex;
+    justify-content: center;
+    padding: 1.5rem 0 0.5rem;
+}
+
+.glass-loader--sm {
+    padding: 0.75rem 1.5rem;
 }
 
 /* ── Loading state ── */
@@ -979,42 +993,11 @@ function genderLabel(g) {
     color: rgba(255, 255, 255, 0.35);
 }
 
-/* ── User grid ───────────────────────────────────────────── */
-/* Сайдбар ~540px, учитываем оставшееся пространство */
+/* ── User grid (1 широкая карточка на целый ряд) ────────── */
 .user-grid {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    gap: 1rem;
-    padding: 0.75rem;
-}
-
-/* ~1600px и меньше */
-@media (max-width: 1600px) {
-    .user-grid {
-        grid-template-columns: repeat(5, 1fr);
-    }
-}
-
-/* ~1200px и меньше */
-@media (max-width: 1200px) {
-    .user-grid {
-        grid-template-columns: repeat(4, 1fr);
-    }
-}
-
-/* ~900px и меньше */
-@media (max-width: 900px) {
-    .user-grid {
-        grid-template-columns: repeat(3, 1fr);
-    }
-}
-
-/* ~600px и меньше */
-@media (max-width: 600px) {
-    .user-grid {
-        grid-template-columns: repeat(2, 1fr);
-        gap: 0.75rem;
-    }
+    grid-template-columns: 1fr;
+    gap: 1.1rem;
 }
 
 /* ── No results ──────────────────────────────────────────── */

@@ -4,6 +4,7 @@ import { useForm, router } from '@inertiajs/vue3';
 import { Edit, Setting, MoreFilled, Picture, Location } from '@element-plus/icons-vue';
 import SiteModal from '@/Components/Site/SiteModal.vue';
 import AppSelect from '@/Components/AppSelect.vue';
+import AppCheckbox from '@/Components/AppCheckbox.vue';
 import AvatarUploader from '@/Components/AvatarUploader.vue';
 import IdolBadge from '@/Components/IdolBadge.vue';
 import { useTranslations } from '@/composables/useTranslations';
@@ -64,6 +65,8 @@ const form = useForm({
     gender: props.user.gender ?? '',
     birth_date: props.user.birth_date ?? '',
     timezone: props.user.timezone ?? '',
+    show_age: Boolean(props.user.show_age),
+    is_profile_public: Boolean(props.user.is_profile_public),
 });
 
 const TIMEZONES = [
@@ -268,6 +271,25 @@ function deleteAvatar() {
                         </button>
                     </label>
                     <AppSelect v-model="form.timezone" :options="timezoneOptions" :placeholder="__('profile.header.tz_ph')" />
+                </div>
+
+                <div class="edit-field edit-field--checks">
+                    <label class="edit-check-row">
+                        <AppCheckbox
+                            :checked="form.show_age"
+                            @update:checked="(val) => (form.show_age = val)"
+                        />
+                        <span>Показывать возраст в профиле и каталоге</span>
+                    </label>
+                    <label v-if="!isIdol" class="edit-check-row">
+                        <AppCheckbox
+                            :checked="form.is_profile_public"
+                            @update:checked="(val) => (form.is_profile_public = val)"
+                        />
+                        <span>
+                            Публичный профиль (<a href="/consents/pd-spread" target="_blank" style="color:#ffb2ef;text-decoration:underline;">согласие на распространение ПДн</a>, ст. 10.1 № 152-ФЗ)
+                        </span>
+                    </label>
                 </div>
 
                 <div v-if="user.avatar_url" class="edit-field">
@@ -588,6 +610,24 @@ function deleteAvatar() {
     flex-direction: column;
     gap: 0.4rem;
     margin-bottom: 1rem;
+}
+
+.edit-field--checks {
+    gap: 0.65rem;
+}
+
+.edit-check-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    font-size: 0.85rem;
+    line-height: 1.4;
+    color: rgba(255, 255, 255, 0.84);
+    cursor: pointer;
+}
+
+.edit-check-row :deep(.app-checkbox) {
+    margin-top: 0.14rem;
 }
 
 .edit-label {

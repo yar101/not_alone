@@ -1,7 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 32" role="img" aria-label="Мир">
-  <rect x="0.75" y="0.75" width="86.5" height="30.5" rx="7.25" fill="#141122" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.5"/>
-  <path d="M13 22V10h5l3.5 7.5L25 10h5v12h-4.2v-6.5L22.6 22h-2.2l-3.2-6.5V22H13z" fill="#4DB45E"/>
-  <path d="M35 22V10h4.2v6.6L44.6 10H49v12h-4.2v-6.6L39.4 22H35z" fill="#4DB45E"/>
-  <path d="M54 22V10h8.2c3.2 0 5.3 1.7 5.3 4.3 0 2.6-2.1 4.4-5.3 4.4h-4V22H54zm4.2-6.6h3.4c1.1 0 1.8-.5 1.8-1.3 0-.8-.7-1.2-1.8-1.2h-3.4v2.5z" fill="#4DB45E"/>
-  <path d="M58 10h9.5c2 0 3.7 1.3 4.1 3.2H61.5C59.4 13.2 58 11.8 58 10z" fill="#00AEEF"/>
-</svg>
+<svg viewBox="0 0 400 120" xmlns="http://www.w3.org/2000/svg"><linearGradient id="a" x1="370" x2="290" gradientUnits="userSpaceOnUse"><stop stop-color="#1F5CD7"/><stop stop-color="#02AEFF" offset="1"/></linearGradient><path d="m31 13h33c3 0 12-1 16 13 3 9 7 23 13 44h2c6-22 11-37 13-44 4-14 14-13 18-13h31v96h-32v-57h-2l-17 57h-24l-17-57h-3v57h-31m139-96h32v57h3l21-47c4-9 13-10 13-10h30v96h-32v-57h-2l-21 47c-4 9-14 10-14 10h-30m142-29v29h-30v-50h98c-4 12-18 21-34 21" fill="#0f754e"/><path d="m382 53c4-18-8-40-34-40h-68c2 21 20 40 39 40" fill="url(#a)"/></svg>

@@ -54,7 +54,7 @@ Route::get('/sitemap.xml', function () {
     $paths = [
         '/',
         '/about',
-        '/search',
+        '/catalog',
         '/contacts',
         '/payment-info',
         '/terms',
@@ -73,7 +73,29 @@ Route::get('/sitemap.xml', function () {
 
     return response($xml, 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
 })->name('sitemap');
-Route::get('/search', [UserSearchController::class, 'index'])->name('users.search');
+Route::get('/robots.txt', function () {
+    $sitemapUrl = url('/sitemap.xml');
+    $txt = implode("\n", [
+        'User-agent: *',
+        'Disallow: /admin',
+        'Disallow: /settings',
+        'Disallow: /wallet',
+        'Disallow: /orders',
+        'Disallow: /conversations',
+        'Disallow: /notifications',
+        'Disallow: /profile/idol-onboarding',
+        'Disallow: /marketing/unsubscribe',
+        'Disallow: /stub-payments',
+        'Allow: /',
+        '',
+        "Sitemap: {$sitemapUrl}",
+        '',
+    ]);
+
+    return response($txt, 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
+})->name('robots');
+Route::get('/catalog', [UserSearchController::class, 'index'])->name('users.catalog');
+Route::redirect('/search', '/catalog', 301)->name('users.search');
 Route::get('/consents/{consent}', [LegalController::class, 'consent'])->name('legal.consents');
 Route::get('/marketing/unsubscribe/{user}', [\App\Http\Controllers\MarketingUnsubscribeController::class, 'confirm'])
     ->middleware('signed')
@@ -162,6 +184,7 @@ Route::middleware(['auth', 'not_banned'])->group(function () {
         Route::post('/profile/idol-onboarding/sync', [IdolOnboardingController::class, 'syncTaxStatus'])->name('profile.idol_onboarding.sync');
         Route::post('/profile/idol-onboarding/legal/send-otp', [IdolOnboardingController::class, 'sendLegalOtp'])->middleware('throttle:5,1')->name('profile.idol_onboarding.legal.send_otp');
         Route::post('/profile/idol-onboarding/legal/accept', [IdolOnboardingController::class, 'acceptLegalDocuments'])->middleware('throttle:10,1')->name('profile.idol_onboarding.legal.accept');
+        Route::post('/profile/idol-onboarding/legal/revoke-spread', [IdolOnboardingController::class, 'revokeSpreadConsent'])->middleware('throttle:10,1')->name('profile.idol_onboarding.legal.revoke_spread');
 
         // Services management
         Route::get('/profile/services/for-offer', [ServiceController::class, 'forOffer'])->name('profile.services.for-offer');

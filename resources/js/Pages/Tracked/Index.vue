@@ -52,7 +52,7 @@ const filteredIdols = computed(() => {
             <div v-else class="empty-state">
                 <el-icon class="empty-icon"><Star /></el-icon>
                 <p class="empty-text">Вы пока никого не отслеживаете</p>
-                <Link :href="route('users.search')" class="find-btn">
+                <Link :href="route('users.catalog')" class="find-btn">
                     Найти айдолов
                 </Link>
             </div>

@@ -212,8 +212,9 @@ function closeOnOutside(e) {
     }
 }
 
+const donationsEnabled = computed(() => Boolean(page.props.features?.donations));
 const STORAGE_KEY = 'notif_active_filters';
-const defaultFilters = ['service', 'order', 'donation'];
+const defaultFilters = donationsEnabled.value ? ['service', 'order', 'donation'] : ['service', 'order'];
 const activeFilters = ref([...defaultFilters]);
 
 const showSettings = ref(false);
@@ -787,7 +788,7 @@ defineExpose({ toggleDropdown });
                                 <input type="checkbox" :checked="activeFilters.includes('follow')" @change="toggleFilter('follow')" style="display:none;">
                                 {{ __('notification.tab.follows') }}
                             </label>
-                            <label class="compact-filter" :class="{ 'compact-filter--active': activeFilters.includes('donation') }">
+                            <label v-if="donationsEnabled" class="compact-filter" :class="{ 'compact-filter--active': activeFilters.includes('donation') }">
                                 <input type="checkbox" :checked="activeFilters.includes('donation')" @change="toggleFilter('donation')" style="display:none;">
                                 {{ __('notification.tab.donations') }}
                             </label>
@@ -934,7 +935,7 @@ defineExpose({ toggleDropdown });
                                 <input type="checkbox" :checked="activeFilters.includes('follow')" @change="toggleFilter('follow')" style="display:none;">
                                 {{ __('notification.tab.follows') }}
                             </label>
-                            <label class="compact-filter" :class="{ 'compact-filter--active': activeFilters.includes('donation') }">
+                            <label v-if="donationsEnabled" class="compact-filter" :class="{ 'compact-filter--active': activeFilters.includes('donation') }">
                                 <input type="checkbox" :checked="activeFilters.includes('donation')" @change="toggleFilter('donation')" style="display:none;">
                                 {{ __('notification.tab.donations') }}
                             </label>

@@ -78,6 +78,8 @@ const registerForm = useForm({
     accept_terms: false,
     accept_pd: false,
     accept_marketing: false,
+    show_age: false,
+    is_profile_public: false,
 });
 
 // ── Birth date selects ─────────────────────────────────────
@@ -769,7 +771,7 @@ function submitRegister() {
                                 </Transition>
                             </div>
 
-                            <div class="auth-remember" style="margin-bottom: 1rem;">
+                            <div class="auth-remember" style="margin-bottom: 0.65rem;">
                                 <label class="auth-remember-label">
                                     <input
                                         v-model="registerForm.accept_marketing"
@@ -783,6 +785,42 @@ function submitRegister() {
                                     </span>
                                     <span class="auth-remember-text">
                                         Согласен(на) получать <a href="/consents/marketing" target="_blank" class="auth-switch-link">рекламные рассылки</a> (необязательно)
+                                    </span>
+                                </label>
+                            </div>
+
+                            <div class="auth-remember" style="margin-bottom: 0.65rem;">
+                                <label class="auth-remember-label">
+                                    <input
+                                        v-model="registerForm.show_age"
+                                        type="checkbox"
+                                        class="auth-checkbox-native"
+                                    />
+                                    <span class="auth-checkbox-box">
+                                        <svg class="auth-checkbox-check" viewBox="0 0 10 8" fill="none">
+                                            <path d="M1 4L3.5 6.5L9 1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                                        </svg>
+                                    </span>
+                                    <span class="auth-remember-text">
+                                        Показывать мой возраст в профиле и каталоге (необязательно)
+                                    </span>
+                                </label>
+                            </div>
+
+                            <div class="auth-remember" style="margin-bottom: 1rem;">
+                                <label class="auth-remember-label">
+                                    <input
+                                        v-model="registerForm.is_profile_public"
+                                        type="checkbox"
+                                        class="auth-checkbox-native"
+                                    />
+                                    <span class="auth-checkbox-box">
+                                        <svg class="auth-checkbox-check" viewBox="0 0 10 8" fill="none">
+                                            <path d="M1 4L3.5 6.5L9 1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                                        </svg>
+                                    </span>
+                                    <span class="auth-remember-text">
+                                        Сделать профиль публичным — отдельное <a href="/consents/pd-spread" target="_blank" class="auth-switch-link">согласие на распространение ПДн</a> (необязательно)
                                     </span>
                                 </label>
                             </div>
