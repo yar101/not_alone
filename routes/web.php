@@ -47,6 +47,33 @@ Route::get('/tariffs', [LegalController::class, 'show'])->defaults('type', 'tari
 Route::get('/pep-agreement', [LegalController::class, 'show'])->defaults('type', 'pep_agreement')->name('legal.pep');
 Route::get('/privacy', [LegalController::class, 'show'])->defaults('type', 'privacy')->name('legal.privacy');
 Route::get('/rules', [LegalController::class, 'show'])->defaults('type', 'rules')->name('legal.rules');
+Route::get('/payment-info', function () {
+    return Inertia::render('Legal/PaymentInfo');
+})->name('legal.payment-info');
+Route::get('/sitemap.xml', function () {
+    $paths = [
+        '/',
+        '/about',
+        '/search',
+        '/contacts',
+        '/payment-info',
+        '/terms',
+        '/agent-offer',
+        '/tariffs',
+        '/pep-agreement',
+        '/privacy',
+        '/rules',
+        '/consents/pd',
+        '/consents/pd-idol',
+        '/consents/pd-spread',
+        '/consents/marketing',
+    ];
+    $urls = collect($paths)->map(fn (string $p) => '  <url><loc>'.htmlspecialchars(url($p), ENT_XML1).'</loc></url>')->implode("\n");
+    $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n{$urls}\n</urlset>\n";
+
+    return response($xml, 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
+})->name('sitemap');
+Route::get('/search', [UserSearchController::class, 'index'])->name('users.search');
 Route::get('/consents/{consent}', [LegalController::class, 'consent'])->name('legal.consents');
 Route::get('/marketing/unsubscribe/{user}', [\App\Http\Controllers\MarketingUnsubscribeController::class, 'confirm'])
     ->middleware('signed')
@@ -107,8 +134,7 @@ Route::middleware(['auth', 'not_banned'])->group(function () {
         Route::post('/profile/trait-suggestions', [UserProfileController::class, 'storeTraitSuggestion'])->middleware('throttle:10,1')->name('profile.trait-suggestions.store');
         Route::post('/profile/interest-suggestions', [UserProfileController::class, 'storeInterestSuggestion'])->middleware('throttle:10,1')->name('profile.interest-suggestions.store');
 
-        // User search & following
-        Route::get('/search', [UserSearchController::class, 'index'])->name('users.search');
+        // Following
         Route::get('/tracked', [FollowController::class, 'index'])->name('tracked.index');
         Route::post('/users/{user}/follow', [FollowController::class, 'toggle'])->name('users.follow');
         Route::middleware('feature:donations')->group(function () {

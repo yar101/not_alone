@@ -19,6 +19,8 @@ const props = defineProps({
     isFollowing: { type: Boolean, default: false },
     rating: { default: null },
     followersCount: { type: Number, default: 0 },
+    completedOrdersCount: { type: Number, default: 0 },
+    purchasedOrdersCount: { type: Number, default: 0 },
     canReport: { type: Boolean, default: false },
 });
 
@@ -197,13 +199,19 @@ function deleteAvatar() {
                 :style="hasNameOverflow ? { '--name-offset': nameScrollOffset } : {}">
                 <h1 ref="nameRef" class="header-name">{{ user.name }}</h1>
             </div>
-            <div v-if="isIdol || user.gender || user.age" class="header-meta">
+            <div class="header-meta">
                 <IdolBadge v-if="isIdol" :gender="user.gender" />
                 <span v-if="user.gender" class="meta-badge" :class="'meta-badge--' + user.gender"><i :class="user.gender === 'female' ? 'fa-solid fa-venus' : 'fa-solid fa-mars'"></i></span>
                 <span v-if="user.age" class="meta-badge meta-badge--age">{{ ageLabel(user.age) }}</span>
                 <span v-if="isIdol" class="meta-badge meta-badge--followers">
                     <i class="fa-solid fa-users"></i>
                     {{ followersCount }}
+                </span>
+                <span v-if="isIdol" class="meta-badge meta-badge--orders-idol" title="Выполнено заказов">
+                    {{ completedOrdersCount }} выполн.
+                </span>
+                <span v-else class="meta-badge meta-badge--orders-client" title="Куплено заказов">
+                    {{ purchasedOrdersCount }} куплено
                 </span>
             </div>
         </div>
@@ -860,5 +868,17 @@ function deleteAvatar() {
 }
 .btn-auto-detect:hover {
     background: rgba(255, 178, 239, 0.2);
+}
+
+.meta-badge--orders-idol {
+    border-color: rgba(255, 178, 239, 0.35);
+    background: rgba(255, 178, 239, 0.1);
+    color: #ffd6f6;
+}
+
+.meta-badge--orders-client {
+    border-color: rgba(100, 210, 255, 0.38);
+    background: rgba(100, 210, 255, 0.12);
+    color: #9be2ff;
 }
 </style>

@@ -1,9 +1,13 @@
 <script setup>
-import { ref, onMounted } from "vue";
+import { ref, onMounted, onUnmounted } from "vue";
 import { Link } from "@inertiajs/vue3";
 
 const STORAGE_KEY = "na_cookie_consent_v1";
 const visible = ref(false);
+
+function reopen() {
+    visible.value = true;
+}
 
 onMounted(() => {
     try {
@@ -11,6 +15,11 @@ onMounted(() => {
     } catch {
         visible.value = false;
     }
+    window.addEventListener("na:open-cookie-banner", reopen);
+});
+
+onUnmounted(() => {
+    window.removeEventListener("na:open-cookie-banner", reopen);
 });
 
 function choose(value) {

@@ -26,6 +26,30 @@ function calcAge(birthDate) {
     const diff = Date.now() - new Date(birthDate).getTime();
     return Math.floor(diff / (1000 * 60 * 60 * 24 * 365.25));
 }
+
+function pluralRu(n, one, few, many) {
+    const abs = Math.abs(Number(n) || 0) % 100;
+    const rem = abs % 10;
+    if (abs > 10 && abs < 20) return many;
+    if (rem > 1 && rem < 5) return few;
+    if (rem === 1) return one;
+    return many;
+}
+
+const formatRub = (val) => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 }).format(Math.round(Number(val)));
+
+const hasIdolStats = computed(() =>
+    props.user.is_idol && (
+        props.user.active_services_count != null
+        || props.user.min_service_price != null
+        || props.user.trial_services_count > 0
+        || props.user.completed_orders_count != null
+    )
+);
+
+const hasClientStats = computed(() =>
+    !props.user.is_idol && props.user.purchased_orders_count != null
+);
 </script>
 
 <template>
@@ -62,6 +86,27 @@ function calcAge(birthDate) {
                         )
                     }}</span
                 >
+            </div>
+
+            <div v-if="hasIdolStats" class="card-badges card-stats">
+                <span v-if="user.active_services_count != null" class="card-badge card-badge--idol-stat">
+                    {{ user.active_services_count }} {{ pluralRu(user.active_services_count, 'услуга', 'услуги', 'услуг') }}
+                </span>
+                <span v-if="user.min_service_price != null" class="card-badge card-badge--price">
+                    от {{ formatRub(user.min_service_price) }} ₽
+                </span>
+                <span v-if="user.trial_services_count > 0" class="card-badge card-badge--trial">
+                    Пробная 0 ₽
+                </span>
+                <span v-if="user.completed_orders_count != null" class="card-badge card-badge--idol-orders">
+                    {{ user.completed_orders_count }} выполн.
+                </span>
+            </div>
+
+            <div v-else-if="hasClientStats" class="card-badges card-stats">
+                <span class="card-badge card-badge--client-orders">
+                    {{ user.purchased_orders_count }} {{ pluralRu(user.purchased_orders_count, 'заказ', 'заказа', 'заказов') }}
+                </span>
             </div>
         </div>
     </Link>
@@ -198,5 +243,35 @@ function calcAge(birthDate) {
 
 .card-badge--age {
     background: rgba(255, 255, 255, 0.02);
+}
+
+.card-stats {
+    margin-top: 0.1rem;
+}
+
+.card-badge--idol-stat,
+.card-badge--idol-orders {
+    border-color: rgba(255, 178, 239, 0.28);
+    background: rgba(255, 178, 239, 0.07);
+    color: rgba(255, 210, 245, 0.92);
+}
+
+.card-badge--price {
+    border-color: rgba(255, 178, 239, 0.42);
+    background: rgba(255, 178, 239, 0.14);
+    color: #fff;
+    font-weight: 600;
+}
+
+.card-badge--trial {
+    border-color: rgba(74, 222, 128, 0.35);
+    background: rgba(74, 222, 128, 0.1);
+    color: #86efac;
+}
+
+.card-badge--client-orders {
+    border-color: rgba(100, 210, 255, 0.35);
+    background: rgba(100, 210, 255, 0.1);
+    color: #9be2ff;
 }
 </style>

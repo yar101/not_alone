@@ -25,6 +25,7 @@ class PlatformSettingSeeder extends Seeder
             'payout_requisites_hold_hours' => '24',
             'payout_first_freeze_hours' => '72',
             'tax_id_cooldown_days' => '365',
+            'trial_weekly_limit' => '3',
             'weekly_payouts_auto_enabled' => '0',
             'donation_min_amount' => '100',
             'donation_max_amount' => '15000',

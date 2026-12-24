@@ -90,14 +90,25 @@ class UserSearchController extends Controller
         $users = $query
             ->select(['id', 'name', 'avatar_path', 'active_frame_id', 'gender', 'birth_date', 'is_idol', 'rating', 'about', 'timezone', 'created_at'])
             ->with('activeFrame')
-            ->withCount(['ordersAsIdol as completed_orders_count' => function ($q) {
-                $q->where('status', 'completed');
-            }])
+            ->withCount([
+                'ordersAsIdol as completed_orders_count' => fn ($q) => $q->whereIn('status', ['completed', 'closed']),
+                'ordersAsCustomer as purchased_orders_count' => fn ($q) => $q->whereIn('status', ['completed', 'closed']),
+                'services as active_services_count' => fn ($q) => $q->where('status', 'approved')->where('is_active', true),
+                'services as trial_services_count' => fn ($q) => $q->where('status', 'approved')->where('is_active', true)->where('is_trial', true),
+            ])
+            ->withMin([
+                'services as min_service_price' => fn ($q) => $q
+                    ->where('status', 'approved')
+                    ->where('is_active', true)
+                    ->where('is_trial', false)
+                    ->where('price', '>', 0),
+            ], 'price')
             ->cursorPaginate(20)
             ->withQueryString();
 
         $users->getCollection()->transform(function ($user) {
             $user->is_newbie = $user->completed_orders_count < 25;
+            $user->min_service_price = $user->min_service_price !== null ? (float) $user->min_service_price : null;
 
             return $user;
         });

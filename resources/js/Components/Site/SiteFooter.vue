@@ -2,6 +2,8 @@
 import { Link } from "@inertiajs/vue3";
 
 const links = [
+    { label: "Каталог", href: "/search" },
+    { label: "Оплата и возврат", href: "/payment-info" },
     { label: "Оферта и ПС", href: "/terms" },
     { label: "Агентский договор", href: "/agent-offer" },
     { label: "Тарифы и выплаты", href: "/tariffs" },
@@ -10,6 +12,12 @@ const links = [
     { label: "Правила площадки", href: "/rules" },
     { label: "Контакты", href: "/contacts" },
 ];
+
+function openCookieSettings() {
+    if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("na:open-cookie-banner"));
+    }
+}
 </script>
 
 <template>
@@ -24,12 +32,32 @@ const links = [
                 >
                     {{ item.label }}
                 </Link>
+                <button
+                    type="button"
+                    class="site-footer__link site-footer__btn"
+                    @click="openCookieSettings"
+                >
+                    Настройки cookie
+                </button>
+            </div>
+
+            <div class="site-footer__payments">
+                <div class="site-footer__logos">
+                    <img src="/images/payments/sbp.svg" alt="СБП" width="88" height="32" class="site-footer__pay-logo" />
+                    <img src="/images/payments/mir.svg" alt="Мир" width="88" height="32" class="site-footer__pay-logo" />
+                </div>
+                <span class="site-footer__security">
+                    Оплата в рублях (₽). Безопасность платежей: TLS, 3-D Secure / Mir Accept, PCI DSS.
+                </span>
             </div>
 
             <div class="site-footer__meta">
                 <span class="site-footer__age" aria-label="Возрастное ограничение 18 плюс">18+</span>
                 <span>
                     ИП [[TODO_LEGAL: ФИО_ИП]] · ИНН [[TODO_LEGAL: ИНН_ИП]] · ОГРНИП [[TODO_LEGAL: ОГРНИП]]
+                </span>
+                <span>
+                    Тел.: [[TODO_LEGAL: ТЕЛЕФОН_ПОДДЕРЖКИ]]
                 </span>
                 <span>
                     Адрес для претензий: [[TODO_LEGAL: ПОЧТОВЫЙ_АДРЕС_ДЛЯ_ПРЕТЕНЗИЙ]]
@@ -78,6 +106,38 @@ const links = [
 
 .site-footer__link:hover {
     color: #ffb2ef;
+}
+
+.site-footer__btn {
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.site-footer__payments {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem 1rem;
+}
+
+.site-footer__logos {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.site-footer__pay-logo {
+    display: block;
+    height: 26px;
+    width: auto;
+}
+
+.site-footer__security {
+    font-size: 0.74rem;
+    color: rgba(255, 255, 255, 0.52);
 }
 
 .site-footer__meta {

@@ -46,7 +46,13 @@ const handleLearnMoreClick = () => {
 </script>
 
 <template>
-    <Head title="Главная" />
+    <Head>
+        <title>Главная</title>
+        <meta
+            name="description"
+            content="Not Alone (18+) — платформа дружеского онлайн-общения, совместного досуга и авторского цифрового контента. Оплата в рублях (₽) через СБП и карты «Мир»."
+        />
+    </Head>
     <LocaleLoader />
     <!-- Фоновое изображение (Пикачу) с адаптивным позиционированием -->
     <img
@@ -74,14 +80,24 @@ const handleLearnMoreClick = () => {
             </div>
 
             <!-- Кнопка "Узнать подробнее" -->
-            <div class="mt-3 md:mt-4">
+            <div class="mt-3 md:mt-4 flex flex-col sm:flex-row gap-3 items-center justify-center">
                 <button
                     class="learn-more-btn"
                     @click="handleLearnMoreClick"
                 >
                     {{ __("welcome.learn_more") }}
                 </button>
+                <button
+                    class="learn-more-btn"
+                    @click="router.visit(route('users.search'))"
+                >
+                    Смотреть каталог
+                </button>
             </div>
+
+            <p class="mt-5 text-center text-xs sm:text-sm text-white/70 max-w-xl px-4">
+                18+ · Дружеское онлайн-общение и авторский цифровой контент · Оплата в ₽ через СБП и карты «Мир»
+            </p>
 
             <AuthModal
                 :show="showAuthModal"

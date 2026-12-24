@@ -59,12 +59,14 @@ class UserProfileController extends Controller
                 'checklist_snoozed' => $checklistSnoozed,
                 'is_banned' => $user->isActiveBanned(),
                 'active_frame' => $user->activeFrame,
-                'is_newbie' => cache()->remember("user_is_newbie_{$user->id}", 3600, fn () => \App\Models\Order::where('idol_id', $user->id)->where('status', 'completed')->count() < 25
+                'is_newbie' => cache()->remember("user_is_newbie_{$user->id}", 3600, fn () => \App\Models\Order::where('idol_id', $user->id)->whereIn('status', ['completed', 'closed'])->count() < 25
                 ),
             ],
             'isOwner' => auth()->id() === $user->id,
             'isIdol' => (bool) $user->is_idol,
             'pdSpreadNotice' => $user->is_idol ? $user->pd_spread_notice : null,
+            'completedOrdersCount' => $user->is_idol ? $user->ordersAsIdol()->whereIn('status', ['completed', 'closed'])->count() : 0,
+            'purchasedOrdersCount' => ! $user->is_idol ? $user->ordersAsCustomer()->whereIn('status', ['completed', 'closed'])->count() : 0,
             'rating' => $user->rating,
             'isFollowing' => auth()->check() ? auth()->user()->isFollowing($user->id) : false,
             'isBlockedByIdol' => auth()->check()

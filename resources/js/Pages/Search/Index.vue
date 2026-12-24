@@ -2,6 +2,7 @@
 import { ref, computed, watch, onMounted, onUnmounted } from "vue";
 import { router, usePage, Link } from "@inertiajs/vue3";
 import AppLayout from "@/Layouts/AppLayout.vue";
+import PublicLayout from "@/Layouts/PublicLayout.vue";
 import { Head } from "@inertiajs/vue3";
 import IdolBadge from "@/Components/IdolBadge.vue";
 import UserCardAvatar from "@/Components/UserCardAvatar.vue";
@@ -18,6 +19,9 @@ import {
 import { useTranslations } from "@/composables/useTranslations";
 
 const { __, transChoice, locale } = useTranslations();
+const page = usePage();
+const isGuest = computed(() => !page.props.auth?.user);
+const activeLayout = computed(() => (isGuest.value ? PublicLayout : AppLayout));
 
 function localName(item) {
     return locale.value?.current === "en" && item?.name_en
@@ -412,8 +416,11 @@ function genderLabel(g) {
 </script>
 
 <template>
-    <Head :title="__('search.title')" />
-    <AppLayout>
+    <Head>
+        <title>{{ __('search.title') }}</title>
+        <meta name="description" content="Каталог исполнителей и собеседников (18+) на платформе Not Alone: фильтры по интересам, категориям услуг и ценам в рублях (₽)." />
+    </Head>
+    <component :is="activeLayout" v-bind="isGuest ? { activePage: 'search' } : {}">
         <div class="search-page">
             <!-- Results -->
             <div class="search-results">
@@ -585,7 +592,7 @@ function genderLabel(g) {
                 </Transition>
             </aside>
         </div>
-    </AppLayout>
+    </component>
 
     <!-- Mobile filters modal -->
     <SiteModal

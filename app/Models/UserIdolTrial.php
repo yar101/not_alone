@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class UserIdolTrial extends Model
 {
-    protected $fillable = ['user_id', 'idol_id', 'order_id'];
+    protected $fillable = ['user_id', 'idol_id', 'order_id', 'ip_address', 'device_token_hash'];
 
     public function user(): BelongsTo
     {

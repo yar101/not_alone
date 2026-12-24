@@ -1,2 +1,13 @@
 User-agent: *
-Disallow:
+Disallow: /admin
+Disallow: /settings
+Disallow: /wallet
+Disallow: /orders
+Disallow: /conversations
+Disallow: /notifications
+Disallow: /profile/idol-onboarding
+Disallow: /marketing/unsubscribe
+Disallow: /stub-payments
+Allow: /
+
+Sitemap: /sitemap.xml

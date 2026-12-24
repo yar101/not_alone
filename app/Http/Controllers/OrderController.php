@@ -39,7 +39,13 @@ class OrderController extends Controller
         $idol = User::findOrFail($request->integer('idol_id'));
 
         try {
-            [$order, $conversation] = $this->service->createOrder($user, $idol, $request->services);
+            [$order, $conversation] = $this->service->createOrder(
+                $user,
+                $idol,
+                $request->services,
+                $request->ip(),
+                \App\Http\Middleware\EnsureDeviceToken::hashFromRequest($request)
+            );
         } catch (\App\Exceptions\IdolTaxStatusException $e) {
             return response()->json([
                 'error' => $e->getMessage(),

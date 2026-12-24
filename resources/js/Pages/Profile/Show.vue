@@ -45,6 +45,8 @@ const props = defineProps({
     isIdol: { type: Boolean, default: false },
     rating: { default: null },
     followersCount: { type: Number, default: 0 },
+    completedOrdersCount: { type: Number, default: 0 },
+    purchasedOrdersCount: { type: Number, default: 0 },
     // Deferred props — no type constraint; Inertia passes null until resolved
     traits: { default: null },
     interests: { default: null },
@@ -408,7 +410,13 @@ onMounted(async () => {
 </script>
 
 <template>
-    <Head :title="profileUser.name + ' — профиль'" />
+    <Head>
+        <title>{{ profileUser.name + ' — профиль' }}</title>
+        <meta
+            name="description"
+            :content="`Профиль ${profileUser.name} на платформе дружеского онлайн-общения Not Alone (18+).`"
+        />
+    </Head>
 
     <div class="profile-page">
         <div class="profile-container">
@@ -459,6 +467,8 @@ onMounted(async () => {
                         :is-following="isFollowing"
                         :rating="rating"
                         :followers-count="followersCount"
+                        :completed-orders-count="completedOrdersCount"
+                        :purchased-orders-count="purchasedOrdersCount"
                         :can-report="!isOwner && !!page.props.auth?.user"
                         @report="openReportModal"
                     />

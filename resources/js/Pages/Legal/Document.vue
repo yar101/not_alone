@@ -19,7 +19,10 @@ defineProps({
 </script>
 
 <template>
-    <Head :title="document.title" />
+    <Head>
+        <title>{{ document.title }}</title>
+        <meta name="description" :content="`${document.title} — официальный документ платформы Not Alone (18+).`" />
+    </Head>
 
     <main class="legal-page">
         <div class="legal-container">

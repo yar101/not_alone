@@ -35,7 +35,7 @@ class OrderService
 
     // ── Public transitions (user actions) ────────────────────────────────────
 
-    public function createOrder(User $customer, User $idol, array $requestedServices): array
+    public function createOrder(User $customer, User $idol, array $requestedServices, ?string $ipAddress = null, ?string $deviceTokenHash = null): array
     {
         if ($customer->id === $idol->id) {
             throw new \DomainException('Нельзя заказать услуги у самого себя');
@@ -71,7 +71,7 @@ class OrderService
             throw new \DomainException('Вы заблокировали этого пользователя');
         }
 
-        return DB::transaction(function () use ($customer, $idol, $services, $quantityMap) {
+        return DB::transaction(function () use ($customer, $idol, $services, $quantityMap, $ipAddress, $deviceTokenHash) {
             $hasUsedTrial = UserIdolTrial::where('user_id', $customer->id)
                 ->where('idol_id', $idol->id)
                 ->lockForUpdate()
@@ -87,6 +87,29 @@ class OrderService
 
             if ($effectiveTrialServices->count() > 1) {
                 throw new \DomainException('Нельзя заказать более одной бесплатной услуги одновременно');
+            }
+
+            if ($effectiveTrialServices->isNotEmpty()) {
+                $weeklyLimit = max(1, (int) PlatformSetting::get('trial_weekly_limit', 3));
+                $windowStart = now()->subDays(7);
+
+                $weeklyCount = UserIdolTrial::where('created_at', '>=', $windowStart)
+                    ->where(function ($q) use ($customer, $ipAddress, $deviceTokenHash) {
+                        $q->where('user_id', $customer->id);
+                        if ($deviceTokenHash) {
+                            $q->orWhere('device_token_hash', $deviceTokenHash);
+                        }
+                        if ($ipAddress) {
+                            $q->orWhere('ip_address', $ipAddress);
+                        }
+                    })
+                    ->lockForUpdate()
+                    ->get(['id'])
+                    ->count();
+
+                if ($weeklyCount >= $weeklyLimit) {
+                    throw new \DomainException("Достигнут лимит бесплатных пробных заказов (не более {$weeklyLimit} за 7 дней).");
+                }
             }
 
             $order = Order::create([
@@ -112,6 +135,8 @@ class OrderService
                     'user_id' => $customer->id,
                     'idol_id' => $idol->id,
                     'order_id' => $order->id,
+                    'ip_address' => $ipAddress,
+                    'device_token_hash' => $deviceTokenHash,
                 ]);
             }
 

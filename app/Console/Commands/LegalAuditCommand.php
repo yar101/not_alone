@@ -107,13 +107,17 @@ class LegalAuditCommand extends Command
 
         // 5. Проверка внутренних юридических ссылок в docs/legal/public/*.md
         $knownRoutes = [];
+        $publicUris = [];
         foreach (Route::getRoutes() as $route) {
             $uri = '/'.ltrim($route->uri(), '/');
             $knownRoutes[$uri] = true;
+            if (! in_array('auth', $route->gatherMiddleware(), true)) {
+                $publicUris[$uri] = true;
+            }
         }
         $allowedConsents = ['pd', 'pd-idol', 'pd-spread', 'marketing'];
 
-        $linkPattern = '/\]\((\/(?:terms|agent-offer|tariffs|pep-agreement|privacy|rules|contacts|settings|consents\/[a-z-]+))\)/u';
+        $linkPattern = '/\]\((\/(?:terms|agent-offer|tariffs|pep-agreement|privacy|rules|contacts|settings|payment-info|search|consents\/[a-z-]+))\)/u';
         foreach (File::glob(base_path('docs/legal/public/*.md')) as $docPath) {
             $docText = File::get($docPath);
             $rel = basename($docPath);
@@ -127,6 +131,34 @@ class LegalAuditCommand extends Command
                     } elseif (! isset($knownRoutes[$href])) {
                         $errors[] = "Битая внутренняя ссылка {$href} в {$rel}";
                     }
+                }
+            }
+        }
+
+        // 6. Проверка банковского комплаенса (СБП/Мир SVG, /payment-info, публичный /search, /sitemap.xml, отсутствие «анонимный чат»)
+        foreach (['public/images/payments/sbp.svg', 'public/images/payments/mir.svg'] as $svgRel) {
+            if (! File::exists(base_path($svgRel))) {
+                $errors[] = "Отсутствует локальный логотип платёжной системы: {$svgRel}";
+            }
+        }
+        foreach (['/payment-info', '/sitemap.xml', '/search'] as $reqPublicUri) {
+            if (! isset($publicUris[$reqPublicUri])) {
+                $errors[] = "Маршрут {$reqPublicUri} отсутствует или закрыт авторизацией (требование банковского комплаенса)";
+            }
+        }
+        $footerPath = base_path('resources/js/Components/Site/SiteFooter.vue');
+        if (File::exists($footerPath)) {
+            $footerContent = File::get($footerPath);
+            if (! str_contains($footerContent, '/payment-info') || ! str_contains($footerContent, '3-D Secure') || ! str_contains($footerContent, 'Mir Accept')) {
+                $errors[] = 'В SiteFooter.vue отсутствует ссылка /payment-info или указание безопасности платежей (3-D Secure / Mir Accept)';
+            }
+        }
+        $pagesDir = base_path('resources/js/Pages');
+        if (File::isDirectory($pagesDir)) {
+            foreach (File::allFiles($pagesDir) as $file) {
+                if (preg_match('/анонимн\p{L}*\s+чат/iu', $file->getContents())) {
+                    $rel = ltrim(str_replace(base_path(), '', $file->getPathname()), '/');
+                    $errors[] = "Обнаружена стоп-фраза для банковского комплаенса («анонимный чат») в {$rel}";
                 }
             }
         }

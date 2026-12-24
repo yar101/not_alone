@@ -15,11 +15,24 @@ const contacts = [
         icon: "M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z",
         color: "#ffb2ef",
     },
+    {
+        title: "Телефон поддержки ([[TODO_LEGAL: ГРАФИК_ПОДДЕРЖКИ]])",
+        value: "[[TODO_LEGAL: ТЕЛЕФОН_ПОДДЕРЖКИ]]",
+        link: "tel:[[TODO_LEGAL: ТЕЛЕФОН_ПОДДЕРЖКИ]]",
+        icon: "M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24 11.36 11.36 0 003.56.57 1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1 11.36 11.36 0 00.57 3.56 1 1 0 01-.25 1.01l-2.2 2.22z",
+        color: "#9be2ff",
+    },
 ];
 </script>
 
 <template>
-    <Head title="Контакты" />
+    <Head>
+        <title>Контакты</title>
+        <meta
+            name="description"
+            content="Контакты поддержки, реквизиты оператора ИП, телефон, график работы и адрес для обращений РКН и правообладателей платформы Not Alone (18+)."
+        />
+    </Head>
 
     <LocaleLoader />
 
@@ -48,9 +61,10 @@ const contacts = [
             <p class="legal-requisites__row"><strong>Оператор:</strong> ИП [[TODO_LEGAL: ФИО_ИП]]</p>
             <p class="legal-requisites__row"><strong>ИНН / ОГРНИП:</strong> [[TODO_LEGAL: ИНН_ИП]] / [[TODO_LEGAL: ОГРНИП]]</p>
             <p class="legal-requisites__row"><strong>Банковские реквизиты:</strong> р/с [[TODO_LEGAL: РАСЧЕТНЫЙ_СЧЕТ_ИП]], [[TODO_LEGAL: НАИМЕНОВАНИЕ_БАНКА_ИП]], БИК [[TODO_LEGAL: БИК_БАНКА_ИП]], к/с [[TODO_LEGAL: КОРР_СЧЕТ_ИП]]</p>
+            <p class="legal-requisites__row"><strong>Телефон и график работы:</strong> [[TODO_LEGAL: ТЕЛЕФОН_ПОДДЕРЖКИ]] ([[TODO_LEGAL: ГРАФИК_ПОДДЕРЖКИ]])</p>
             <p class="legal-requisites__row"><strong>Поддержка и апелляции (30 дней):</strong> [[TODO_LEGAL: EMAIL_ПОДДЕРЖКИ]]</p>
             <p class="legal-requisites__row"><strong>Почтовый адрес для претензий:</strong> [[TODO_LEGAL: ПОЧТОВЫЙ_АДРЕС_ДЛЯ_ПРЕТЕНЗИЙ]]</p>
-            <p class="legal-requisites__row"><strong>РКН, правообладатели и удаление контента (24 ч):</strong> [[TODO_LEGAL: EMAIL_РКН_И_ПРАВООБЛАДАТЕЛЕЙ]]</p>
+            <p class="legal-requisites__row"><strong>РКН, правообладатели и удаление контента (до 24 ч, ст. 15.1, 15.3, 15.7 № 149-ФЗ):</strong> [[TODO_LEGAL: EMAIL_РКН_И_ПРАВООБЛАДАТЕЛЕЙ]] — подробнее в <a href="/rules" style="color: #ffb2ef; text-decoration: underline;">Правилах площадки</a></p>
             <p class="legal-requisites__row"><strong>Возрастное ограничение:</strong> 18+</p>
         </div>
 

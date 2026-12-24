@@ -163,6 +163,11 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(Order::class, 'idol_id');
     }
 
+    public function ordersAsCustomer(): HasMany
+    {
+        return $this->hasMany(Order::class, 'customer_id');
+    }
+
     public function avatarFrames(): BelongsToMany
     {
         return $this->belongsToMany(AvatarFrame::class, 'user_avatar_frames')

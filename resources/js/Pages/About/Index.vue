@@ -25,9 +25,9 @@ const handleStartClick = () => {
 <template>
     <Head>
         <title>О нас</title>
-        <meta name="description" content="not alone — анонимный чат и платформа для тех, кому не с кем поговорить. Найдите онлайн собеседника, напарника для игр или совместного просмотра фильмов." />
-        <meta property="og:title" content="О нас — not alone" />
-        <meta property="og:description" content="Бывают моменты, когда очень одиноко и нужен слушатель онлайн. Наша платформа поможет найти понимание и безопасное общение." />
+        <meta name="description" content="Not Alone (18+) — платформа дружеского онлайн-общения, совместного досуга и авторского цифрового контента. Поиск собеседников и исполнителей по интересам, прозрачная оплата в рублях (₽) через СБП и карты «Мир»." />
+        <meta property="og:title" content="О нас — Not Alone (18+)" />
+        <meta property="og:description" content="Платформа дружеского онлайн-общения и совместного досуга по интересам (18+). Безопасные сделки в рублях (₽)." />
         <meta property="og:type" content="website" />
     </Head>
 
@@ -39,7 +39,7 @@ const handleStartClick = () => {
         <div class="ab-orb ab-orb--cyan" />
     </div>
 
-    <div class="ab-shell">
+    <main class="ab-shell">
         <div class="ab-content">
             <div class="ab-blocks-container">
 
@@ -95,7 +95,7 @@ const handleStartClick = () => {
 
             </div>
         </div>
-    </div>
+    </main>
 </template>
 
 <style scoped>
