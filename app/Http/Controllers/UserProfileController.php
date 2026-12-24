@@ -64,6 +64,7 @@ class UserProfileController extends Controller
             ],
             'isOwner' => auth()->id() === $user->id,
             'isIdol' => (bool) $user->is_idol,
+            'pdSpreadNotice' => $user->is_idol ? $user->pd_spread_notice : null,
             'rating' => $user->rating,
             'isFollowing' => auth()->check() ? auth()->user()->isFollowing($user->id) : false,
             'isBlockedByIdol' => auth()->check()

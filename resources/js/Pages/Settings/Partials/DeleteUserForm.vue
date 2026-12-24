@@ -3,22 +3,32 @@ import SiteModal from '@/Components/Site/SiteModal.vue';
 import { useForm } from '@inertiajs/vue3';
 import { nextTick, ref } from 'vue';
 
+const props = defineProps({
+    closingPayoutEligible: { type: Boolean, default: false },
+    closingPayoutAmount: { type: Number, default: 0 },
+    hasBoundInn: { type: Boolean, default: false },
+    taxIdCooldownDays: { type: Number, default: 365 },
+});
+
 const confirmingUserDeletion = ref(false);
 const passwordInput = ref(null);
 const userUnderstands = ref(false);
 
-const form = useForm({ password: '' });
+const form = useForm({
+    password: '',
+    confirm_closing_payout: false,
+});
 
 const confirmUserDeletion = () => {
     confirmingUserDeletion.value = true;
-    nextTick(() => passwordInput.value.focus());
+    nextTick(() => passwordInput.value?.focus());
 };
 
 const deleteUser = () => {
     form.delete(route('settings.destroy'), {
         preserveScroll: true,
         onSuccess: () => closeModal(),
-        onError: () => passwordInput.value.focus(),
+        onError: () => passwordInput.value?.focus(),
         onFinish: () => form.reset(),
     });
 };
@@ -62,6 +72,22 @@ const closeModal = () => {
                     <p v-if="form.errors.password" class="field-error">{{ form.errors.password }}</p>
                 </div>
 
+                <div v-if="props.closingPayoutEligible && props.closingPayoutAmount > 0" class="field checkbox-field" style="padding:0.75rem;border-radius:8px;border:1px solid rgba(255,178,239,0.28);background:rgba(255,178,239,0.06);">
+                    <p style="margin:0 0 0.5rem;font-size:0.82rem;line-height:1.45;color:rgba(255,255,255,0.85);">
+                        На вашем счёте есть остаток <strong>{{ props.closingPayoutAmount.toFixed(2) }} ₽</strong>.
+                        При закрытии профиля порог 2 300 ₽ не применяется (ст. 996, 999, 1010, 1011 ГК РФ) — весь доступный остаток будет перечислен на ваши реквизиты СБП.
+                        <span v-if="props.hasBoundInn"> Повторная привязка того же ИНН будет недоступна {{ props.taxIdCooldownDays }} дн.</span>
+                    </p>
+                    <label class="checkbox-label" style="width:auto;">
+                        <input type="checkbox" v-model="form.confirm_closing_payout" class="glass-checkbox" />
+                        <span class="checkbox-text">Перевести весь остаток по СБП без порога 2 300 ₽ и закрыть профиль</span>
+                    </label>
+                </div>
+
+                <p v-else-if="props.hasBoundInn" style="margin:0 0 1rem;font-size:0.8rem;color:rgba(255,255,255,0.6);">
+                    Внимание: после закрытия профиля повторная привязка вашего ИНН будет недоступна {{ props.taxIdCooldownDays }} дн.
+                </p>
+
                 <div class="field checkbox-field">
                     <label class="checkbox-label">
                         <input type="checkbox" v-model="userUnderstands" class="glass-checkbox" />
@@ -74,7 +100,7 @@ const closeModal = () => {
                     <button
                         type="button"
                         class="confirm-danger-btn"
-                        :disabled="form.processing || !userUnderstands"
+                        :disabled="form.processing || !userUnderstands || (props.closingPayoutEligible && props.closingPayoutAmount > 0 && !form.confirm_closing_payout)"
                         @click="deleteUser"
                     >Удалить аккаунт</button>
                 </div>

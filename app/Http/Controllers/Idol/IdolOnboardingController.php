@@ -10,6 +10,7 @@ use App\Services\LegalAcceptanceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -92,6 +93,7 @@ class IdolOnboardingController extends Controller
                 'agentOfferAccepted' => $this->legalService->hasAccepted($user, 'agent_offer', LegalAcceptanceService::DOCUMENT_VERSION),
                 'spreadConsentAccepted' => $this->legalService->hasAccepted($user, 'consent_pd_spread', LegalAcceptanceService::DOCUMENT_VERSION),
                 'documentVersion' => LegalAcceptanceService::DOCUMENT_VERSION,
+                'pdSpreadNotice' => $user->pd_spread_notice,
             ],
         ]);
     }
@@ -305,12 +307,21 @@ class IdolOnboardingController extends Controller
         $validated = $request->validate([
             'accept_agent_offer' => ['accepted'],
             'accept_pd_spread' => ['accepted'],
+            'full_name' => ['required', 'string', 'min:3', 'max:255'],
+            'spread_categories' => ['required', 'array'],
+            'spread_categories.profile' => ['required', 'boolean'],
+            'spread_categories.activity' => ['required', 'boolean'],
+            'spread_categories.images' => ['required', 'boolean'],
+            'spread_categories.voice' => ['required', 'boolean'],
             'spread_prohibit_transfer' => ['sometimes', 'boolean'],
             'spread_conditions' => ['nullable', 'string', 'max:500'],
             'otp_code' => ['required', 'string', 'regex:/^\d{6}$/'],
         ], [
             'accept_agent_offer.accepted' => 'Необходимо принять Агентский договор-оферту и поручение на обработку ПДн.',
             'accept_pd_spread.accepted' => 'Необходимо дать отдельное согласие на распространение ПДн (ст. 10.1 № 152-ФЗ).',
+            'full_name.required' => 'Укажите ФИО для учёта согласия по Приказу Роскомнадзора № 18 (хранится в зашифрованном виде и не публикуется).',
+            'full_name.min' => 'ФИО должно содержать не менее 3 символов.',
+            'spread_categories.required' => 'Укажите выбор («Да» или «Нет») по каждой категории распространяемых ПДн.',
             'otp_code.required' => 'Введите 6-значный код из письма для подписания ПЭП.',
             'otp_code.regex' => 'Код подтверждения должен состоять ровно из 6 цифр.',
         ]);
@@ -321,12 +332,35 @@ class IdolOnboardingController extends Controller
             return back()->withErrors(['otp_code' => $e->getMessage()]);
         }
 
+        $categories = [
+            'profile' => (bool) $validated['spread_categories']['profile'],
+            'activity' => (bool) $validated['spread_categories']['activity'],
+            'images' => (bool) $validated['spread_categories']['images'],
+            'voice' => (bool) $validated['spread_categories']['voice'],
+        ];
+        $prohibitTransfer = (bool) ($validated['spread_prohibit_transfer'] ?? false);
+        $conditions = isset($validated['spread_conditions']) && trim($validated['spread_conditions']) !== ''
+            ? trim($validated['spread_conditions'])
+            : null;
+
         $this->legalService->recordAcceptance($user, 'agent_offer', $request, $otpLog->id);
         $this->legalService->recordAcceptance($user, 'pep_agreement', $request, $otpLog->id);
         $this->legalService->recordAcceptance($user, 'consent_pd_spread', $request, $otpLog->id, [
-            'prohibit_transfer_to_third_parties' => (bool) ($validated['spread_prohibit_transfer'] ?? false),
-            'conditions' => $validated['spread_conditions'] ?? null,
+            'full_name_encrypted' => Crypt::encryptString(trim($validated['full_name'])),
+            'categories' => $categories,
+            'prohibit_transfer_to_third_parties' => $prohibitTransfer,
+            'conditions' => $conditions,
         ]);
+
+        // Публикуем только обезличенные условия и запреты (ч. 10 ст. 10.1 № 152-ФЗ) — без ФИО
+        $user->forceFill([
+            'pd_spread_notice' => [
+                'categories' => $categories,
+                'prohibit_transfer_to_third_parties' => $prohibitTransfer,
+                'conditions' => $conditions,
+                'published_at' => now()->toIso8601String(),
+            ],
+        ])->save();
 
         return back()->with('success', 'Агентская оферта и согласие на распространение ПДн подписаны ПЭП.');
     }

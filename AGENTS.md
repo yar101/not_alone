@@ -28,6 +28,11 @@
 
   # Форматирование кода (Pint):
   docker exec not_alone_app ./vendor/bin/pint
+
+  # Автоаудит юридических документов (TODO_LEGAL, CDN, тарифы, ссылки, SHA-256):
+  docker exec not_alone_app php artisan legal:audit
+  # Строгий pre-release режим (блокирует релиз при наличии незаполненных TODO_LEGAL):
+  docker exec not_alone_app php artisan legal:audit --strict
   ```
 
 * **Чтение, поиск и работа с файлами (read_file, grep, find, git), а также сборка фронтенда (`npm run build`, включая `--ssr`) выполняются ЛОКАЛЬНО на хост-машине.** Не нужно выполнять чтение или поиск файлов через `docker exec`.
@@ -277,7 +282,7 @@ $$\text{effectiveDelta} = \max\left(0.01,\, \text{round}\left(\text{baseDelta} \
   * Команды: `app/Console/Commands/ScheduleWeeklyPayoutsCommand.php`, `app/Console/Commands/ReconcilePayoutsCommand.php`, `app/Console/Commands/MonitorSelfEmployedReceiptsCommand.php`
   * Фронтенд выплат и модалка НПД: `resources/js/Pages/Admin/Payouts/Index.vue`, `resources/js/Components/Common/IdolNpdUnavailableModal.vue`
   * **Feature-guard (быстрое отключение модулей без удаления кода):** `config/features.php`, `app/Http/Middleware/EnsureFeatureEnabled.php` (алиас `feature`).
-  * **Юридические документы, акцепты и ПЭП (63-ФЗ / 152-ФЗ):** `docs/legal/public/*.md` (публичные документы) и `docs/legal/internal/*.md` (закрытые: текст баннера `06d_cookie_notice.md`, чек-лист ИП `08_ip_internal_docs_checklist.md`), единый маркер незаполненных полей `[[TODO_LEGAL: ...]]`, `app/Http/Controllers/LegalController.php`, `app/Models/LegalAcceptance.php`, `app/Models/LegalOtpLog.php`, `app/Services/LegalAcceptanceService.php`, `app/Notifications/LegalOtpNotification.php`, `resources/js/Pages/Legal/Document.vue`, `resources/js/Components/Site/SiteFooter.vue`, `resources/js/Components/Site/CookieBanner.vue`.
+  * **Юридические документы, акцепты и ПЭП (63-ФЗ / 152-ФЗ):** `docs/legal/public/*.md` (публичные документы, вкл. `06e_consent_pd_idol.md`) и `docs/legal/internal/*.md` (закрытые: текст баннера `06d_cookie_notice.md`, чек-лист ИП `08_ip_internal_docs_checklist.md`), единый маркер незаполненных полей `[[TODO_LEGAL: ...]]`, `app/Console/Commands/LegalAuditCommand.php` (`legal:audit [--strict]`), `app/Console/Commands/CleanupBlockedRegistryCommand.php`, `app/Http/Controllers/LegalController.php`, `app/Http/Controllers/MarketingUnsubscribeController.php`, `app/Models/LegalAcceptance.php`, `app/Models/LegalOtpLog.php`, `app/Models/BlockedRegistryEntry.php`, `app/Models/BlockedRegistryAccessLog.php`, `app/Services/LegalAcceptanceService.php`, `app/Services/BlockedRegistryService.php`, `app/Notifications/LegalOtpNotification.php`, `resources/js/Pages/Legal/Document.vue`, `resources/js/Pages/Legal/MarketingUnsubscribe.vue`, `resources/js/Components/Site/SiteFooter.vue`, `resources/js/Components/Site/CookieBanner.vue`.
 * **Заказы, услуги и лимиты цен:**
   * Сервисы: `app/Services/OrderService.php`, `app/Services/IdolRatingService.php`, `app/Services/PriceLimitService.php`
   * Модели: `app/Models/Order.php`, `app/Models/OrderItem.php`, `app/Models/Service.php`, `app/Models/ServiceCategory.php`, `app/Models/ServicePriceLimit.php`
@@ -355,7 +360,8 @@ $$\text{effectiveDelta} = \max\left(0.01,\, \text{round}\left(\text{baseDelta} \
 
 ### 10.4. Персональные данные (152-ФЗ), Feature-Guard и архивы
 
-* **Юридический слой и акцепты (`docs/legal/public/`):** публичные маршруты `/terms`, `/agent-offer`, `/tariffs`, `/pep-agreement`, `/privacy`, `/rules`, `/consents/{type}`. Согласия вынесены в **отдельные файлы** (`06a_consent_pd.md`, `06b_consent_pd_spread.md`, `06c_consent_marketing.md`; закрытый эталон текста cookie-баннера — `docs/legal/internal/06d_cookie_notice.md`) во исполнение **ч. 1 ст. 9 № 152-ФЗ (в ред. № 156-ФЗ)**. Все незаполненные реквизиты и параметры провайдера помечаются маркером `[[TODO_LEGAL: ...]]`.
+* **Юридический слой и акцепты (`docs/legal/public/`):** публичные маршруты `/terms`, `/agent-offer`, `/tariffs`, `/pep-agreement`, `/privacy`, `/rules`, `/consents/{type}` (в т.ч. `/consents/pd-idol`). Согласия вынесены в **отдельные файлы** (`06a_consent_pd.md`, `06b_consent_pd_spread.md`, `06c_consent_marketing.md`, `06e_consent_pd_idol.md`; закрытый эталон текста cookie-баннера — `docs/legal/internal/06d_cookie_notice.md`) во исполнение **ч. 1 ст. 9 № 152-ФЗ (в ред. № 156-ФЗ)**. Все незаполненные реквизиты и параметры провайдера помечаются маркером `[[TODO_LEGAL: ...]]`.
+* **Автоматический pre-release аудит (`legal:audit --strict`):** перед выкладкой в продакшен **обязателен** запуск `docker exec not_alone_app php artisan legal:audit --strict` (в dev-режиме — без `--strict`, выводит предупреждения по `TODO_LEGAL`). Команда проверяет: (1) наличие и уникальность `SHA-256` всех 10 документов из `LegalAcceptanceService::DOCUMENTS`; (2) отсутствие незаполненных `[[TODO_LEGAL: ...]]` (в `--strict` возвращает ненулевой код); (3) отсутствие зарубежных CDN/трекеров в `resources/`; (4) совпадение ключевых ставок, порогов и сроков `PlatformSettingSeeder.php` с `03_tariffs_and_payouts.md`; (5) валидность внутренних ссылок на маршруты в `docs/legal/public/*.md`.
 * **ПЭП (63-ФЗ) и согласия (152-ФЗ с поправками 2025–2026 гг.):**
   * при регистрации обязательны **отдельные непредзаполненные чекбоксы**: `18+`, принятие Оферты/Правил/ПЭП, **отдельное** согласие на обработку ПДн (плюс опциональное согласие на рекламу по ч. 1 ст. 18 38-ФЗ); сервер валидирует их и записывает в append-only таблицу `legal_acceptances` (`document_sha256`, версия, дата, IP, `User-Agent`);
   * для айдолов при онбординге (`/profile/idol-onboarding`) агентский договор-оферта (включая полноценное поручение на обработку ПДн по **ч. 3 ст. 6 № 152-ФЗ** в ред. № 266-ФЗ) и **отдельное согласие на распространение ПДн (ст. 10.1 152-ФЗ, Приказ РКН № 18; публикация условий/запретов — 3 рабочих дня по ч. 10 ст. 10.1, прекращение — 3 рабочих дня по ч. 14 ст. 10.1)** подписываются ПЭП через **бесплатный одноразовый 6-значный код на email** (`legal_otp_logs`, TTL 10 мин, лимит 5 попыток; **SMS не используются**).

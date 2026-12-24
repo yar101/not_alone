@@ -5,7 +5,10 @@ namespace App\Http\Controllers;
 use App\Enums\OrderStatus;
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Models\Order;
+use App\Models\PlatformSetting;
+use App\Models\TaxIdCooldown;
 use App\Models\UserReport;
+use App\Services\PayoutManagementService;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,9 +24,24 @@ class ProfileController extends Controller
      */
     public function edit(Request $request): Response
     {
+        $user = $request->user();
+        $wallet = $user->wallet;
+        $balance = $wallet ? (float) $wallet->pink_balance : 0.0;
+        $closingEligible = (bool) (
+            $user->is_idol
+            && $user->tax_status === 'self_employed'
+            && ! empty($user->payout_phone)
+            && ! empty($user->sbp_bank_id)
+            && bccomp((string) $balance, '0.00', 2) > 0
+        );
+
         return Inertia::render('Settings/Edit', [
-            'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
+            'mustVerifyEmail' => $user instanceof MustVerifyEmail,
             'status' => session('status'),
+            'closingPayoutEligible' => $closingEligible,
+            'closingPayoutAmount' => $closingEligible ? $balance : 0.0,
+            'hasBoundInn' => ! empty($user->inn),
+            'taxIdCooldownDays' => (int) PlatformSetting::get('tax_id_cooldown_days', 365),
         ]);
     }
 
@@ -67,10 +85,6 @@ class ProfileController extends Controller
             return back()->withErrors(['password' => 'Невозможно удалить аккаунт при наличии задолженности. Пожалуйста, погасите задолженность.']);
         }
 
-        if ($user->wallet && (float) $user->wallet->pink_balance > 0) {
-            return back()->withErrors(['password' => 'Невозможно удалить аккаунт при наличии невыведенного остатка на балансе. Сначала завершите расчёт и вывод средств.']);
-        }
-
         if ($user->wallet && (float) $user->wallet->pink_held_balance > 0) {
             return back()->withErrors(['password' => 'Невозможно удалить аккаунт при наличии средств в удержании.']);
         }
@@ -81,6 +95,45 @@ class ProfileController extends Controller
 
         if ($hasActiveOrders) {
             return back()->withErrors(['password' => 'Невозможно удалить аккаунт при наличии активных заказов.']);
+        }
+
+        if ($user->wallet && (float) $user->wallet->pink_balance > 0) {
+            $canClosingPayout = $user->is_idol
+                && $user->tax_status === 'self_employed'
+                && ! empty($user->payout_phone)
+                && ! empty($user->sbp_bank_id);
+
+            if (! $canClosingPayout) {
+                return back()->withErrors(['password' => 'Невозможно удалить аккаунт при наличии невыведенного остатка на балансе. Сначала подтвердите статус самозанятого и реквизиты СБП или завершите вывод средств.']);
+            }
+
+            if (! $request->boolean('confirm_closing_payout')) {
+                return back()->withErrors(['password' => 'Подтвердите принудительный финальный вывод всего остатка на ваши реквизиты СБП без порога 2 300 ₽.']);
+            }
+
+            try {
+                app(PayoutManagementService::class)->dispatchClosingPayout($user);
+            } catch (\Throwable $e) {
+                return back()->withErrors(['password' => 'Не удалось выполнить финальный вывод: '.$e->getMessage()]);
+            }
+
+            $user->wallet->refresh();
+            if (bccomp((string) $user->wallet->pink_balance, '0.00', 2) > 0) {
+                return back()->withErrors(['password' => 'Остаток на балансе не обнулён. Повторите попытку позже или обратитесь в поддержку.']);
+            }
+        }
+
+        if (! empty($user->inn)) {
+            $cooldownDays = (int) PlatformSetting::get('tax_id_cooldown_days', 365);
+            TaxIdCooldown::updateOrCreate(
+                ['inn' => $user->inn],
+                [
+                    'user_id' => $user->id,
+                    'revoked_at' => now(),
+                    'cooldown_until' => now()->addDays($cooldownDays),
+                    'reason' => 'profile_closed',
+                ]
+            );
         }
 
         Auth::logout();

@@ -17,3 +17,4 @@ Schedule::command('orders:schedule-weekly-payouts')->weeklyOn(1, '06:00')->witho
 Schedule::command('payouts:reconcile')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('self-employed:monitor-receipts')->weekly()->withoutOverlapping();
 Schedule::command('agent-reports:generate')->monthlyOn(1, '01:00')->withoutOverlapping();
+Schedule::command('legal:cleanup-blocked-registry')->daily()->withoutOverlapping();

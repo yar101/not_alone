@@ -178,7 +178,7 @@ onMounted(() => {
 onUnmounted(() => { clearInterval(cooldownInterval); });
 
 // ── Photo upload ──────────────────────────────────────────────
-const photoForm = useForm({ face_photo: null });
+const photoForm = useForm({ face_photo: null, accept_pd_idol: false });
 const photoPreview = ref(null);
 
 function onFileChange(e) {
@@ -376,13 +376,24 @@ const progressPercent = computed(() => Math.round((quizCurrentStage.value / 10) 
 
                     <p v-if="photoForm.errors.face_photo" class="error-msg">{{ photoForm.errors.face_photo }}</p>
 
-                    <p class="step-sub" style="font-size: 0.78rem; margin-top: 0.5rem;">
-                        Фотография лица используется только для внутренней визуальной проверки модератором (без распознавания и сличения с документами), не публикуется, не входит в согласие на распространение (ст. 10.1) и удаляется сразу после проверки.
-                        Подробнее: <a href="/privacy" target="_blank" style="color: #ffb2ef; text-decoration: underline;">Политика ПДн</a> и
-                        <a href="/rules" target="_blank" style="color: #ffb2ef; text-decoration: underline;">Правила площадки</a>.
-                    </p>
+                    <label class="consent-check" style="display:flex;gap:0.6rem;align-items:flex-start;margin-top:0.75rem;text-align:left;font-size:0.82rem;line-height:1.45;color:rgba(255,255,255,0.82);cursor:pointer;">
+                        <input
+                            v-model="photoForm.accept_pd_idol"
+                            type="checkbox"
+                            required
+                            style="margin-top:0.2rem;flex-shrink:0;"
+                        />
+                        <span>
+                            Даю отдельное
+                            <a href="/consents/pd-idol" target="_blank" style="color: #ffb2ef; text-decoration: underline;">Согласие на обработку ПДн кандидата и Айдола</a>
+                            (фото лица для внутренней ручной проверки модератором, без распознавания и сличения с документами; не публикуется и удаляется сразу после решения по заявке; далее — ИНН и реквизиты СБП).
+                            Подробнее: <a href="/privacy" target="_blank" style="color: #ffb2ef; text-decoration: underline;">Политика ПДн</a> и
+                            <a href="/rules" target="_blank" style="color: #ffb2ef; text-decoration: underline;">Правила площадки</a>.
+                        </span>
+                    </label>
+                    <p v-if="photoForm.errors.accept_pd_idol" class="error-msg">{{ photoForm.errors.accept_pd_idol }}</p>
 
-                    <button @click="submitPhoto" class="btn-primary" :disabled="!photoPreview || photoForm.processing">
+                    <button @click="submitPhoto" class="btn-primary" :disabled="!photoPreview || !photoForm.accept_pd_idol || photoForm.processing">
                         {{ photoForm.processing ? 'Отправка...' : 'Подать заявку' }}
                     </button>
                 </div>

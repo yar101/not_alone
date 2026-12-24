@@ -442,6 +442,74 @@ class PayoutManagementService
     }
 
     /**
+     * Финальная выплата всего доступного остатка при добровольном закрытии профиля айдола.
+     * Порог 2 300 ₽ и минимум внеочередной выплаты 100 ₽ не применяются (ст. 996, 999, 1010, 1011 ГК РФ).
+     *
+     * @return array<string, mixed>|null
+     */
+    public function dispatchClosingPayout(User $idol): ?array
+    {
+        $wallet = Wallet::where('user_id', $idol->id)->first();
+        if (! $wallet) {
+            return null;
+        }
+
+        $available = (float) $wallet->available_for_payout;
+        if (bccomp((string) $available, '0.00', 2) <= 0) {
+            return null;
+        }
+
+        if (! $idol->is_idol || $idol->tax_status !== 'self_employed') {
+            throw new \InvalidArgumentException('Финальный вывод при закрытии профиля доступен только самозанятым айдолам (НПД).');
+        }
+
+        if (empty($idol->payout_phone) || empty($idol->sbp_bank_id)) {
+            throw new \InvalidArgumentException('Для финального вывода заполните реквизиты СБП (телефон и банк).');
+        }
+
+        if ((float) $wallet->pink_held_balance > 0) {
+            throw new \InvalidArgumentException('Невозможно выполнить финальный вывод при наличии средств в удержании.');
+        }
+
+        if ((float) $idol->chargeback_debt > 0) {
+            throw new \InvalidArgumentException('Невозможно выполнить финальный вывод при наличии непогашенной задолженности.');
+        }
+
+        if (! app(TaxStatusGuardService::class)->verifyAndSyncBeforeOperation($idol, $this->gateway)) {
+            throw new \InvalidArgumentException('Финальный вывод приостановлен: статус НПД не подтверждён или превышен лимит 2.4 млн ₽.');
+        }
+
+        $lockKey = "payout:idol:{$idol->id}";
+        $lock = Cache::lock($lockKey, 60);
+
+        if (! $lock->get()) {
+            throw new \RuntimeException('Операция выплаты для данного айдола уже обрабатывается.');
+        }
+
+        try {
+            $result = $this->executeSinglePayoutTransaction(
+                idol: $idol,
+                amount: $available,
+                batchId: null,
+                adminId: null,
+                isOutOfTurn: true
+            );
+
+            $tx = WalletTransaction::find($result['transaction_id'] ?? null);
+            if ($tx) {
+                $tx->update([
+                    'description' => 'Финальная выплата при закрытии профиля по СБП (порог 2 300 ₽ не применяется)',
+                    'metadata' => array_merge($tx->metadata ?? [], ['is_closing_payout' => true]),
+                ]);
+            }
+
+            return $result;
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
      * Синхронизация статуса конкретной зависшей транзакции выплаты со шлюзом Mandarin.
      *
      * @return array<string, mixed>

@@ -48,6 +48,12 @@ Route::get('/pep-agreement', [LegalController::class, 'show'])->defaults('type',
 Route::get('/privacy', [LegalController::class, 'show'])->defaults('type', 'privacy')->name('legal.privacy');
 Route::get('/rules', [LegalController::class, 'show'])->defaults('type', 'rules')->name('legal.rules');
 Route::get('/consents/{consent}', [LegalController::class, 'consent'])->name('legal.consents');
+Route::get('/marketing/unsubscribe/{user}', [\App\Http\Controllers\MarketingUnsubscribeController::class, 'confirm'])
+    ->middleware('signed')
+    ->name('marketing.unsubscribe.confirm');
+Route::post('/marketing/unsubscribe/{user}', [\App\Http\Controllers\MarketingUnsubscribeController::class, 'unsubscribe'])
+    ->middleware('signed')
+    ->name('marketing.unsubscribe.submit');
 
 Route::get('/', function () {
     return Inertia::render('Welcome', [

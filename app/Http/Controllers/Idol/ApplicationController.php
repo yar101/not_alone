@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Idol;
 use App\Http\Controllers\Controller;
 use App\Models\IdolApplication;
 use App\Models\IdolArticleVersion;
+use App\Services\LegalAcceptanceService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
@@ -49,10 +50,11 @@ class ApplicationController extends Controller
             'rejection_reason' => $application?->rejection_reason,
             'quiz_passed' => (bool) $user->idol_quiz_passed_at,
             'article_html' => $articleHtml,
+            'pd_idol_consent_accepted' => app(LegalAcceptanceService::class)->hasAccepted($user, 'consent_pd_idol', LegalAcceptanceService::DOCUMENT_VERSION),
         ]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, LegalAcceptanceService $legalService)
     {
         $user = $request->user();
 
@@ -61,20 +63,23 @@ class ApplicationController extends Controller
         }
 
         $existing = $user->idolApplication;
-        if ($existing) {
-            if ($existing->status === 'rejected') {
-                if ($existing->face_photo_path && Storage::exists($existing->face_photo_path)) {
-                    Storage::delete($existing->face_photo_path);
-                }
-                $existing->delete();
-            } else {
-                return back()->withErrors(['error' => 'Заявка уже подана.']);
-            }
+        if ($existing && $existing->status !== 'rejected') {
+            return back()->withErrors(['error' => 'Заявка уже подана.']);
         }
 
         $validated = $request->validate([
             'face_photo' => 'required|image|mimes:jpeg,png,jpg,webp|max:5120',
+            'accept_pd_idol' => 'accepted',
+        ], [
+            'accept_pd_idol.accepted' => 'Необходимо дать отдельное согласие на обработку ПДн кандидата и Айдола.',
         ]);
+
+        if ($existing && $existing->status === 'rejected') {
+            if ($existing->face_photo_path && Storage::exists($existing->face_photo_path)) {
+                Storage::delete($existing->face_photo_path);
+            }
+            $existing->delete();
+        }
 
         $path = $request->file('face_photo')->store('idol-photos');
 
@@ -82,6 +87,10 @@ class ApplicationController extends Controller
             'user_id' => $user->id,
             'face_photo_path' => $path,
             'status' => 'pending',
+        ]);
+
+        $legalService->recordAcceptance($user, 'consent_pd_idol', $request, null, [
+            'context' => 'idol_application',
         ]);
 
         return redirect()->route('idol.apply')->with('success', 'Заявка подана!');

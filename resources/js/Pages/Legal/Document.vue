@@ -41,13 +41,29 @@ defineProps({
             <article class="legal-card">
                 <div class="legal-meta">
                     <span class="legal-meta__badge">18+</span>
-                    <span class="legal-meta__text">Редакция {{ document.version }}</span>
+                    <span class="legal-meta__text">Редакция {{ document.version }} (текущая)</span>
                     <span class="legal-meta__hash" :title="document.sha256">
                         SHA-256: {{ document.sha256.slice(0, 12) }}…
                     </span>
                 </div>
 
+                <nav v-if="document.toc && document.toc.length > 1" class="legal-toc" aria-label="Содержание документа">
+                    <p class="legal-toc__title">Содержание</p>
+                    <ol class="legal-toc__list">
+                        <li v-for="item in document.toc" :key="item.id">
+                            <a :href="`#${item.id}`" class="legal-toc__link">{{ item.label }}</a>
+                        </li>
+                    </ol>
+                </nav>
+
                 <div class="legal-prose" v-html="document.html" />
+
+                <footer class="legal-archive">
+                    <p class="legal-archive__title">Архив редакций</p>
+                    <p class="legal-archive__text">
+                        Текущая редакция: <strong>{{ document.version }}</strong>. Предыдущих редакций нет — все будущие редакции будут сохраняться в архиве Оператора с указанием периода действия.
+                    </p>
+                </footer>
             </article>
         </div>
     </main>
@@ -233,6 +249,60 @@ defineProps({
     border: none;
     border-top: 1px solid rgba(255, 255, 255, 0.08);
     margin: 1.5rem 0;
+}
+
+.legal-toc {
+    margin: 0 0 1.5rem;
+    padding: 0.9rem 1.1rem;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.legal-toc__title {
+    margin: 0 0 0.5rem;
+    font-size: 0.74rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.legal-toc__list {
+    margin: 0;
+    padding-left: 1.25rem;
+    display: grid;
+    gap: 0.25rem;
+}
+
+.legal-toc__link {
+    font-size: 0.85rem;
+    color: rgba(255, 178, 239, 0.9);
+    text-decoration: none;
+}
+
+.legal-toc__link:hover {
+    text-decoration: underline;
+}
+
+.legal-archive {
+    margin-top: 2rem;
+    padding-top: 1rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 0.82rem;
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.legal-archive__title {
+    margin: 0 0 0.35rem;
+    font-size: 0.74rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: rgba(255, 255, 255, 0.45);
+}
+
+.legal-archive__text {
+    margin: 0;
+    line-height: 1.5;
 }
 
 @media (max-width: 860px) {

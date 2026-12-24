@@ -56,6 +56,8 @@ class User extends Authenticatable implements MustVerifyEmail
         'payout_requisites_changed_at',
         'is_payout_ready',
         'idol_status_revoked_at',
+        'marketing_unsubscribed_at',
+        'pd_spread_notice',
     ];
 
     protected $hidden = [
@@ -84,6 +86,8 @@ class User extends Authenticatable implements MustVerifyEmail
             'payout_requisites_changed_at' => 'datetime',
             'is_payout_ready' => 'boolean',
             'idol_status_revoked_at' => 'datetime',
+            'marketing_unsubscribed_at' => 'datetime',
+            'pd_spread_notice' => 'array',
         ];
     }
 
@@ -318,6 +322,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'ban_reason' => null,
             'banned_by' => null,
             'gender' => null,
+            'pd_spread_notice' => null,
         ]);
 
         $this->save();

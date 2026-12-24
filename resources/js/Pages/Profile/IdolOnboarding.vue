@@ -356,6 +356,13 @@ const otpSendError = ref('');
 const legalForm = useForm({
     accept_agent_offer: false,
     accept_pd_spread: false,
+    full_name: '',
+    spread_categories: {
+        profile: true,
+        activity: true,
+        images: true,
+        voice: true,
+    },
     spread_prohibit_transfer: false,
     spread_conditions: '',
     otp_code: '',
@@ -690,10 +697,82 @@ function submitLegalAcceptance() {
                         </label>
                         <p v-if="legalForm.errors.accept_pd_spread" class="ob-error">{{ legalForm.errors.accept_pd_spread }}</p>
 
+                        <div style="display:flex;flex-direction:column;gap:0.4rem;">
+                            <label class="ob-label" for="legal-full-name" style="font-size:0.82rem;color:rgba(255,255,255,0.82);">
+                                ФИО субъекта ПДн (приватно, по Приказу РКН № 18)
+                            </label>
+                            <input
+                                id="legal-full-name"
+                                v-model="legalForm.full_name"
+                                type="text"
+                                maxlength="255"
+                                placeholder="Фамилия Имя Отчество"
+                                class="ob-input"
+                                required
+                            />
+                            <p style="font-size:0.75rem;color:rgba(255,255,255,0.52);margin:0;">
+                                Только для учёта согласия. Хранится в зашифрованном виде и не публикуется в анкете.
+                            </p>
+                            <p v-if="legalForm.errors.full_name" class="ob-error">{{ legalForm.errors.full_name }}</p>
+                        </div>
+
+                        <div style="display:flex;flex-direction:column;gap:0.5rem;padding:0.75rem 0.9rem;border-radius:10px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.03);">
+                            <p style="margin:0;font-size:0.82rem;font-weight:600;color:rgba(255,255,255,0.9);">
+                                Разрешение на распространение по категориям (Да / Нет, ст. 10.1 № 152-ФЗ):
+                            </p>
+                            <div style="display:grid;gap:0.45rem;font-size:0.8rem;color:rgba(255,255,255,0.78);">
+                                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;">
+                                    <span>Данные профиля (никнейм, пол, возраст, языки, часовой пояс)</span>
+                                    <span style="display:flex;gap:0.65rem;flex-shrink:0;">
+                                        <label><input v-model="legalForm.spread_categories.profile" type="radio" :value="true" /> Да</label>
+                                        <label><input v-model="legalForm.spread_categories.profile" type="radio" :value="false" /> Нет</label>
+                                    </span>
+                                </div>
+                                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;">
+                                    <span>Описание анкеты, интересы, черты, посты, услуги и отзывы</span>
+                                    <span style="display:flex;gap:0.65rem;flex-shrink:0;">
+                                        <label><input v-model="legalForm.spread_categories.activity" type="radio" :value="true" /> Да</label>
+                                        <label><input v-model="legalForm.spread_categories.activity" type="radio" :value="false" /> Нет</label>
+                                    </span>
+                                </div>
+                                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;">
+                                    <span>Изображения (аватар, обложка, фото постов и превью паков)</span>
+                                    <span style="display:flex;gap:0.65rem;flex-shrink:0;">
+                                        <label><input v-model="legalForm.spread_categories.images" type="radio" :value="true" /> Да</label>
+                                        <label><input v-model="legalForm.spread_categories.images" type="radio" :value="false" /> Нет</label>
+                                    </span>
+                                </div>
+                                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;">
+                                    <span>Аудиозапись голоса (голосовое приветствие в профиле)</span>
+                                    <span style="display:flex;gap:0.65rem;flex-shrink:0;">
+                                        <label><input v-model="legalForm.spread_categories.voice" type="radio" :value="true" /> Да</label>
+                                        <label><input v-model="legalForm.spread_categories.voice" type="radio" :value="false" /> Нет</label>
+                                    </span>
+                                </div>
+                            </div>
+                            <p v-if="legalForm.errors.spread_categories" class="ob-error">{{ legalForm.errors.spread_categories }}</p>
+                        </div>
+
                         <label style="display:flex;gap:0.6rem;align-items:flex-start;font-size:0.8rem;color:rgba(255,255,255,0.65);">
                             <input v-model="legalForm.spread_prohibit_transfer" type="checkbox" style="margin-top:0.15rem;" />
                             <span>Установить запрет на передачу моих публичных ПДн третьим лицам вне Платформы (ч. 9 ст. 10.1 № 152-ФЗ)</span>
                         </label>
+
+                        <div style="display:flex;flex-direction:column;gap:0.35rem;">
+                            <label class="ob-label" for="spread-conditions" style="font-size:0.8rem;color:rgba(255,255,255,0.72);">
+                                Дополнительные условия и запреты обработки (необязательно, до 500 символов)
+                            </label>
+                            <textarea
+                                id="spread-conditions"
+                                v-model="legalForm.spread_conditions"
+                                rows="2"
+                                maxlength="500"
+                                placeholder="Например: запрет использования в рекламных материалах вне сайта"
+                                class="ob-input"
+                                style="resize:vertical;"
+                            />
+                            <p v-if="legalForm.errors.spread_conditions" class="ob-error">{{ legalForm.errors.spread_conditions }}</p>
+                        </div>
 
                         <div style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:center;">
                             <button

@@ -19,6 +19,11 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->trustProxies(at: '*');
 
+        // RFC 8058 One-Click Unsubscribe POST from mail clients (protected by HMAC signed URL)
+        $middleware->validateCsrfTokens(except: [
+            'marketing/unsubscribe/*',
+        ]);
+
         $middleware->web(append: [
             \App\Http\Middleware\SetLocale::class,
             \App\Http\Middleware\HandleInertiaRequests::class,

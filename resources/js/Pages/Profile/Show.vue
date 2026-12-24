@@ -57,6 +57,7 @@ const props = defineProps({
     servicePriceLimits: { default: null },
     isBlockedByIdol: { type: Boolean, default: false },
     isFollowing: { type: Boolean, default: false },
+    pdSpreadNotice: { type: Object, default: null },
     contentPacks: { default: null },
     contentPackPriceLimits: { default: null },
     purchasedPackIds: { default: () => [] },
@@ -1012,6 +1013,21 @@ onMounted(async () => {
             </div>
         </form>
     </SiteModal>
+
+    <aside
+        v-if="isIdol && pdSpreadNotice && (pdSpreadNotice.prohibit_transfer_to_third_parties || pdSpreadNotice.conditions)"
+        class="pd-spread-notice"
+        aria-label="Условия распространения персональных данных"
+        style="max-width: 1120px; margin: 0.75rem auto 1.5rem; padding: 0.6rem 0.9rem; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(10, 7, 20, 0.6); font-size: 0.76rem; line-height: 1.45; color: rgba(255, 255, 255, 0.68);"
+    >
+        <strong style="color: rgba(255, 255, 255, 0.88);">Условия распространения ПДн (ч. 10 ст. 10.1 № 152-ФЗ):</strong>
+        <span v-if="pdSpreadNotice.prohibit_transfer_to_third_parties">
+            Запрещена передача данных третьим лицам вне Платформы.
+        </span>
+        <span v-if="pdSpreadNotice.conditions">
+            {{ pdSpreadNotice.conditions }}
+        </span>
+    </aside>
 </template>
 
 <!-- driver.js dark theme override (non-scoped) -->

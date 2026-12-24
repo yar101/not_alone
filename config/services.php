@@ -48,4 +48,8 @@ return [
         'webhook_secret' => env('PAYMENT_WEBHOOK_SECRET', ''),
         'is_sandbox' => (bool) env('PAYMENT_GATEWAY_IS_SANDBOX', false),
     ],
+
+    'legal' => [
+        'blocked_registry_pepper' => env('BLOCKED_REGISTRY_PEPPER', ''),
+    ],
 ];

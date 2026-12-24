@@ -65,6 +65,7 @@ class LegalAndFeatureGuardTest extends TestCase
             '/privacy',
             '/rules',
             '/consents/pd',
+            '/consents/pd-idol',
             '/consents/pd-spread',
             '/consents/marketing',
         ];
@@ -78,12 +79,11 @@ class LegalAndFeatureGuardTest extends TestCase
 
         $service = app(LegalAcceptanceService::class);
         $pdHash = $service->getDocumentHash('consent_pd');
+        $pdIdolHash = $service->getDocumentHash('consent_pd_idol');
         $spreadHash = $service->getDocumentHash('consent_pd_spread');
         $marketingHash = $service->getDocumentHash('consent_marketing');
 
-        $this->assertNotSame($pdHash, $spreadHash);
-        $this->assertNotSame($pdHash, $marketingHash);
-        $this->assertNotSame($spreadHash, $marketingHash);
+        $this->assertCount(4, array_unique([$pdHash, $pdIdolHash, $spreadHash, $marketingHash]));
 
         $this->assertStringNotContainsString('распространение моих персональных данных', $service->getDocumentContent('consent_pd')['markdown']);
         $this->assertStringNotContainsString('рекламного характера', $service->getDocumentContent('consent_pd')['markdown']);
@@ -169,7 +169,15 @@ class LegalAndFeatureGuardTest extends TestCase
             ->post(route('profile.idol_onboarding.legal.accept'), [
                 'accept_agent_offer' => true,
                 'accept_pd_spread' => true,
+                'full_name' => 'Иванова Анна Сергеевна',
+                'spread_categories' => [
+                    'profile' => true,
+                    'activity' => true,
+                    'images' => true,
+                    'voice' => false,
+                ],
                 'spread_prohibit_transfer' => true,
+                'spread_conditions' => 'Не использовать в сторонней рекламе',
                 'otp_code' => $capturedCode,
             ])
             ->assertSessionHasNoErrors()
@@ -185,6 +193,13 @@ class LegalAndFeatureGuardTest extends TestCase
             ->firstOrFail();
         $this->assertNotNull($spread->otp_log_id);
         $this->assertTrue((bool) ($spread->metadata['prohibit_transfer_to_third_parties'] ?? false));
+        $this->assertNotEmpty($spread->metadata['full_name_encrypted'] ?? null);
+        $this->assertStringNotContainsString('Иванова', json_encode($spread->metadata, JSON_UNESCAPED_UNICODE));
+
+        $idol->refresh();
+        $this->assertTrue((bool) ($idol->pd_spread_notice['prohibit_transfer_to_third_parties'] ?? false));
+        $this->assertFalse((bool) ($idol->pd_spread_notice['categories']['voice'] ?? true));
+        $this->assertStringNotContainsString('Иванова', json_encode($idol->pd_spread_notice, JSON_UNESCAPED_UNICODE));
     }
 
     public function test_agent_report_includes_closed_orders_and_content_packs_with_10_business_days_deadline(): void

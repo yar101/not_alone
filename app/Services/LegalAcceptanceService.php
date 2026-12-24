@@ -57,6 +57,11 @@ class LegalAcceptanceService
             'title' => 'Согласие на обработку персональных данных',
             'version' => self::DOCUMENT_VERSION,
         ],
+        'consent_pd_idol' => [
+            'file' => '06e_consent_pd_idol.md',
+            'title' => 'Согласие на обработку ПДн кандидата и Айдола (НПД)',
+            'version' => self::DOCUMENT_VERSION,
+        ],
         'consent_pd_spread' => [
             'file' => '06b_consent_pd_spread.md',
             'title' => 'Согласие на распространение персональных данных (ст. 10.1 152-ФЗ)',
@@ -138,6 +143,28 @@ class LegalAcceptanceService
             ->where('document_type', $documentType)
             ->when($version, fn ($q) => $q->where('document_version', $version))
             ->exists();
+    }
+
+    /**
+     * Отозвать согласие на рекламные рассылки (ч. 1 ст. 18 № 38-ФЗ) с append-only фиксацией.
+     */
+    public function revokeMarketingConsent(User $user, ?Request $request = null): void
+    {
+        if ($user->marketing_unsubscribed_at === null) {
+            $user->forceFill(['marketing_unsubscribed_at' => now()])->save();
+        }
+
+        LegalAcceptance::create([
+            'user_id' => $user->id,
+            'document_type' => 'consent_marketing_revoked',
+            'document_version' => self::DOCUMENT_VERSION,
+            'document_sha256' => $this->getDocumentHash('consent_marketing'),
+            'accepted_at' => now(),
+            'ip_address' => $request?->ip(),
+            'user_agent' => $request?->userAgent(),
+            'otp_log_id' => null,
+            'metadata' => ['source' => 'one_click_unsubscribe'],
+        ]);
     }
 
     /**

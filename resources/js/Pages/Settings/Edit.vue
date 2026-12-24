@@ -12,6 +12,10 @@ defineOptions({ layout: AppLayout });
 defineProps({
     mustVerifyEmail: { type: Boolean },
     status: { type: String },
+    closingPayoutEligible: { type: Boolean, default: false },
+    closingPayoutAmount: { type: Number, default: 0 },
+    hasBoundInn: { type: Boolean, default: false },
+    taxIdCooldownDays: { type: Number, default: 365 },
 });
 
 const activeTab = ref('profile');
@@ -81,7 +85,12 @@ const logout = () => {
                                 </button>
                             </section>
 
-                            <DeleteUserForm />
+                            <DeleteUserForm
+                                :closing-payout-eligible="closingPayoutEligible"
+                                :closing-payout-amount="closingPayoutAmount"
+                                :has-bound-inn="hasBoundInn"
+                                :tax-id-cooldown-days="taxIdCooldownDays"
+                            />
                         </div>
                     </div>
                 </transition>

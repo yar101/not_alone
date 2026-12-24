@@ -300,10 +300,17 @@ class UserController extends Controller
             ['reason' => $validated['reason'], 'until' => $validated['banned_until'] ?? null]
         );
 
+        app(\App\Services\BlockedRegistryService::class)->recordBan(
+            $user,
+            $validated['reason'],
+            auth('admin')->id(),
+            $request
+        );
+
         return back()->with('success', 'Пользователь заблокирован.');
     }
 
-    public function unban(User $user): RedirectResponse
+    public function unban(Request $request, User $user): RedirectResponse
     {
         $user->update([
             'is_banned' => false,
@@ -312,6 +319,12 @@ class UserController extends Controller
             'ban_reason' => null,
             'banned_by' => null,
         ]);
+
+        app(\App\Services\BlockedRegistryService::class)->removeByUser(
+            $user,
+            auth('admin')->id(),
+            $request
+        );
 
         AdminLogService::log(auth('admin')->id(), 'unban_user', 'user', $user->id);
 
