@@ -89,21 +89,42 @@ elif [ -t 0 ]; then
 fi
 export SEED_DEV
 
-# Run Docker Compose (build conditionally if BUILD=1, --build argument is passed, or image is missing)
-BUILD_FLAG=""
-if [ "${BUILD:-0}" = "1" ] || [[ "$*" == *"--build"* ]] || ! docker image inspect not_alone_app:dev >/dev/null 2>&1; then
-    BUILD_FLAG="--build"
+# Auto-detect when the Docker image needs to be rebuilt:
+# - explicit BUILD=1 or --build flag
+# - image not_alone_app:dev is missing
+# - Dockerfile or baked-in docker/* configs changed since last build
+BUILD_REASON=""
+IMAGE_STAMP="vendor/.docker-image.sha256"
+IMAGE_INPUT_HASH=""
+if command -v sha256sum >/dev/null 2>&1; then
+    IMAGE_INPUT_HASH="$(sha256sum Dockerfile docker/entrypoint.sh docker/supervisord.conf docker/php-fpm-prod.conf docker/nginx-prod.conf 2>/dev/null | sha256sum | awk '{print $1}')"
 fi
+
+if [ "${BUILD:-0}" = "1" ] || [[ "$*" == *"--build"* ]]; then
+    BUILD_REASON="запрошен вручную (BUILD=1 / --build)"
+elif ! docker image inspect not_alone_app:dev >/dev/null 2>&1; then
+    BUILD_REASON="образ not_alone_app:dev отсутствует"
+elif [ -n "$IMAGE_INPUT_HASH" ] && [ "$(cat "$IMAGE_STAMP" 2>/dev/null)" != "$IMAGE_INPUT_HASH" ]; then
+    BUILD_REASON="изменились Dockerfile или конфиги docker/*"
+fi
+
+rebuild_image() {
+    echo "🐳 Building not_alone_app:dev (${BUILD_REASON})..."
+    docker compose build app
+    if [ -n "$IMAGE_INPUT_HASH" ]; then
+        mkdir -p "$(dirname "$IMAGE_STAMP")"
+        printf '%s\n' "$IMAGE_INPUT_HASH" > "$IMAGE_STAMP"
+    fi
+    BUILD_REASON=""
+}
 
 # Keep bind-mounted vendor/ in sync with composer.lock (without slowing down normal starts)
 if command -v sha256sum >/dev/null 2>&1 && [ -f composer.lock ]; then
     COMPOSER_LOCK_HASH="$(sha256sum composer.lock | awk '{print $1}')"
     COMPOSER_STAMP="vendor/.composer-lock.sha256"
     if [ ! -f vendor/autoload.php ] || [ ! -f "$COMPOSER_STAMP" ] || [ "$(cat "$COMPOSER_STAMP" 2>/dev/null)" != "$COMPOSER_LOCK_HASH" ]; then
-        if [ -n "$BUILD_FLAG" ]; then
-            echo "🐳 Building not_alone_app:dev before syncing vendor/..."
-            docker compose build app
-            BUILD_FLAG=""
+        if [ -n "$BUILD_REASON" ]; then
+            rebuild_image
         fi
         echo "📦 Syncing Composer dependencies (vendor/) with composer.lock..."
         docker compose run --rm --no-deps --entrypoint sh app -c \
@@ -165,4 +186,8 @@ fi
     done
 ) >/dev/null 2>&1 &
 
-docker compose up $BUILD_FLAG --remove-orphans
+if [ -n "$BUILD_REASON" ]; then
+    rebuild_image
+fi
+
+docker compose up --remove-orphans
