@@ -559,6 +559,81 @@ class ConversationController extends Controller
         return response()->json(['block' => null]);
     }
 
+    public function sendTelemostInvite(Request $request, Conversation $conversation): JsonResponse
+    {
+        $user = $request->user();
+        $conversation->loadMissing(['order', 'participants']);
+
+        abort_unless($conversation->participants->contains('user_id', $user->id), 403);
+
+        $order = $conversation->order;
+        if (! $order || $order->idol_id !== $user->id) {
+            return response()->json(['message' => 'Создать приглашение во встречу может только айдол заказа.'], 403);
+        }
+
+        if ($order->status !== \App\Enums\OrderStatus::Paid) {
+            return response()->json(['message' => 'Приглашение во встречу доступно только для оплаченного заказа.'], 422);
+        }
+
+        $data = $request->validate([
+            'url' => ['required', 'string', 'max:500'],
+            'title' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $rawUrl = trim($data['url']);
+        if (! preg_match('/^https?:\/\//i', $rawUrl)) {
+            $rawUrl = 'https://'.$rawUrl;
+        }
+
+        $parts = parse_url($rawUrl);
+        $host = mb_strtolower($parts['host'] ?? '');
+        $scheme = mb_strtolower($parts['scheme'] ?? '');
+
+        if ($scheme !== 'https' || ($host !== 'telemost.yandex.ru' && ! str_ends_with($host, '.telemost.yandex.ru'))) {
+            return response()->json([
+                'message' => 'Укажите корректную ссылку Яндекс.Телемост (https://telemost.yandex.ru/...).',
+            ], 422);
+        }
+
+        $title = trim((string) ($data['title'] ?? '')) ?: "Встреча по заказу #{$order->id}";
+
+        $msg = $conversation->messages()->create([
+            'sender_id' => $user->id,
+            'body' => $title,
+            'type' => 'call_invite',
+            'metadata' => [
+                'provider' => 'yandex_telemost',
+                'url' => $rawUrl,
+                'title' => $title,
+                'order_id' => $order->id,
+            ],
+        ]);
+
+        $conversation->touch();
+        $msg->load('sender');
+
+        $this->safeBroadcast(new MessageSent($msg));
+        foreach ($conversation->participants as $participant) {
+            $this->safeBroadcast(new NewMessageReceived(
+                $participant->user_id,
+                $conversation->id,
+                $msg,
+                $order->id,
+            ));
+        }
+
+        return response()->json([
+            'id' => $msg->id,
+            'body' => $msg->body,
+            'type' => $msg->type,
+            'metadata' => $msg->metadata,
+            'sender_id' => $msg->sender_id,
+            'sender_name' => $msg->sender?->name,
+            'sender_avatar' => $msg->sender?->avatar_url,
+            'created_at' => $msg->created_at?->toISOString(),
+        ]);
+    }
+
     private function blockStatus(Conversation $conversation, User $user): ?array
     {
         $participants = $conversation->participants;

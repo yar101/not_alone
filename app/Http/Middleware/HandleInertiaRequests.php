@@ -52,8 +52,10 @@ class HandleInertiaRequests extends Middleware
         $user = auth('web')->user();
         if ($user) {
             $user->loadMissing(['activeFrame', 'idolApplication']);
-            $wallet = $user->getOrCreateWallet();
-            $user->setRelation('wallet', $wallet);
+            if ($user->hasVerifiedEmail()) {
+                $wallet = $user->getOrCreateWallet();
+                $user->setRelation('wallet', $wallet);
+            }
         }
 
         $idolStatus = null;
@@ -98,6 +100,16 @@ class HandleInertiaRequests extends Middleware
             'pending_service_changes_count' => Inertia::defer(fn () => ServiceChangeRequest::where('status', 'pending')->count(), 'admin_badges'),
             'pending_content_packs_count' => Inertia::defer(fn () => ContentPack::where('status', 'pending_review')->count(), 'admin_badges'),
             'pending_content_pack_changes_count' => Inertia::defer(fn () => ContentPackChangeRequest::where('status', 'pending')->count(), 'admin_badges'),
+            'pending_profile_changes_count' => Inertia::defer(fn () => \App\Models\ProfileChangeRequest::whereIn('status', ['pending', 'has_remarks'])->count(), 'admin_badges'),
+            'pending_appeals_count' => Inertia::defer(fn () => \App\Models\BanAppeal::where('status', 'pending')->count(), 'admin_badges'),
+            'pending_support_unread_count' => Inertia::defer(fn () => \App\Models\Conversation::where('is_support', true)
+                ->whereNull('closed_at')
+                ->whereHas('messages', fn ($q) => $q->whereNotNull('sender_id')
+                    ->where(function ($sub) {
+                        $sub->whereColumn('messages.created_at', '>', 'conversations.admin_read_at')
+                            ->orWhereNull('conversations.admin_read_at');
+                    }))
+                ->count(), 'admin_badges'),
             'pending_disputes_count' => Inertia::defer(fn () => OrderDispute::where('status', 'open')->count(), 'admin_badges'),
             'pending_reports_count' => Inertia::defer(fn () => UserReport::where('status', 'pending')->count(), 'admin_badges'),
             'pending_trait_suggestions_count' => Inertia::defer(fn () => TraitSuggestion::where('status', 'pending')->count(), 'admin_badges'),
@@ -109,6 +121,9 @@ class HandleInertiaRequests extends Middleware
             'pending_service_changes_count' => 0,
             'pending_content_packs_count' => 0,
             'pending_content_pack_changes_count' => 0,
+            'pending_profile_changes_count' => 0,
+            'pending_appeals_count' => 0,
+            'pending_support_unread_count' => 0,
             'pending_disputes_count' => 0,
             'pending_reports_count' => 0,
             'pending_trait_suggestions_count' => 0,
@@ -175,6 +190,11 @@ class HandleInertiaRequests extends Middleware
             'customer_service_fee_percent' => (float) PlatformSetting::get('order_customer_service_fee_percent', config('services.payments.order_customer_service_fee_percent', 0.0)),
             'platform_fee_percent' => (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 8.0)),
             'withdrawal_fee_percent' => (float) PlatformSetting::get('withdrawal_fee_percent', config('services.payments.withdrawal_fee_percent', 0.0)),
+            'payment_limits' => fn () => [
+                'cart_max_items' => app(\App\Services\PriceLimitService::class)->getCartMaxItems(),
+                'cart_max_total' => app(\App\Services\PriceLimitService::class)->getCartMaxTotal(),
+                'order_max_total' => app(\App\Services\PriceLimitService::class)->getOrderMaxTotal(),
+            ],
             'features' => fn () => config('features', []),
             'vapid_public_key' => config('webpush.vapid.public_key'),
             'ziggy' => fn () => [

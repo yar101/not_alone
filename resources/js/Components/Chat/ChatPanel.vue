@@ -394,6 +394,37 @@ const acceptModal = ref(false);
 // ── Complete order confirm modal ──────────────────────────
 const completeModal = ref(false);
 
+// ── Yandex Telemost invite modal (#201) ───────────────────
+const telemostModalOpen = ref(false);
+const telemostUrl = ref("");
+const telemostTitle = ref("");
+const telemostSending = ref(false);
+const telemostError = ref("");
+
+async function sendTelemostInvite() {
+    const convId = activeConversation.value?.id;
+    if (!convId || !telemostUrl.value.trim() || telemostSending.value) return;
+    telemostSending.value = true;
+    telemostError.value = "";
+    try {
+        const { data } = await axios.post(route("conversations.telemost-invite", convId), {
+            url: telemostUrl.value.trim(),
+            title: telemostTitle.value.trim() || null,
+        });
+        if (!messages.value.some((m) => m.id === data.id)) {
+            messages.value.push(data);
+        }
+        telemostUrl.value = "";
+        telemostTitle.value = "";
+        telemostModalOpen.value = false;
+        nextTick(() => scrollToBottom?.());
+    } catch (e) {
+        telemostError.value = extractErrorMessage(e, "Не удалось отправить приглашение во встречу.");
+    } finally {
+        telemostSending.value = false;
+    }
+}
+
 // ── Cancel order modal ────────────────────────────────────
 const cancelModal = ref(false);
 const cancelReason = ref("");
@@ -1619,6 +1650,10 @@ function getMsgPreview(msg) {
     if (msg.type === "image")
         return `[${__("chat.photo.label") || "фото"}]`;
     if (msg.type === "service_offer") return __("chat.msg.offer_label");
+    if (msg.type === "entity_card")
+        return msg.metadata?.title || msg.body || "Обращение";
+    if (msg.type === "call_invite")
+        return `🎥 ${msg.metadata?.title || "Встреча в Яндекс.Телемост"}`;
     if (msg.type === "system") {
         const ev = msg.metadata?.event;
         if (ev === "order_created") return __("chat.msg.order_placed");
@@ -3342,6 +3377,48 @@ function formatDate(iso) {
                                                     <template
                                                         v-if="
                                                             item.msg.type ===
+                                                            'entity_card'
+                                                        "
+                                                    >
+                                                        <div class="space-y-1">
+                                                            <div class="font-semibold text-[13px]">
+                                                                {{ item.msg.metadata?.title || item.msg.body }}
+                                                            </div>
+                                                            <div
+                                                                v-if="item.msg.metadata?.summary"
+                                                                class="text-[12px] opacity-85 whitespace-pre-wrap"
+                                                            >
+                                                                {{ item.msg.metadata.summary }}
+                                                            </div>
+                                                        </div>
+                                                    </template>
+                                                    <template
+                                                        v-else-if="
+                                                            item.msg.type ===
+                                                            'call_invite'
+                                                        "
+                                                    >
+                                                        <div class="rounded-lg border border-sky-400/40 bg-sky-950/40 p-2.5 space-y-1.5 min-w-[210px]">
+                                                            <div class="text-[11px] uppercase tracking-wide text-sky-300 font-semibold">
+                                                                Яндекс.Телемост
+                                                            </div>
+                                                            <div class="font-semibold text-[13px] text-white">
+                                                                {{ item.msg.metadata?.title || item.msg.body }}
+                                                            </div>
+                                                            <a
+                                                                v-if="item.msg.metadata?.url"
+                                                                :href="item.msg.metadata.url"
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                class="inline-flex items-center justify-center w-full mt-1 px-3 py-1.5 rounded-md bg-sky-400 text-zinc-950 text-xs font-semibold hover:bg-sky-300"
+                                                            >
+                                                                Присоединиться ↗
+                                                            </a>
+                                                        </div>
+                                                    </template>
+                                                    <template
+                                                        v-else-if="
+                                                            item.msg.type ===
                                                                 'image' &&
                                                             item.msg.metadata
                                                                 ?.image_url
@@ -3609,6 +3686,14 @@ function formatDate(iso) {
                                         <template v-else>{{
                                             __("chat.btn.pay_order")
                                         }}</template>
+                                    </button>
+                                    <button
+                                        v-if="activeOrderData.status === 'paid' && !activeOrderData.is_customer"
+                                        type="button"
+                                        class="chat-order-btn chat-order-btn--telemost"
+                                        @click="telemostModalOpen = true; telemostError = '';"
+                                    >
+                                        Встреча в Телемост
                                     </button>
                                     <button
                                         v-if="activeOrderData.status === 'paid'"
@@ -4299,6 +4384,64 @@ function formatDate(iso) {
             </div>
         </Transition>
     </Teleport>
+    <!-- Yandex Telemost Invite Modal (#201) -->
+    <SiteModal :show="telemostModalOpen" :compact="true" @close="telemostModalOpen = false">
+        <div class="p-4 space-y-3 text-sm text-zinc-100">
+            <h3 class="text-base font-semibold">Встреча в Яндекс.Телемост</h3>
+            <p class="text-xs text-zinc-400 leading-relaxed">
+                Создайте конференцию на официальном сайте Яндекс.Телемост и вставьте ссылку ниже — она отправится карточкой в чат заказа.
+            </p>
+            <a
+                href="https://telemost.yandex.ru/"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center justify-center w-full px-3 py-2 rounded-lg border border-sky-400/50 bg-sky-500/15 text-sky-200 text-xs font-medium hover:bg-sky-500/25"
+            >
+                Открыть telemost.yandex.ru ↗
+            </a>
+            <div class="space-y-1">
+                <label for="telemost-url-input" class="text-xs text-zinc-300">Ссылка на встречу *</label>
+                <input
+                    id="telemost-url-input"
+                    v-model="telemostUrl"
+                    name="telemost_url"
+                    type="url"
+                    placeholder="https://telemost.yandex.ru/j/..."
+                    class="w-full px-3 py-2 rounded-lg border border-white/15 bg-black/40 text-xs text-white"
+                />
+            </div>
+            <div class="space-y-1">
+                <label for="telemost-title-input" class="text-xs text-zinc-300">Название встречи (необязательно)</label>
+                <input
+                    id="telemost-title-input"
+                    v-model="telemostTitle"
+                    name="telemost_title"
+                    type="text"
+                    maxlength="120"
+                    placeholder="Например: Разговор по заказу"
+                    class="w-full px-3 py-2 rounded-lg border border-white/15 bg-black/40 text-xs text-white"
+                />
+            </div>
+            <p v-if="telemostError" class="text-xs text-rose-400">{{ telemostError }}</p>
+            <div class="flex justify-end gap-2 pt-1">
+                <button
+                    type="button"
+                    class="px-3 py-1.5 rounded-lg border border-white/15 text-xs text-zinc-300"
+                    @click="telemostModalOpen = false"
+                >
+                    Отмена
+                </button>
+                <button
+                    type="button"
+                    class="px-3 py-1.5 rounded-lg bg-sky-400 text-zinc-950 text-xs font-semibold disabled:opacity-50"
+                    :disabled="!telemostUrl.trim() || telemostSending"
+                    @click="sendTelemostInvite"
+                >
+                    {{ telemostSending ? "Отправка…" : "Отправить в чат" }}
+                </button>
+            </div>
+        </div>
+    </SiteModal>
 </template>
 
 <style scoped>
@@ -7093,6 +7236,19 @@ function formatDate(iso) {
     border: 1px solid rgba(60, 200, 120, 0.35);
     color: rgba(80, 240, 160, 0.88);
     box-shadow: 0 0 12px rgba(60, 200, 120, 0.05);
+}
+
+.chat-order-btn--telemost {
+    background: rgba(56, 189, 248, 0.09);
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    color: #bae6fd;
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.06);
+}
+
+.chat-order-btn--telemost:hover {
+    background: rgba(56, 189, 248, 0.18);
+    border-color: rgba(56, 189, 248, 0.65);
+    color: #e0f2fe;
 }
 
 .chat-order-btn--complete::after {

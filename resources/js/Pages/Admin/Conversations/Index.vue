@@ -344,6 +344,14 @@ function getSystemText(msg) {
                             </div>
 
                             <div
+                                v-else-if="msg.type === 'entity_card'"
+                                class="max-w-[75%] rounded-xl border border-violet-500/40 bg-violet-950/30 p-3 text-xs space-y-1 my-1"
+                            >
+                                <div class="font-semibold text-violet-200">{{ msg.metadata?.title || msg.body }}</div>
+                                <div v-if="msg.metadata?.summary" class="text-zinc-300 whitespace-pre-wrap">{{ msg.metadata.summary }}</div>
+                            </div>
+
+                            <div
                                 v-else
                                 class="max-w-[70%] rounded-xl p-3 text-xs space-y-1 shadow-sm"
                                 :class="msg.sender_id === activeConversation.participants?.[0]?.id

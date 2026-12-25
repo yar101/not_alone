@@ -1,0 +1,14 @@
+{
+  "documents": {
+    "terms": { "current_version": "v1.0", "effective_from": "2026-12-21", "archive": [] },
+    "agent_offer": { "current_version": "v1.0", "effective_from": "2026-12-21", "archive": [] },
+    "tariffs": { "current_version": "v1.0", "effective_from": "2026-12-21", "archive": [] },
+    "pep_agreement": { "current_version": "v1.0", "effective_from": "2026-12-21", "archive": [] },
+    "privacy": { "current_version": "v1.0", "effective_from": "2026-12-21", "archive": [] },
+    "consent_pd": { "current_version": "v1.0", "effective_from": "2026-12-21", "archive": [] },
+    "consent_pd_idol": { "current_version": "v1.0", "effective_from": "2026-12-21", "archive": [] },
+    "consent_pd_spread": { "current_version": "v1.0", "effective_from": "2026-12-21", "archive": [] },
+    "consent_marketing": { "current_version": "v1.0", "effective_from": "2026-12-21", "archive": [] },
+    "rules": { "current_version": "v1.0", "effective_from": "2026-12-21", "archive": [] }
+  }
+}

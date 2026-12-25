@@ -34,6 +34,21 @@ const chatHasMore  = ref(false);
 const chatOpen     = ref(false);
 const chatConvId   = ref(null);
 const resolveError = ref('');
+const openingSupport = ref(false);
+
+async function openSupportChat(userId, disputeId) {
+    if (!userId || openingSupport.value) return;
+    openingSupport.value = true;
+    try {
+        const { data } = await axios.post(route('admin.support.store'), {
+            user_id: userId,
+            entity: { entity_type: 'order_dispute', entity_id: disputeId },
+        });
+        router.visit(route('admin.support.index', { conversation_id: data.id }));
+    } finally {
+        openingSupport.value = false;
+    }
+}
 
 function openDrawer(dispute) {
     selected.value     = dispute;
@@ -445,20 +460,42 @@ const STATUS_LABELS = { open: 'Открыт', approved: 'Удовлетворё�
             </div>
 
             <template #footer>
-                <div class="flex items-center justify-end gap-2">
-                    <AdminButton variant="outline" size="sm" @click="closeDrawer">
-                        Закрыть
-                    </AdminButton>
-                    <AdminButton
-                        v-if="selected?.status === 'open'"
-                        :variant="decision === 'approved' ? 'success' : 'destructive'"
-                        size="sm"
-                        :disabled="!decision || submitting"
-                        :loading="submitting"
-                        @click="submitResolve"
-                    >
-                        Зафиксировать решение
-                    </AdminButton>
+                <div class="flex flex-wrap items-center justify-between gap-2 w-full">
+                    <div class="flex items-center gap-2">
+                        <AdminButton
+                            v-if="selected?.order?.customer?.id"
+                            variant="outline"
+                            size="sm"
+                            :disabled="openingSupport"
+                            @click="openSupportChat(selected.order.customer.id, selected.id)"
+                        >
+                            Чат с клиентом
+                        </AdminButton>
+                        <AdminButton
+                            v-if="selected?.order?.idol?.id"
+                            variant="outline"
+                            size="sm"
+                            :disabled="openingSupport"
+                            @click="openSupportChat(selected.order.idol.id, selected.id)"
+                        >
+                            Чат с айдолом
+                        </AdminButton>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <AdminButton variant="outline" size="sm" @click="closeDrawer">
+                            Закрыть
+                        </AdminButton>
+                        <AdminButton
+                            v-if="selected?.status === 'open'"
+                            :variant="decision === 'approved' ? 'success' : 'destructive'"
+                            size="sm"
+                            :disabled="!decision || submitting"
+                            :loading="submitting"
+                            @click="submitResolve"
+                        >
+                            Зафиксировать решение
+                        </AdminButton>
+                    </div>
                 </div>
             </template>
         </AdminDrawer>

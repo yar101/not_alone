@@ -56,6 +56,7 @@ Route::get('/sitemap.xml', function () {
         '/about',
         '/catalog',
         '/contacts',
+        '/help',
         '/payment-info',
         '/terms',
         '/agent-offer',
@@ -123,7 +124,12 @@ Route::get('/users/{user}/content-packs', [ContentPackController::class, 'indexF
 Route::get('/users/{user}/services', [ServiceController::class, 'indexForProfile'])->name('profile.services.index-for-profile');
 Route::get('/reviews/epithets', [ReviewController::class, 'epithets'])->name('reviews.epithets');
 Route::get('/users/{user}/reviews', [ReviewController::class, 'index'])->name('users.reviews');
+Route::get('/help', [HelpController::class, 'page'])->name('help.index');
 Route::get('/api/help-center', [HelpController::class, 'index'])->name('help.data');
+
+// Public ban appeal form (signed by opaque token in UserBannedNotification, no login required)
+Route::get('/appeals/create', [\App\Http\Controllers\BanAppealController::class, 'create'])->name('appeals.create');
+Route::post('/appeals', [\App\Http\Controllers\BanAppealController::class, 'store'])->middleware('throttle:10,1')->name('appeals.store');
 
 // ── Authenticated & Active User Routes ─────────────────────────────────────────
 Route::middleware(['auth', 'not_banned'])->group(function () {
@@ -148,6 +154,8 @@ Route::middleware(['auth', 'not_banned'])->group(function () {
         Route::patch('/profile/checklist', [UserProfileController::class, 'updateChecklist'])->name('profile.update.checklist');
         Route::post('/profile/avatar', [UserProfileController::class, 'updateAvatar'])->name('profile.update.avatar');
         Route::delete('/profile/avatar', [UserProfileController::class, 'deleteAvatar'])->name('profile.delete.avatar');
+        Route::post('/profile/avatars/{avatar}/activate', [UserProfileController::class, 'activateAvatar'])->name('profile.avatars.activate');
+        Route::delete('/profile/avatars/{avatar}', [UserProfileController::class, 'destroyAvatar'])->name('profile.avatars.destroy');
         Route::post('/profile/posts', [UserProfileController::class, 'storePost'])->name('profile.posts.store');
         Route::delete('/profile/posts/{post}', [UserProfileController::class, 'destroyPost'])->name('profile.posts.destroy');
         Route::post('/posts/{post}/like', [UserProfileController::class, 'toggleLike'])->name('posts.like');
@@ -176,6 +184,9 @@ Route::middleware(['auth', 'not_banned'])->group(function () {
         Route::post('/idol/apply', [IdolApplicationController::class, 'store'])->name('idol.apply.store');
         Route::post('/idol/quiz/start', [QuizController::class, 'start'])->name('idol.quiz.start');
         Route::post('/idol/quiz/answer', [QuizController::class, 'answer'])->name('idol.quiz.answer');
+
+        // Idol Superguide (approved idols only; does not touch idol_article / /idol/apply)
+        Route::get('/idol/guide', [\App\Http\Controllers\Idol\GuideController::class, 'show'])->name('idol.guide');
 
         // Idol Self-Employed Onboarding & SBP Requisites (422-ФЗ & Payment Gateway)
         Route::get('/profile/idol-onboarding', [IdolOnboardingController::class, 'show'])->name('profile.idol_onboarding');
@@ -252,6 +263,7 @@ Route::middleware(['auth', 'not_banned'])->group(function () {
     Route::post('/conversations/{conversation}/messages', [ConversationController::class, 'message'])->middleware('throttle:120,1')->name('conversations.message');
     Route::post('/conversations/{conversation}/upload', [ConversationController::class, 'upload'])->middleware('throttle:30,1')->name('conversations.upload');
     Route::post('/conversations/{conversation}/offer-services', [ConversationController::class, 'offerServices'])->name('conversations.offer-services');
+    Route::post('/conversations/{conversation}/telemost-invite', [ConversationController::class, 'sendTelemostInvite'])->middleware('throttle:20,1')->name('conversations.telemost-invite');
     Route::post('/conversations/{conversation}/block', [ConversationController::class, 'block'])->name('conversations.block');
     Route::delete('/conversations/{conversation}/block', [ConversationController::class, 'unblock'])->name('conversations.unblock');
 
@@ -278,6 +290,9 @@ Route::middleware(['auth', 'not_banned'])->group(function () {
         Route::get('/api/wallet', [WalletController::class, 'showJson'])->name('wallet.data');
         Route::get('/api/wallet/holds', [WalletController::class, 'holds'])->name('wallet.holds');
         Route::post('/api/wallet/withdraw', [WalletController::class, 'withdraw'])->middleware('throttle:30,1')->name('wallet.withdraw');
+        Route::get('/api/wallet/annual-summary/{year}', [WalletController::class, 'annualSummary'])->whereNumber('year')->name('wallet.annual-summary');
+        Route::get('/wallet/annual-summary/{year}/csv', [WalletController::class, 'exportAnnualSummaryCsv'])->whereNumber('year')->name('wallet.annual-summary.csv');
+        Route::get('/wallet/annual-summary/{year}/pdf', [WalletController::class, 'exportAnnualSummaryPdf'])->whereNumber('year')->name('wallet.annual-summary.pdf');
     });
 
     if (app()->environment(['local', 'testing'])) {

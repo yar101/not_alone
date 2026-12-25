@@ -94,6 +94,86 @@ class LegalAcceptanceService
         return hash_file('sha256', $path);
     }
 
+    public function getArchiveManifest(): array
+    {
+        $path = base_path('docs/legal/archive/manifest.json');
+        if (! File::exists($path)) {
+            return ['documents' => []];
+        }
+
+        $decoded = json_decode(File::get($path), true);
+
+        return is_array($decoded) && isset($decoded['documents']) ? $decoded : ['documents' => []];
+    }
+
+    /**
+     * @return array<int, array{version: string, effective_from: string, effective_to: ?string, sha256: string, summary: ?string}>
+     */
+    public function getArchiveEntries(string $documentType): array
+    {
+        $manifest = $this->getArchiveManifest();
+        $entries = $manifest['documents'][$documentType]['archive'] ?? [];
+
+        return array_values(array_map(fn (array $e) => [
+            'version' => (string) ($e['version'] ?? ''),
+            'effective_from' => (string) ($e['effective_from'] ?? ''),
+            'effective_to' => $e['effective_to'] ?? null,
+            'sha256' => (string) ($e['sha256'] ?? ''),
+            'summary' => $e['summary'] ?? null,
+        ], $entries));
+    }
+
+    public function getDocumentVersionMeta(string $documentType): array
+    {
+        $manifest = $this->getArchiveManifest();
+        $entry = $manifest['documents'][$documentType] ?? [];
+
+        return [
+            'version' => (string) ($entry['current_version'] ?? (self::DOCUMENTS[$documentType]['version'] ?? self::DOCUMENT_VERSION)),
+            'effective_from' => $entry['effective_from'] ?? null,
+        ];
+    }
+
+    public function getArchivedDocumentContent(string $documentType, string $version): ?array
+    {
+        $meta = self::DOCUMENTS[$documentType] ?? null;
+        if (! $meta) {
+            return null;
+        }
+
+        $manifest = $this->getArchiveManifest();
+        $archive = $manifest['documents'][$documentType]['archive'] ?? [];
+        $matched = null;
+        foreach ($archive as $item) {
+            if (($item['version'] ?? null) === $version) {
+                $matched = $item;
+                break;
+            }
+        }
+
+        if (! $matched || empty($matched['file'])) {
+            return null;
+        }
+
+        $archiveRoot = realpath(base_path('docs/legal/archive'));
+        $filePath = $archiveRoot ? realpath($archiveRoot.'/'.ltrim((string) $matched['file'], '/')) : false;
+
+        if (! $archiveRoot || ! $filePath || ! str_starts_with($filePath, $archiveRoot.DIRECTORY_SEPARATOR) || ! File::exists($filePath)) {
+            return null;
+        }
+
+        return [
+            'type' => $documentType,
+            'title' => $meta['title'],
+            'version' => (string) $matched['version'],
+            'effective_from' => $matched['effective_from'] ?? null,
+            'effective_to' => $matched['effective_to'] ?? null,
+            'sha256' => (string) ($matched['sha256'] ?? hash_file('sha256', $filePath)),
+            'markdown' => File::get($filePath),
+            'is_archived' => true,
+        ];
+    }
+
     public function getDocumentContent(string $documentType): ?array
     {
         $meta = self::DOCUMENTS[$documentType] ?? null;

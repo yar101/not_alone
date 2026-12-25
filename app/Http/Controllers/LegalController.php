@@ -15,7 +15,13 @@ class LegalController extends Controller
 
     public function show(string $type): Response
     {
-        $doc = $this->legalService->getDocumentContent($type);
+        $requestedVersion = request()->query('version');
+        $currentMeta = $this->legalService->getDocumentVersionMeta($type);
+        $archive = $this->legalService->getArchiveEntries($type);
+
+        $doc = ($requestedVersion && $requestedVersion !== $currentMeta['version'])
+            ? $this->legalService->getArchivedDocumentContent($type, (string) $requestedVersion)
+            : $this->legalService->getDocumentContent($type);
 
         if (! $doc) {
             abort(404);
@@ -46,6 +52,11 @@ class LegalController extends Controller
                 'sha256' => $doc['sha256'],
                 'html' => $html,
                 'toc' => $toc,
+                'isArchived' => (bool) ($doc['is_archived'] ?? false),
+                'effectiveFrom' => $doc['effective_from'] ?? $currentMeta['effective_from'],
+                'effectiveTo' => $doc['effective_to'] ?? null,
+                'currentVersion' => $currentMeta['version'],
+                'archive' => $archive,
             ],
             'allDocuments' => collect([
                 ['type' => 'terms', 'href' => route('legal.terms'), 'label' => 'Оферта и ПС'],

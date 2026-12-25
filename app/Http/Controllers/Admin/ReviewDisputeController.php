@@ -74,9 +74,57 @@ class ReviewDisputeController extends Controller
         ]);
 
         $adminId = auth('admin')->id();
+        $resolved = $this->resolveSingle($reviewDispute, $request->decision, $request->admin_note, $adminId);
+
+        if (! $resolved) {
+            return back()->withErrors(['dispute' => 'Жалоба уже рассмотрена.']);
+        }
+
+        return back();
+    }
+
+    public function bulkResolve(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:100'],
+            'ids.*' => ['integer', 'exists:review_disputes,id'],
+            'decision' => ['required', 'in:approved,rejected'],
+            'admin_note' => ['required', 'string', 'max:2000'],
+        ]);
+
+        $adminId = auth('admin')->id();
+        $disputes = ReviewDispute::whereIn('id', array_unique($data['ids']))->get();
+        $processed = 0;
+
+        foreach ($disputes as $dispute) {
+            if ($this->resolveSingle($dispute, $data['decision'], $data['admin_note'], $adminId)) {
+                $processed++;
+            }
+        }
+
+        AdminLogService::log(
+            $adminId,
+            'bulk_resolve_review_disputes',
+            'review_dispute',
+            null,
+            [
+                'decision' => $data['decision'],
+                'count' => $processed,
+                'ids' => $data['ids'],
+                'note' => $data['admin_note'],
+            ]
+        );
+
+        $verb = $data['decision'] === 'approved' ? 'одобрено' : 'отклонено';
+
+        return back()->with('success', "Массово {$verb} жалоб: {$processed}.");
+    }
+
+    private function resolveSingle(ReviewDispute $reviewDispute, string $decision, ?string $adminNote, ?int $adminId): bool
+    {
         $alreadyResolved = false;
 
-        DB::transaction(function () use ($reviewDispute, $request, $adminId, &$alreadyResolved) {
+        DB::transaction(function () use ($reviewDispute, $decision, $adminNote, $adminId, &$alreadyResolved) {
             $lockedDispute = ReviewDispute::where('id', $reviewDispute->id)->lockForUpdate()->first();
             if (! $lockedDispute || $lockedDispute->status !== 'pending') {
                 $alreadyResolved = true;
@@ -85,14 +133,14 @@ class ReviewDisputeController extends Controller
             }
 
             $lockedDispute->update([
-                'status' => $request->decision,
-                'admin_note' => $request->admin_note,
+                'status' => $decision,
+                'admin_note' => $adminNote,
                 'resolved_at' => now(),
             ]);
 
             $idol = $lockedDispute->idol;
 
-            if ($request->decision === 'approved') {
+            if ($decision === 'approved') {
                 $review = $lockedDispute->review;
                 $review?->update(['is_hidden' => true]);
 
@@ -126,18 +174,18 @@ class ReviewDisputeController extends Controller
                 'review_dispute',
                 $lockedDispute->id,
                 [
-                    'decision' => $request->decision,
+                    'decision' => $decision,
                     'review_id' => $lockedDispute->review_id,
-                    'note' => $request->admin_note,
+                    'note' => $adminNote,
                 ]
             );
 
-            DB::afterCommit(function () use ($idol, $request) {
+            DB::afterCommit(function () use ($idol, $decision, $adminNote) {
                 if ($idol) {
-                    if ($request->decision === 'approved') {
-                        $idol->notify(new ReviewDisputeApprovedNotification($request->admin_note));
+                    if ($decision === 'approved') {
+                        $idol->notify(new ReviewDisputeApprovedNotification($adminNote));
                     } else {
-                        $idol->notify(new ReviewDisputeRejectedNotification($request->admin_note));
+                        $idol->notify(new ReviewDisputeRejectedNotification($adminNote));
                     }
 
                     $this->safeBroadcast(new NewNotification('private', $idol->id));
@@ -145,11 +193,7 @@ class ReviewDisputeController extends Controller
             });
         });
 
-        if ($alreadyResolved) {
-            return back()->withErrors(['dispute' => 'Жалоба уже рассмотрена.']);
-        }
-
-        return back();
+        return ! $alreadyResolved;
     }
 
     private function format(ReviewDispute $d): array

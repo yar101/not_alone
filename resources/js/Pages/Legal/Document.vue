@@ -42,9 +42,20 @@ defineProps({
             </aside>
 
             <article class="legal-card">
+                <div v-if="document.isArchived" class="legal-archive-banner">
+                    Вы просматриваете архивную редакцию <strong>{{ document.version }}</strong>
+                    <span v-if="document.effectiveFrom || document.effectiveTo">
+                        ({{ document.effectiveFrom || '…' }} — {{ document.effectiveTo || '…' }})
+                    </span>.
+                    <Link :href="`?`" class="legal-archive-link">Открыть действующую редакцию ({{ document.currentVersion }})</Link>
+                </div>
+
                 <div class="legal-meta">
                     <span class="legal-meta__badge">18+</span>
-                    <span class="legal-meta__text">Редакция {{ document.version }} (текущая)</span>
+                    <span class="legal-meta__text">
+                        Редакция {{ document.version }} ({{ document.isArchived ? 'архив' : 'текущая' }})
+                        <template v-if="document.effectiveFrom"> · с {{ document.effectiveFrom }}</template>
+                    </span>
                     <span class="legal-meta__hash" :title="document.sha256">
                         SHA-256: {{ document.sha256.slice(0, 12) }}…
                     </span>
@@ -64,7 +75,21 @@ defineProps({
                 <footer class="legal-archive">
                     <p class="legal-archive__title">Архив редакций</p>
                     <p class="legal-archive__text">
-                        Текущая редакция: <strong>{{ document.version }}</strong>. Предыдущих редакций нет — все будущие редакции будут сохраняться в архиве Оператора с указанием периода действия.
+                        Действующая редакция: <strong>{{ document.currentVersion || document.version }}</strong>
+                        <template v-if="document.effectiveFrom && !document.isArchived"> (действует с {{ document.effectiveFrom }})</template>.
+                    </p>
+                    <ul v-if="document.archive && document.archive.length" class="legal-archive__list">
+                        <li v-for="entry in document.archive" :key="entry.version" class="legal-archive__item">
+                            <Link :href="`?version=${encodeURIComponent(entry.version)}`" class="legal-archive-link">
+                                Редакция {{ entry.version }}
+                            </Link>
+                            <span>({{ entry.effective_from }} — {{ entry.effective_to || '…' }})</span>
+                            <code v-if="entry.sha256" class="legal-archive__sha">{{ entry.sha256.slice(0, 12) }}…</code>
+                            <span v-if="entry.summary">— {{ entry.summary }}</span>
+                        </li>
+                    </ul>
+                    <p v-else class="legal-archive__text legal-archive__text--muted">
+                        Предыдущих редакций нет — все будущие изменения будут сохраняться здесь с периодом действия и SHA-256.
                     </p>
                 </footer>
             </article>
@@ -306,6 +331,43 @@ defineProps({
 .legal-archive__text {
     margin: 0;
     line-height: 1.5;
+    color: rgba(255, 255, 255, 0.82);
+}
+
+.legal-archive__text--muted {
+    margin-top: 0.35rem;
+    color: rgba(255, 255, 255, 0.68);
+}
+
+.legal-archive-banner {
+    margin-bottom: 1rem;
+    padding: 0.75rem 1rem;
+    border-radius: 8px;
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    background: rgba(245, 158, 11, 0.1);
+    color: #fde68a;
+    font-size: 0.85rem;
+}
+
+.legal-archive-link {
+    color: #ffb2ef;
+    text-decoration: underline;
+}
+
+.legal-archive__list {
+    margin: 0.6rem 0 0;
+    padding-left: 1.15rem;
+    font-size: 0.84rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.legal-archive__sha {
+    font-size: 0.75rem;
+    opacity: 0.7;
+    margin-left: 0.25rem;
 }
 
 @media (max-width: 860px) {

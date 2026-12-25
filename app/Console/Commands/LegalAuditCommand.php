@@ -193,6 +193,32 @@ class LegalAuditCommand extends Command
             $errors[] = 'В lang/ru.json осталась строка «Баланс кошелька»';
         }
 
+        // 6. Проверка архивного манифеста и целостности SHA-256 архивных редакций
+        $manifestPath = base_path('docs/legal/archive/manifest.json');
+        if (! File::exists($manifestPath)) {
+            $errors[] = 'Отсутствует манифест архива редакций docs/legal/archive/manifest.json';
+        } else {
+            $manifest = json_decode(File::get($manifestPath), true);
+            if (! is_array($manifest) || ! isset($manifest['documents'])) {
+                $errors[] = 'Некорректный JSON в docs/legal/archive/manifest.json';
+            } else {
+                foreach ($manifest['documents'] as $docType => $meta) {
+                    foreach (($meta['archive'] ?? []) as $entry) {
+                        $relFile = (string) ($entry['file'] ?? '');
+                        $fullPath = base_path('docs/legal/archive/'.ltrim($relFile, '/'));
+                        if ($relFile === '' || ! File::exists($fullPath)) {
+                            $errors[] = "Отсутствует архивный файл {$docType} ({$relFile})";
+
+                            continue;
+                        }
+                        if (! empty($entry['sha256']) && hash_file('sha256', $fullPath) !== $entry['sha256']) {
+                            $errors[] = "Несовпадение SHA-256 для архивной редакции {$docType} {$entry['version']}";
+                        }
+                    }
+                }
+            }
+        }
+
         // Вывод результата
         $this->line('Проверено документов: '.count($hashes));
         foreach ($warnings as $warning) {

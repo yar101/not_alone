@@ -298,6 +298,22 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('/reconcile/{transaction}', [PayoutManagementController::class, 'reconcile'])->name('reconcile');
         });
 
+        // Profile moderation (all users)
+        Route::prefix('profile-moderation')->name('profile-moderation.')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Admin\ProfileModerationController::class, 'index'])->name('index');
+            Route::get('/{changeRequest}', [\App\Http\Controllers\Admin\ProfileModerationController::class, 'show'])->name('show');
+            Route::post('/{changeRequest}/decide', [\App\Http\Controllers\Admin\ProfileModerationController::class, 'decide'])->middleware('throttle:60,1')->name('decide');
+        });
+
+        // Blocked registry (3-year hashed ban list)
+        Route::get('/blocked-registry', [\App\Http\Controllers\Admin\BlockedRegistryController::class, 'index'])->name('blocked-registry.index');
+
+        // Ban appeals (30-day window, 10 business day SLA)
+        Route::prefix('appeals')->name('appeals.')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Admin\BanAppealController::class, 'index'])->name('index');
+            Route::patch('/{appeal}/resolve', [\App\Http\Controllers\Admin\BanAppealController::class, 'resolve'])->middleware('throttle:60,1')->name('resolve');
+        });
+
         // Disputes
         Route::get('/disputes', [DisputeController::class, 'index'])->name('disputes.index');
         Route::patch('/disputes/{dispute}/resolve', [DisputeController::class, 'resolve'])->middleware('throttle:60,1')->name('disputes.resolve');
@@ -305,6 +321,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // Review disputes
         Route::prefix('review-disputes')->name('review-disputes.')->group(function () {
             Route::get('/', [ReviewDisputeController::class, 'index'])->name('index');
+            Route::post('/bulk-resolve', [ReviewDisputeController::class, 'bulkResolve'])->middleware('throttle:60,1')->name('bulk-resolve');
             Route::patch('/{reviewDispute}/resolve', [ReviewDisputeController::class, 'resolve'])->middleware('throttle:60,1')->name('resolve');
         });
 

@@ -26,6 +26,9 @@ const pendingDisputesCount          = computed(() => page.props.pending_disputes
 const pendingTraitSuggestionsCount  = computed(() => page.props.pending_trait_suggestions_count ?? 0);
 const pendingInterestSuggestionsCount = computed(() => page.props.pending_interest_suggestions_count ?? 0);
 const pendingReviewDisputesCount    = computed(() => page.props.pending_review_disputes_count ?? 0);
+const pendingProfileChangesCount    = computed(() => page.props.pending_profile_changes_count ?? 0);
+const pendingAppealsCount           = computed(() => page.props.pending_appeals_count ?? 0);
+const pendingSupportUnreadCount     = computed(() => page.props.pending_support_unread_count ?? 0);
 
 const totalAttentionCount = computed(() => {
     return (
@@ -34,9 +37,12 @@ const totalAttentionCount = computed(() => {
         pendingServiceChangesCount.value +
         pendingContentPacksCount.value +
         pendingContentPackChangesCount.value +
+        pendingProfileChangesCount.value +
         pendingReportsCount.value +
         pendingDisputesCount.value +
         pendingReviewDisputesCount.value +
+        pendingAppealsCount.value +
+        pendingSupportUnreadCount.value +
         pendingTraitSuggestionsCount.value +
         pendingInterestSuggestionsCount.value
     );
@@ -99,8 +105,6 @@ const mobileOpen = ref(false);
 const servicesOpen      = ref(false);
 const contentPacksOpen  = ref(false);
 const quizOpen          = ref(false);
-const traitsOpen        = ref(false);
-const interestsOpen     = ref(false);
 
 const component = computed(() => page.component || '');
 
@@ -122,7 +126,10 @@ const sectionTitle = computed(() => {
     if (c.startsWith('Admin/Conversations')) return 'Переписки';
     if (c.startsWith('Admin/Strikes')) return 'Страйки';
     if (c.startsWith('Admin/Disputes')) return 'Споры по заказам';
-    if (c.startsWith('Admin/ReviewDisputes') || c.startsWith('Admin/Reviews')) return 'Отзывы и споры';
+    if (c.startsWith('Admin/ReviewDisputes') || c.startsWith('Admin/Reviews')) return 'Жалобы на отзывы';
+    if (c.startsWith('Admin/ProfileModeration')) return 'Модерация профилей';
+    if (c.startsWith('Admin/BlockedRegistry')) return 'Реестр заблокированных';
+    if (c.startsWith('Admin/Appeals')) return 'Апелляции на блокировки';
     if (c.startsWith('Admin/Reports')) return 'Жалобы пользователей';
     if (c.startsWith('Admin/Support')) return 'Техническая поддержка';
     if (c.startsWith('Admin/ChatBlocks')) return 'Блокировки в чате';
@@ -145,8 +152,6 @@ watch(component, (val) => {
     if (val?.startsWith('Admin/Services/')) servicesOpen.value = true;
     if (val?.startsWith('Admin/ContentPacks/')) contentPacksOpen.value = true;
     if (val?.startsWith('Admin/Quiz/')) quizOpen.value = true;
-    if (val?.startsWith('Admin/Traits/')) traitsOpen.value = true;
-    if (val?.startsWith('Admin/Interests/')) interestsOpen.value = true;
     mobileOpen.value = false;
 }, { immediate: true });
 
@@ -530,10 +535,40 @@ onUnmounted(() => {
                         <Link
                             :href="route('admin.support.index')"
                             :class="linkClass(route().current('admin.support.*'))"
-                            :title="isRail ? 'Поддержка' : undefined"
+                            :title="isRail ? `Поддержка (${pendingSupportUnreadCount})` : undefined"
                         >
                             <el-icon :size="18" class="shrink-0"><Headset /></el-icon>
-                            <span v-if="!isRail" class="truncate">Поддержка</span>
+                            <span v-if="!isRail" class="truncate flex-1">Поддержка</span>
+                            <span
+                                v-if="pendingSupportUnreadCount > 0"
+                                :class="[
+                                    isRail
+                                        ? 'absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-400 ring-2 ring-zinc-900 animate-pulse'
+                                        : 'inline-flex items-center justify-center px-1.5 py-0.5 text-[11px] font-bold rounded-full bg-rose-950/80 text-rose-300 border border-rose-800/80 shrink-0'
+                                ]"
+                            >
+                                <template v-if="!isRail">{{ pendingSupportUnreadCount }}</template>
+                            </span>
+                        </Link>
+
+                        <!-- Апелляции -->
+                        <Link
+                            :href="route('admin.appeals.index')"
+                            :class="linkClass(route().current('admin.appeals.*'))"
+                            :title="isRail ? `Апелляции (${pendingAppealsCount})` : undefined"
+                        >
+                            <el-icon :size="18" class="shrink-0"><ScaleToOriginal /></el-icon>
+                            <span v-if="!isRail" class="truncate flex-1">Апелляции</span>
+                            <span
+                                v-if="pendingAppealsCount > 0"
+                                :class="[
+                                    isRail
+                                        ? 'absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-400 ring-2 ring-zinc-900'
+                                        : 'inline-flex items-center justify-center px-1.5 py-0.5 text-[11px] font-bold rounded-full bg-amber-950/80 text-amber-300 border border-amber-800/80 shrink-0'
+                                ]"
+                            >
+                                <template v-if="!isRail">{{ pendingAppealsCount }}</template>
+                            </span>
                         </Link>
                     </div>
                 </div>
@@ -706,10 +741,10 @@ onUnmounted(() => {
                         <Link
                             :href="route('admin.review-disputes.index')"
                             :class="linkClass(route().current('admin.review-disputes.*'))"
-                            :title="isRail ? `Отзывы (${pendingReviewDisputesCount})` : undefined"
+                            :title="isRail ? `Жалобы на отзывы (${pendingReviewDisputesCount})` : undefined"
                         >
                             <el-icon :size="18" class="shrink-0"><Microphone /></el-icon>
-                            <span v-if="!isRail" class="truncate flex-1">Отзывы</span>
+                            <span v-if="!isRail" class="truncate flex-1">Жалобы на отзывы</span>
                             <span
                                 v-if="pendingReviewDisputesCount > 0"
                                 :class="[
@@ -778,6 +813,36 @@ onUnmounted(() => {
                         >
                             <el-icon :size="18" class="shrink-0"><Lock /></el-icon>
                             <span v-if="!isRail" class="truncate">Блокировки чата</span>
+                        </Link>
+
+                        <!-- Модерация профилей (#155) -->
+                        <Link
+                            :href="route('admin.profile-moderation.index')"
+                            :class="linkClass(route().current('admin.profile-moderation.*'))"
+                            :title="isRail ? `Профили (${pendingProfileChangesCount})` : undefined"
+                        >
+                            <el-icon :size="18" class="shrink-0"><User /></el-icon>
+                            <span v-if="!isRail" class="truncate flex-1">Модерация профилей</span>
+                            <span
+                                v-if="pendingProfileChangesCount > 0"
+                                :class="[
+                                    isRail
+                                        ? 'absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-violet-400 ring-2 ring-zinc-900'
+                                        : 'inline-flex items-center justify-center px-1.5 py-0.5 text-[11px] font-bold rounded-full bg-violet-950/80 text-violet-300 border border-violet-800/80 shrink-0'
+                                ]"
+                            >
+                                <template v-if="!isRail">{{ pendingProfileChangesCount }}</template>
+                            </span>
+                        </Link>
+
+                        <!-- Реестр заблокированных (#192) -->
+                        <Link
+                            :href="route('admin.blocked-registry.index')"
+                            :class="linkClass(route().current('admin.blocked-registry.*'))"
+                            :title="isRail ? 'Реестр заблокированных' : undefined"
+                        >
+                            <el-icon :size="18" class="shrink-0"><Lock /></el-icon>
+                            <span v-if="!isRail" class="truncate">Реестр банов (3 г.)</span>
                         </Link>
                     </div>
                 </div>
@@ -867,6 +932,26 @@ onUnmounted(() => {
                         >
                             <el-icon :size="18" class="shrink-0"><QuestionFilled /></el-icon>
                             <span v-if="!isRail" class="truncate">Справка / FAQ</span>
+                        </Link>
+
+                        <!-- Причины бана -->
+                        <Link
+                            :href="route('admin.ban-reasons.index')"
+                            :class="linkClass(route().current('admin.ban-reasons.*'))"
+                            :title="isRail ? 'Причины бана' : undefined"
+                        >
+                            <el-icon :size="18" class="shrink-0"><Lock /></el-icon>
+                            <span v-if="!isRail" class="truncate">Причины бана</span>
+                        </Link>
+
+                        <!-- Эпитеты отзывов -->
+                        <Link
+                            :href="route('admin.review-epithets.index')"
+                            :class="linkClass(route().current('admin.review-epithets.*'))"
+                            :title="isRail ? 'Эпитеты отзывов' : undefined"
+                        >
+                            <el-icon :size="18" class="shrink-0"><Star /></el-icon>
+                            <span v-if="!isRail" class="truncate">Эпитеты отзывов</span>
                         </Link>
                     </div>
                 </div>

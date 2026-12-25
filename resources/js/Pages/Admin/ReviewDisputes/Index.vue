@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import { router, Link } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import AdminButton from '@/Components/Admin/UI/AdminButton.vue';
@@ -7,6 +7,7 @@ import AdminBadge from '@/Components/Admin/UI/AdminBadge.vue';
 import AdminDrawer from '@/Components/Admin/UI/AdminDrawer.vue';
 import AdminPagination from '@/Components/Admin/AdminPagination.vue';
 import { Warning, Check, Close, Search, Star, ChatDotRound } from '@element-plus/icons-vue';
+import axios from 'axios';
 
 defineOptions({ layout: AdminLayout });
 
@@ -23,6 +24,78 @@ const decision    = ref('');
 const adminNote   = ref('');
 const submitting  = ref(false);
 const searchInput = ref(props.search ?? '');
+
+// Bulk selection (#15)
+const selectedIds     = ref([]);
+const bulkModalOpen   = ref(false);
+const bulkDecision    = ref('approved');
+const bulkNote        = ref('');
+const bulkSubmitting  = ref(false);
+const openingSupport  = ref(false);
+
+const pendingPageIds = computed(() =>
+    (props.disputes?.data || []).filter((d) => d.status === 'pending').map((d) => d.id)
+);
+const allPendingSelected = computed(
+    () => pendingPageIds.value.length > 0 && pendingPageIds.value.every((id) => selectedIds.value.includes(id))
+);
+
+function toggleSelectAll() {
+    if (allPendingSelected.value) {
+        selectedIds.value = selectedIds.value.filter((id) => !pendingPageIds.value.includes(id));
+    } else {
+        const set = new Set([...selectedIds.value, ...pendingPageIds.value]);
+        selectedIds.value = Array.from(set);
+    }
+}
+
+function toggleRow(id) {
+    const idx = selectedIds.value.indexOf(id);
+    if (idx === -1) selectedIds.value.push(id);
+    else selectedIds.value.splice(idx, 1);
+}
+
+function openBulkModal(dec) {
+    if (!selectedIds.value.length) return;
+    bulkDecision.value = dec;
+    bulkNote.value = '';
+    bulkModalOpen.value = true;
+}
+
+function submitBulk() {
+    if (!selectedIds.value.length || !bulkNote.value.trim() || bulkSubmitting.value) return;
+    bulkSubmitting.value = true;
+    router.post(
+        route('admin.review-disputes.bulk-resolve'),
+        {
+            ids: selectedIds.value,
+            decision: bulkDecision.value,
+            admin_note: bulkNote.value.trim(),
+        },
+        {
+            preserveScroll: true,
+            onFinish: () => { bulkSubmitting.value = false; },
+            onSuccess: () => {
+                selectedIds.value = [];
+                bulkModalOpen.value = false;
+            },
+        }
+    );
+}
+
+async function openSupportChat(userId, disputeId) {
+    if (!userId || openingSupport.value) return;
+    openingSupport.value = true;
+    try {
+        const { data } = await axios.post(route('admin.support.store'), {
+            user_id: userId,
+            entity: { entity_type: 'review_dispute', entity_id: disputeId },
+        });
+        router.visit(route('admin.support.index', { conversation_id: data.id }));
+    } finally {
+        openingSupport.value = false;
+    }
+}
 
 function openDrawer(dispute) {
     selected.value     = dispute;
@@ -128,12 +201,42 @@ function getBadgeVariant(status) {
             </div>
         </div>
 
+        <!-- Bulk action bar (#15) -->
+        <div
+            v-if="selectedIds.length"
+            class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl border border-violet-500/40 bg-violet-500/10 text-xs"
+        >
+            <div class="text-violet-200 font-medium">
+                Выбрано жалоб: <strong>{{ selectedIds.length }}</strong>
+            </div>
+            <div class="flex items-center gap-2">
+                <AdminButton variant="primary" size="sm" @click="openBulkModal('approved')">
+                    Одобрить выбранные
+                </AdminButton>
+                <AdminButton variant="destructive" size="sm" @click="openBulkModal('rejected')">
+                    Отклонить выбранные
+                </AdminButton>
+                <AdminButton variant="outline" size="sm" @click="selectedIds = []">
+                    Снять выбор
+                </AdminButton>
+            </div>
+        </div>
+
         <!-- Table -->
         <div class="rounded-xl border border-zinc-800 bg-zinc-900/60 overflow-hidden backdrop-blur-sm">
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-xs">
                     <thead>
                         <tr class="border-b border-zinc-800 bg-zinc-950/40 text-zinc-400">
+                            <th class="py-3 px-3 w-10">
+                                <input
+                                    type="checkbox"
+                                    :checked="allPendingSelected"
+                                    :disabled="!pendingPageIds.length"
+                                    class="rounded border-zinc-700 bg-zinc-900 text-violet-500"
+                                    @change="toggleSelectAll"
+                                />
+                            </th>
                             <th class="py-3 px-4 font-medium">#</th>
                             <th class="py-3 px-4 font-medium">Айдол</th>
                             <th class="py-3 px-4 font-medium">Автор отзыва</th>
@@ -146,7 +249,7 @@ function getBadgeVariant(status) {
                     </thead>
                     <tbody class="divide-y divide-zinc-800/60 text-zinc-300">
                         <tr v-if="!disputes.data?.length">
-                            <td colspan="8" class="py-12 text-center text-zinc-500">
+                            <td colspan="9" class="py-12 text-center text-zinc-500">
                                 Жалоб на отзывы нет
                             </td>
                         </tr>
@@ -156,6 +259,15 @@ function getBadgeVariant(status) {
                             class="hover:bg-zinc-800/30 transition cursor-pointer"
                             @click="openDrawer(d)"
                         >
+                            <td class="py-3 px-3" @click.stop>
+                                <input
+                                    v-if="d.status === 'pending'"
+                                    type="checkbox"
+                                    :checked="selectedIds.includes(d.id)"
+                                    class="rounded border-zinc-700 bg-zinc-900 text-violet-500"
+                                    @change="toggleRow(d.id)"
+                                />
+                            </td>
                             <td class="py-3 px-4 font-mono text-zinc-500">#{{ d.id }}</td>
 
                             <!-- Idol -->
@@ -334,22 +446,89 @@ function getBadgeVariant(status) {
             </div>
 
             <template #footer>
-                <div class="flex items-center justify-end gap-2">
-                    <AdminButton variant="outline" size="sm" @click="closeDrawer">
-                        Закрыть
-                    </AdminButton>
-                    <AdminButton
-                        v-if="selected?.status === 'pending'"
-                        :variant="decision === 'approved' ? 'primary' : 'destructive'"
-                        size="sm"
-                        :disabled="!decision || submitting"
-                        :loading="submitting"
-                        @click="submitResolve"
-                    >
-                        Зафиксировать решение
-                    </AdminButton>
+                <div class="flex flex-wrap items-center justify-between gap-2 w-full">
+                    <div class="flex items-center gap-2">
+                        <AdminButton
+                            v-if="selected?.idol?.id"
+                            variant="outline"
+                            size="sm"
+                            :disabled="openingSupport"
+                            @click="openSupportChat(selected.idol.id, selected.id)"
+                        >
+                            <el-icon class="mr-1"><ChatDotRound /></el-icon>
+                            Чат с айдолом
+                        </AdminButton>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <AdminButton variant="outline" size="sm" @click="closeDrawer">
+                            Закрыть
+                        </AdminButton>
+                        <AdminButton
+                            v-if="selected?.status === 'pending'"
+                            :variant="decision === 'approved' ? 'primary' : 'destructive'"
+                            size="sm"
+                            :disabled="!decision || submitting"
+                            :loading="submitting"
+                            @click="submitResolve"
+                        >
+                            Зафиксировать решение
+                        </AdminButton>
+                    </div>
                 </div>
             </template>
         </AdminDrawer>
+
+        <!-- Bulk Resolve Modal (#15) -->
+        <div
+            v-if="bulkModalOpen"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+            @click.self="bulkModalOpen = false"
+        >
+            <div class="w-full max-w-md rounded-xl border border-zinc-800 bg-zinc-900 p-5 space-y-4 text-xs">
+                <h2 class="text-base font-bold text-zinc-100">
+                    {{ bulkDecision === 'approved' ? 'Массовое одобрение жалоб' : 'Массовое отклонение жалоб' }}
+                    ({{ selectedIds.length }})
+                </h2>
+                <p class="text-zinc-400">
+                    {{
+                        bulkDecision === 'approved'
+                            ? 'Выбранные отзывы будут скрыты, а их влияние на рейтинг — откачено.'
+                            : 'Выбранные отзывы останутся опубликованными.'
+                    }}
+                </p>
+                <div class="space-y-1.5">
+                    <label class="block font-medium text-zinc-300">Причина / обоснование (обязательно)</label>
+                    <textarea
+                        v-model="bulkNote"
+                        rows="3"
+                        class="w-full px-3 py-2 rounded-lg border border-zinc-800 bg-zinc-950 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500"
+                        placeholder="Укажите причину решения..."
+                    ></textarea>
+                    <div class="flex flex-wrap gap-1.5 pt-1">
+                        <button
+                            v-for="preset in ['Нарушение правил площадки', 'Недостаточно оснований', 'Оскорбление/клевета подтверждены']"
+                            :key="preset"
+                            type="button"
+                            class="px-2 py-1 rounded bg-zinc-800 text-[11px] text-zinc-300 hover:bg-zinc-700"
+                            @click="bulkNote = preset"
+                        >
+                            {{ preset }}
+                        </button>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <AdminButton variant="outline" size="sm" @click="bulkModalOpen = false">Отмена</AdminButton>
+                    <AdminButton
+                        :variant="bulkDecision === 'approved' ? 'primary' : 'destructive'"
+                        size="sm"
+                        :disabled="!bulkNote.trim() || bulkSubmitting"
+                        :loading="bulkSubmitting"
+                        @click="submitBulk"
+                    >
+                        Подтвердить
+                    </AdminButton>
+                </div>
+            </div>
+        </div>
     </div>
 </template>

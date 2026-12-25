@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
+import axios from 'axios';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import AdminButton from '@/Components/Admin/UI/AdminButton.vue';
 import AdminBadge from '@/Components/Admin/UI/AdminBadge.vue';
@@ -26,6 +27,21 @@ function formatDate(dt) {
 const adminNote = ref('');
 const showAction = ref(null); // 'review' | 'dismiss'
 const submitting = ref(false);
+const openingSupport = ref(false);
+
+async function openSupportChat(userId) {
+    if (!userId || openingSupport.value) return;
+    openingSupport.value = true;
+    try {
+        const { data } = await axios.post(route('admin.support.store'), {
+            user_id: userId,
+            entity: { entity_type: 'report', entity_id: props.report.id },
+        });
+        router.visit(route('admin.support.index', { conversation_id: data.id }));
+    } finally {
+        openingSupport.value = false;
+    }
+}
 
 function submit() {
     submitting.value = true;
@@ -86,13 +102,24 @@ function getBadgeVariant(status) {
                         <span v-else class="text-zinc-600">—</span>
                         <div class="text-[11px] text-zinc-500 font-mono">{{ report.reporter?.email }}</div>
                     </div>
-                    <Link
-                        v-if="report.reporter"
-                        :href="route('admin.users.show', report.reporter.id)"
-                        class="text-xs text-violet-400 hover:underline"
-                    >
-                        Профиль ↗
-                    </Link>
+                    <div class="flex items-center gap-2">
+                        <button
+                            v-if="report.reporter"
+                            type="button"
+                            class="text-xs text-zinc-300 hover:text-violet-300 border border-zinc-700 rounded-md px-2 py-1"
+                            :disabled="openingSupport"
+                            @click="openSupportChat(report.reporter.id)"
+                        >
+                            Чат
+                        </button>
+                        <Link
+                            v-if="report.reporter"
+                            :href="route('admin.users.show', report.reporter.id)"
+                            class="text-xs text-violet-400 hover:underline"
+                        >
+                            Профиль ↗
+                        </Link>
+                    </div>
                 </div>
 
                 <!-- Reported -->
@@ -109,13 +136,24 @@ function getBadgeVariant(status) {
                         <span v-else class="text-zinc-600">—</span>
                         <div class="text-[11px] text-zinc-500 font-mono">{{ report.reported?.email }}</div>
                     </div>
-                    <Link
-                        v-if="report.reported"
-                        :href="route('admin.users.show', report.reported.id)"
-                        class="text-xs text-violet-400 hover:underline"
-                    >
-                        Профиль ↗
-                    </Link>
+                    <div class="flex items-center gap-2">
+                        <button
+                            v-if="report.reported"
+                            type="button"
+                            class="text-xs text-zinc-300 hover:text-violet-300 border border-zinc-700 rounded-md px-2 py-1"
+                            :disabled="openingSupport"
+                            @click="openSupportChat(report.reported.id)"
+                        >
+                            Чат
+                        </button>
+                        <Link
+                            v-if="report.reported"
+                            :href="route('admin.users.show', report.reported.id)"
+                            class="text-xs text-violet-400 hover:underline"
+                        >
+                            Профиль ↗
+                        </Link>
+                    </div>
                 </div>
             </div>
 

@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
+import axios from 'axios';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import AdminButton from '@/Components/Admin/UI/AdminButton.vue';
 import AdminBadge from '@/Components/Admin/UI/AdminBadge.vue';
@@ -45,6 +46,21 @@ const modalAction  = ref('review');
 const modalTarget  = ref(null);
 const adminNote    = ref('');
 const submitting   = ref(false);
+const openingSupport = ref(false);
+
+async function openSupportChat(userId, reportId) {
+    if (!userId || openingSupport.value) return;
+    openingSupport.value = true;
+    try {
+        const { data } = await axios.post(route('admin.support.store'), {
+            user_id: userId,
+            entity: { entity_type: 'report', entity_id: reportId },
+        });
+        router.visit(route('admin.support.index', { conversation_id: data.id }));
+    } finally {
+        openingSupport.value = false;
+    }
+}
 
 function openActionModal(report, action) {
     modalTarget.value  = report;
@@ -89,7 +105,7 @@ function getReportBadgeVariant(status) {
                     <span>Жалобы пользователей</span>
                 </h1>
                 <p class="text-xs text-zinc-400 mt-0.5">
-                    Модерация пользовательских репортов на спам, мошенничество и неприемлемый контент
+                    Модерация пользовательских жалоб на спам, мошенничество и неприемлемый контент
                 </p>
             </div>
             <a
@@ -194,6 +210,15 @@ function getReportBadgeVariant(status) {
                             <!-- Actions -->
                             <td class="py-3 px-4 text-right whitespace-nowrap" @click.stop>
                                 <div class="flex items-center justify-end gap-1.5">
+                                    <button
+                                        v-if="r.reporter?.id"
+                                        type="button"
+                                        class="px-2 py-1 rounded border border-violet-800/50 bg-violet-950/30 text-violet-300 hover:bg-violet-900/40 text-[11px] transition"
+                                        :disabled="openingSupport"
+                                        @click="openSupportChat(r.reporter.id, r.id)"
+                                    >
+                                        Чат
+                                    </button>
                                     <Link
                                         :href="route('admin.reports.show', r.id)"
                                         class="px-2 py-1 rounded border border-zinc-800 bg-zinc-900 text-zinc-300 hover:text-white text-[11px] transition"

@@ -17,6 +17,7 @@ defineOptions({ layout: AdminLayout });
 const props = defineProps({
     conversations: Array,
     has_more:      Boolean,
+    initial_conversation_id: Number,
 });
 
 // ── Conversations sidebar state ────────────────────────────────────────────
@@ -96,7 +97,14 @@ function teardownConvObserver() {
     convObserver = null;
 }
 
-onMounted(() => nextTick(setupConvObserver));
+onMounted(() => {
+    nextTick(setupConvObserver);
+    const targetId = props.initial_conversation_id || Number(new URLSearchParams(window.location.search).get('conversation_id'));
+    if (targetId) {
+        const match = conversations.value.find(c => c.id === targetId);
+        if (match) openConversation(match);
+    }
+});
 onUnmounted(() => {
     teardownConvObserver();
     if (activeConv.value) window.Echo?.leave('admin.support.' + activeConv.value.id);
@@ -491,6 +499,32 @@ const SYSTEM_LABELS = {
                             class="px-3 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-[11px] text-zinc-400 my-1"
                         >
                             {{ SYSTEM_LABELS[msg.metadata?.event] || msg.body }}
+                        </div>
+
+                        <!-- Entity context card (#13) -->
+                        <div
+                            v-else-if="msg.type === 'entity_card'"
+                            class="w-full max-w-[78%] rounded-xl border border-violet-500/40 bg-violet-950/30 p-3 text-xs space-y-1.5 my-1"
+                        >
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-semibold text-violet-200">{{ msg.metadata?.title || msg.body }}</span>
+                                <span class="px-2 py-0.5 rounded-full bg-violet-500/20 text-[10px] text-violet-200 uppercase">
+                                    {{ ({ pending: 'Ожидает', open: 'Открыт', approved: 'Одобрено', rejected: 'Отклонено', reviewed: 'Рассмотрена', dismissed: 'Отклонена', resolved: 'Решён' })[msg.metadata?.status] || msg.metadata?.status || 'Открыто' }}
+                                </span>
+                            </div>
+                            <p v-if="msg.metadata?.summary" class="text-zinc-300 leading-relaxed whitespace-pre-wrap">
+                                {{ msg.metadata.summary }}
+                            </p>
+                            <div class="flex items-center justify-between text-[10px] text-zinc-400 pt-1">
+                                <span>{{ fmtTime(msg.created_at) }}</span>
+                                <a
+                                    v-if="msg.metadata?.admin_url"
+                                    :href="msg.metadata.admin_url"
+                                    class="text-violet-300 hover:underline"
+                                >
+                                    Открыть карточку ↗
+                                </a>
+                            </div>
                         </div>
 
                         <!-- Chat bubble -->
