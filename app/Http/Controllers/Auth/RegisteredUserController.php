@@ -3,7 +3,10 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\EnsureDeviceToken;
 use App\Models\User;
+use App\Services\BlockedRegistryService;
+use App\Services\EmailVerificationOtpService;
 use App\Services\LegalAcceptanceService;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
@@ -11,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules;
+use Illuminate\Validation\ValidationException;
 
 class RegisteredUserController extends Controller
 {
@@ -53,6 +57,12 @@ class RegisteredUserController extends Controller
 
         $isProfilePublic = $request->boolean('is_profile_public');
 
+        if (app(BlockedRegistryService::class)->isBlockedHash($request->email)) {
+            throw ValidationException::withMessages([
+                'email' => 'Регистрация с этим адресом электронной почты недоступна.',
+            ]);
+        }
+
         $user = User::create([
             'name' => $request->name,
             'gender' => $request->gender,
@@ -62,6 +72,8 @@ class RegisteredUserController extends Controller
             'email' => $request->email,
             'locale' => app()->getLocale(),
             'password' => Hash::make($request->password),
+            'last_ip' => $request->ip(),
+            'last_device_fingerprint' => EnsureDeviceToken::hashFromRequest($request) ?: $request->header('X-Device-Id'),
             'pd_spread_notice' => $isProfilePublic ? [
                 'categories' => [
                     'profile' => true,
@@ -93,8 +105,10 @@ class RegisteredUserController extends Controller
 
         event(new Registered($user));
 
+        app(EmailVerificationOtpService::class)->send($user, false);
+
         Auth::login($user);
 
-        return redirect(route('profile', absolute: false));
+        return redirect()->route('verification.notice');
     }
 }

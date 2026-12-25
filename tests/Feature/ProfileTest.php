@@ -24,7 +24,7 @@ test('profile information can be updated', function () {
 
     $response
         ->assertSessionHasNoErrors()
-        ->assertRedirect(route('settings.edit'));
+        ->assertRedirect(route('verification.notice'));
 
     $user->refresh();
 

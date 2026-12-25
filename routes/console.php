@@ -18,3 +18,5 @@ Schedule::command('payouts:reconcile')->everyFifteenMinutes()->withoutOverlappin
 Schedule::command('self-employed:monitor-receipts')->weekly()->withoutOverlapping();
 Schedule::command('agent-reports:generate')->monthlyOn(1, '01:00')->withoutOverlapping();
 Schedule::command('legal:cleanup-blocked-registry')->daily()->withoutOverlapping();
+Schedule::command('users:prune-unverified')->hourly()->withoutOverlapping();
+Schedule::command('payouts:send-annual-summary')->cron('0 7 1 2 *')->withoutOverlapping();

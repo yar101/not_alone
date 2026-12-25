@@ -52,11 +52,25 @@ class ProfileController extends Controller
     {
         $request->user()->fill($request->safe()->only(['email']));
 
+        $emailChanged = false;
         if ($request->user()->isDirty('email')) {
+            if (app(\App\Services\BlockedRegistryService::class)->isBlockedHash($request->user()->email)) {
+                return Redirect::route('settings.edit')->withErrors([
+                    'email' => 'Использование этого адреса электронной почты недоступно.',
+                ]);
+            }
+
             $request->user()->email_verified_at = null;
+            $emailChanged = true;
         }
 
         $request->user()->save();
+
+        if ($emailChanged) {
+            app(\App\Services\EmailVerificationOtpService::class)->send($request->user(), false);
+
+            return Redirect::route('verification.notice');
+        }
 
         return Redirect::route('settings.edit');
     }

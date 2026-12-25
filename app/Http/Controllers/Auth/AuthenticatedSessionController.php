@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\EnsureDeviceToken;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Services\BlockedRegistryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -38,9 +40,19 @@ class AuthenticatedSessionController extends Controller
             }
             // Ban expired — lift it automatically
             $user->update(['is_banned' => false, 'banned_until' => null, 'banned_at' => null, 'ban_reason' => null, 'banned_by' => null]);
+            app(BlockedRegistryService::class)->removeByUser($user, null, $request);
         }
 
+        $user->forceFill([
+            'last_ip' => $request->ip(),
+            'last_device_fingerprint' => EnsureDeviceToken::hashFromRequest($request) ?: $request->header('X-Device-Id') ?: $user->last_device_fingerprint,
+        ])->saveQuietly();
+
         $request->session()->regenerate();
+
+        if (! $user->hasVerifiedEmail()) {
+            return redirect()->route('verification.notice');
+        }
 
         $intended = $request->session()->pull('url.intended');
         if (! $intended || $intended === url('/') || $intended === '/' || str_ends_with($intended, '/login')) {

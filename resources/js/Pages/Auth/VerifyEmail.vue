@@ -1,56 +1,114 @@
 <script setup>
-import { computed } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { useTranslations } from '@/composables/useTranslations';
-
-const { __ } = useTranslations();
 
 const props = defineProps({
-    status: {
-        type: String,
-    },
+    status: { type: String, default: '' },
+    email: { type: String, default: '' },
+    resendCooldown: { type: Number, default: 0 },
+    deleteAt: { type: String, default: '' },
 });
 
-const form = useForm({});
+const verifyForm = useForm({ code: '' });
+const resendForm = useForm({});
+const cooldown = ref(Math.max(0, props.resendCooldown || 0));
+let timer = null;
 
-const submit = () => {
-    form.post(route('verification.send'));
-};
+function startTimer(seconds) {
+    cooldown.value = Math.max(0, seconds);
+    if (timer) clearInterval(timer);
+    if (cooldown.value <= 0) return;
+    timer = setInterval(() => {
+        cooldown.value = Math.max(0, cooldown.value - 1);
+        if (cooldown.value === 0) {
+            clearInterval(timer);
+            timer = null;
+        }
+    }, 1000);
+}
 
-const verificationLinkSent = computed(
-    () => props.status === 'verification-link-sent',
-);
+onMounted(() => startTimer(cooldown.value));
+onUnmounted(() => {
+    if (timer) clearInterval(timer);
+});
+
+const codeSent = computed(() => props.status === 'otp-sent' || props.status === 'verification-link-sent');
+
+function onCodeInput(e) {
+    verifyForm.code = e.target.value.replace(/\D+/g, '').slice(0, 6);
+}
+
+function submitCode() {
+    verifyForm.post(route('verification.otp.verify'));
+}
+
+function resendCode() {
+    if (cooldown.value > 0 || resendForm.processing) return;
+    resendForm.post(route('verification.send'), {
+        preserveScroll: true,
+        onSuccess: () => startTimer(60),
+    });
+}
 </script>
 
 <template>
-    <Head :title="__('verify.title')" />
+    <Head title="Подтверждение электронной почты" />
 
     <div class="verify-page">
         <div class="verify-card">
-
-            <!-- Icon -->
             <div class="verify-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="2" y="4" width="20" height="16" rx="2"/>
-                    <path d="M2 7l10 7 10-7"/>
+                    <rect x="2" y="4" width="20" height="16" rx="2" />
+                    <path d="M2 7l10 7 10-7" />
                 </svg>
             </div>
 
-            <h1 class="verify-title">{{ __('verify.title') }}</h1>
+            <h1 class="verify-title">Подтвердите электронную почту</h1>
 
-            <p class="verify-text">{{ __('verify.text') }}</p>
-
-            <p v-if="verificationLinkSent" class="verify-sent">
-                {{ __('verify.resent') }}
+            <p class="verify-text">
+                Мы отправили 6-значный код подтверждения на
+                <strong v-if="email" class="verify-email">{{ email }}</strong><span v-else>указанный адрес</span>.
+                Введите его ниже, чтобы открыть доступ к платформе.
             </p>
 
-            <form @submit.prevent="submit" class="verify-actions">
+            <p class="verify-warning">
+                Неподтверждённые аккаунты автоматически удаляются через 24 часа после регистрации.
+            </p>
+
+            <p v-if="codeSent" class="verify-sent">
+                Новый код отправлен на вашу электронную почту.
+            </p>
+
+            <form class="verify-actions" @submit.prevent="submitCode">
+                <input
+                    :value="verifyForm.code"
+                    type="text"
+                    inputmode="numeric"
+                    autocomplete="one-time-code"
+                    maxlength="6"
+                    placeholder="000000"
+                    class="verify-code-input"
+                    @input="onCodeInput"
+                />
+                <p v-if="verifyForm.errors.code" class="verify-error">{{ verifyForm.errors.code }}</p>
+
                 <button
                     type="submit"
                     class="verify-btn-primary"
-                    :disabled="form.processing"
+                    :disabled="verifyForm.processing || verifyForm.code.length !== 6"
                 >
-                    {{ form.processing ? __('verify.resending') : __('verify.resend') }}
+                    {{ verifyForm.processing ? 'Проверка…' : 'Подтвердить почту' }}
+                </button>
+            </form>
+
+            <div class="verify-secondary">
+                <button
+                    type="button"
+                    class="verify-btn-outline"
+                    :disabled="resendForm.processing || cooldown > 0"
+                    @click="resendCode"
+                >
+                    {{ cooldown > 0 ? `Отправить снова через ${cooldown} с` : 'Отправить код повторно' }}
                 </button>
 
                 <Link
@@ -59,10 +117,9 @@ const verificationLinkSent = computed(
                     as="button"
                     class="verify-btn-ghost"
                 >
-                    {{ __('verify.logout') }}
+                    Выйти из аккаунта
                 </Link>
-            </form>
-
+            </div>
         </div>
     </div>
 </template>
@@ -78,21 +135,19 @@ const verificationLinkSent = computed(
     font-family: 'Rubik', sans-serif;
     box-sizing: border-box;
 }
-
 .verify-card {
     width: 100%;
-    max-width: 420px;
+    max-width: 440px;
     border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 3px;
+    border-radius: 6px;
     background: rgba(255, 255, 255, 0.025);
-    padding: 2.5rem 2rem;
+    padding: 2.25rem 2rem;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 1.25rem;
+    gap: 1rem;
     text-align: center;
 }
-
 .verify-icon {
     width: 3rem;
     height: 3rem;
@@ -100,90 +155,71 @@ const verificationLinkSent = computed(
     align-items: center;
     justify-content: center;
     border: 1px solid rgba(255, 178, 239, 0.3);
-    border-radius: 3px;
+    border-radius: 6px;
     background: rgba(255, 178, 239, 0.06);
     color: #ffb2ef;
-    flex-shrink: 0;
 }
-.verify-icon svg {
-    width: 1.4rem;
-    height: 1.4rem;
-}
-
-.verify-title {
+.verify-icon svg { width: 1.4rem; height: 1.4rem; }
+.verify-title { margin: 0; font-size: 1.35rem; font-weight: 600; color: rgba(255, 255, 255, 0.92); }
+.verify-text { margin: 0; font-size: 0.92rem; line-height: 1.5; color: rgba(255, 255, 255, 0.68); }
+.verify-email { color: #ffb2ef; word-break: break-all; }
+.verify-warning {
     margin: 0;
-    font-size: 1.35rem;
-    font-weight: 600;
-    color: rgba(255, 255, 255, 0.92);
-    letter-spacing: -0.01em;
+    padding: 0.55rem 0.75rem;
+    border-radius: 6px;
+    border: 1px solid rgba(245, 158, 11, 0.3);
+    background: rgba(245, 158, 11, 0.08);
+    color: #fcd34d;
+    font-size: 0.78rem;
 }
-
-.verify-text {
-    margin: 0;
-    font-size: 0.9rem;
-    line-height: 1.65;
-    color: rgba(255, 255, 255, 0.45);
-}
-
-.verify-sent {
-    margin: 0;
-    font-size: 0.85rem;
-    color: rgba(74, 222, 128, 0.85);
-    border: 1px solid rgba(74, 222, 128, 0.2);
-    border-radius: 3px;
-    background: rgba(74, 222, 128, 0.05);
-    padding: 0.55rem 0.9rem;
+.verify-sent { margin: 0; color: #6ee7b7; font-size: 0.85rem; }
+.verify-error { margin: 0; color: #fda4af; font-size: 0.82rem; }
+.verify-actions { width: 100%; display: flex; flex-direction: column; gap: 0.75rem; margin-top: 0.25rem; }
+.verify-code-input {
     width: 100%;
+    padding: 0.85rem;
+    text-align: center;
+    font-size: 1.6rem;
+    letter-spacing: 0.5rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(0, 0, 0, 0.35);
+    color: #fff;
+    outline: none;
     box-sizing: border-box;
 }
-
-.verify-actions {
-    display: flex;
-    flex-direction: column;
-    gap: 0.6rem;
-    width: 100%;
-    margin-top: 0.25rem;
-}
-
+.verify-code-input:focus { border-color: #ffb2ef; }
 .verify-btn-primary {
     width: 100%;
-    padding: 0.65rem 1rem;
-    border: 1px solid rgba(255, 178, 239, 0.5);
-    border-radius: 3px;
-    background: rgba(255, 178, 239, 0.1);
-    color: #ffb2ef;
-    font-size: 0.9rem;
-    font-family: inherit;
-    font-weight: 500;
+    padding: 0.8rem 1rem;
+    border-radius: 6px;
+    border: none;
+    background: #ffb2ef;
+    color: #16091a;
+    font-weight: 600;
     cursor: pointer;
-    transition: background 0.15s, border-color 0.15s;
 }
-.verify-btn-primary:hover:not(:disabled) {
-    background: rgba(255, 178, 239, 0.18);
-    border-color: rgba(255, 178, 239, 0.75);
-}
-.verify-btn-primary:disabled {
-    opacity: 0.45;
-    cursor: default;
-}
-
-.verify-btn-ghost {
+.verify-btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+.verify-secondary { width: 100%; display: flex; flex-direction: column; gap: 0.5rem; }
+.verify-btn-outline {
     width: 100%;
-    padding: 0.55rem 1rem;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 3px;
+    padding: 0.65rem 1rem;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
     background: transparent;
-    color: rgba(255, 255, 255, 0.3);
+    color: rgba(255, 255, 255, 0.82);
     font-size: 0.85rem;
-    font-family: inherit;
     cursor: pointer;
-    text-decoration: none;
-    transition: border-color 0.15s, color 0.15s;
-    display: block;
-    box-sizing: border-box;
 }
-.verify-btn-ghost:hover {
-    border-color: rgba(255, 255, 255, 0.18);
-    color: rgba(255, 255, 255, 0.55);
+.verify-btn-outline:disabled { opacity: 0.45; cursor: not-allowed; }
+.verify-btn-ghost {
+    background: transparent;
+    border: none;
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 0.82rem;
+    cursor: pointer;
+    padding: 0.4rem;
 }
+.verify-btn-ghost:hover { color: rgba(255, 255, 255, 0.85); }
 </style>

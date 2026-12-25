@@ -125,7 +125,7 @@ class LegalAndFeatureGuardTest extends TestCase
             'accept_terms' => true,
             'accept_pd' => true,
             'accept_marketing' => true,
-        ]))->assertRedirect(route('profile', absolute: false));
+        ]))->assertRedirect(route('verification.notice'));
 
         $user = User::where('email', 'legaltest@example.com')->firstOrFail();
 

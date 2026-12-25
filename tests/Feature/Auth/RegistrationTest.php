@@ -20,7 +20,7 @@ test('new users can register with valid fields', function () {
     ]);
 
     $this->assertAuthenticated();
-    $response->assertRedirect(route('profile', absolute: false));
+    $response->assertRedirect(route('verification.notice'));
 });
 
 test('new users can register with numbers and underscores in username', function () {
@@ -37,7 +37,7 @@ test('new users can register with numbers and underscores in username', function
     ]);
 
     $this->assertAuthenticated();
-    $response->assertRedirect(route('profile', absolute: false));
+    $response->assertRedirect(route('verification.notice'));
     $this->assertDatabaseHas('users', ['name' => 'cool_user_123']);
 });
 
