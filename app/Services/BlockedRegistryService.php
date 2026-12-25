@@ -6,6 +6,7 @@ use App\Models\BlockedRegistryAccessLog;
 use App\Models\BlockedRegistryEntry;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Закрытый Реестр заблокированных (п. 10.3 Оферты, п. 7 ч. 1 ст. 6 № 152-ФЗ).
@@ -38,8 +39,8 @@ class BlockedRegistryService
                 'nickname' => $user->name,
                 'email_hash' => $emailHash,
                 'phone_hash' => $phoneHash,
-                'ip_address' => $request?->ip(),
-                'device_fingerprint' => $deviceFingerprint ?: $request?->header('X-Device-Id'),
+                'ip_address' => $this->resolveUserIp($user),
+                'device_fingerprint' => $deviceFingerprint ?: $user->last_device_fingerprint,
                 'rule_reference' => mb_substr($ruleReference, 0, 255),
                 'blocked_at' => now(),
                 'expires_at' => now()->addYears(self::RETENTION_YEARS),
@@ -49,7 +50,41 @@ class BlockedRegistryService
 
         $this->logAccess('create', $adminId, $entry->id, $request);
 
+        $this->issueBanAppealAndNotify($user, $ruleReference);
+
         return $entry;
+    }
+
+    public function issueBanAppealAndNotify(User $user, string $ruleReference): \App\Models\BanAppeal
+    {
+        $plainToken = \Illuminate\Support\Str::random(48);
+        $appeal = \App\Models\BanAppeal::create([
+            'user_id' => $user->id,
+            'token_hash' => \App\Models\BanAppeal::hashToken($plainToken),
+            'rule_reference' => mb_substr($ruleReference, 0, 255),
+            'status' => 'awaiting_submission',
+            'expires_at' => now()->addDays(\App\Models\BanAppeal::APPEAL_WINDOW_DAYS),
+        ]);
+
+        $fundsStatus = $user->is_idol
+            ? 'расчёты по завершённым сделкам и остаток средств рассматриваются по агентской оферте после проверки обстоятельств блокировки'
+            : 'оплаченные активные заказы подлежат разбору через поддержку; возвраты производятся на исходный способ оплаты';
+
+        $appealUrl = route('appeals.create', ['token' => $plainToken]);
+
+        try {
+            $user->notify(new \App\Notifications\UserBannedNotification(
+                $ruleReference,
+                ($user->banned_at ?? now())->format('d.m.Y H:i'),
+                $user->banned_until,
+                $fundsStatus,
+                $appealUrl,
+            ));
+        } catch (\Throwable) {
+            // Do not break ban flow if mail queue fails
+        }
+
+        return $appeal;
     }
 
     public function removeByUser(User $user, ?int $adminId = null, ?Request $request = null): int
@@ -99,6 +134,24 @@ class BlockedRegistryService
         });
 
         return $hasCondition && $query->exists();
+    }
+
+    public function resolveUserIp(User $user): ?string
+    {
+        if (! empty($user->last_ip)) {
+            return $user->last_ip;
+        }
+
+        try {
+            $sessionIp = DB::table('sessions')
+                ->where('user_id', $user->id)
+                ->orderByDesc('last_activity')
+                ->value('ip_address');
+
+            return $sessionIp ?: null;
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     public function logAccess(string $action, ?int $adminId = null, ?int $entryId = null, ?Request $request = null): BlockedRegistryAccessLog

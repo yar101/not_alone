@@ -132,7 +132,7 @@ class StrikeController extends Controller
 
         $wasBanned = false;
 
-        DB::transaction(function () use ($user, $validated, &$wasBanned) {
+        DB::transaction(function () use ($user, $validated, $request, &$wasBanned) {
             $lockedUser = User::where('id', $user->id)->lockForUpdate()->firstOrFail();
             $activeStrikes = $lockedUser->activeStrikesCount();
 
@@ -181,6 +181,14 @@ class StrikeController extends Controller
                     'user',
                     $lockedUser->id,
                     ['reason' => $banReason, 'until' => $validated['banned_until'] ?? null, 'auto_strike_ban' => true]
+                );
+
+                app(\App\Services\BlockedRegistryService::class)->recordBan(
+                    $lockedUser,
+                    $banReason,
+                    auth('admin')->id(),
+                    $request,
+                    $lockedUser->last_device_fingerprint
                 );
             }
 

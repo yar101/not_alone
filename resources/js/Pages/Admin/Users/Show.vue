@@ -444,6 +444,17 @@ function submitRating() {
                         <form v-else @submit.prevent="submitBan" class="space-y-3 text-xs">
                             <div class="space-y-1">
                                 <label class="font-medium text-zinc-300">Причина блокировки *</label>
+                                <div v-if="$page.props.user_ban_reasons?.length" class="flex flex-wrap gap-1 pb-1">
+                                    <button
+                                        v-for="(r, idx) in $page.props.user_ban_reasons"
+                                        :key="idx"
+                                        type="button"
+                                        class="px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-[10px] text-zinc-200 border border-zinc-700"
+                                        @click="banReason = typeof r === 'string' ? r : (r.label || r.text || r.reason)"
+                                    >
+                                        {{ typeof r === 'string' ? r : (r.label || r.text || r.reason) }}
+                                    </button>
+                                </div>
                                 <textarea
                                     v-model="banReason"
                                     rows="2"

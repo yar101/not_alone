@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\BlockedRegistryService;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -40,6 +41,7 @@ class EnsureNotBanned
                 'ban_reason' => null,
                 'banned_by' => null,
             ]);
+            app(BlockedRegistryService::class)->removeByUser($user, null, $request);
         }
 
         return $next($request);

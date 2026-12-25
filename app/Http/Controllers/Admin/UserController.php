@@ -304,7 +304,8 @@ class UserController extends Controller
             $user,
             $validated['reason'],
             auth('admin')->id(),
-            $request
+            $request,
+            $user->last_device_fingerprint
         );
 
         return back()->with('success', 'Пользователь заблокирован.');
