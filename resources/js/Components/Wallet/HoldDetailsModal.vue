@@ -150,7 +150,7 @@ async function fetchHolds({ silent = false } = {}) {
         }
     } catch (e) {
         if (!silent) {
-            errorMsg.value = extractErrorMessage(e, 'Не удалось загрузить данные о холде');
+            errorMsg.value = extractErrorMessage(e, 'Не удалось загрузить данные о удержании');
         }
     } finally {
         if (!silent) {
@@ -224,7 +224,7 @@ function openOrder(orderId) {
                         <el-icon><Clock /></el-icon>
                     </div>
                     <div class="hold-modal__heading-group">
-                        <h2 id="hold-modal-title" class="hold-modal__title">Средства в холде</h2>
+                        <h2 id="hold-modal-title" class="hold-modal__title">Средства на удержании</h2>
                         <p class="hold-modal__note">
                             Оплата за завершённый заказ резервируется на {{ formatMinutes(effectiveHoldMinutes) }}, после чего поступает на доступный баланс.
                         </p>
@@ -232,7 +232,7 @@ function openOrder(orderId) {
                 </div>
 
                 <div class="hold-modal__amount-box">
-                    <span class="hold-modal__amount-label">Итого в холде</span>
+                    <span class="hold-modal__amount-label">Итого на удержании</span>
                     <div class="hold-modal__amount">
                         <span>{{ formatMoney(displayTotal) }}</span>
                         <span class="font-semibold">₽</span>
@@ -261,7 +261,7 @@ function openOrder(orderId) {
                 <div class="hold-modal__empty-icon">
                     <el-icon><Clock /></el-icon>
                 </div>
-                <p class="hold-modal__empty-title">Сейчас нет средств в холде</p>
+                <p class="hold-modal__empty-title">Сейчас нет средств на удержании</p>
                 <p class="hold-modal__empty-sub">
                     После завершения заказа начисления появятся здесь с таймером до разморозки.
                 </p>

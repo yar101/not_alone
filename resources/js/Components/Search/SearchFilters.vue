@@ -439,6 +439,7 @@ function filteredInterests(cat) {
                             :key="cat.id"
                             class="filter-toggle-btn"
                             :class="{ active: modelValue.service_categories.includes(cat.id) }"
+                            :title="cat.description_ru || cat.description_en || undefined"
                             @click="toggleFilterId('service_categories', cat.id)"
                         >
                             {{ localName(cat) }}

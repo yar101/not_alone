@@ -24,18 +24,21 @@ const imagePreview = ref(null);
 const newSuggestion = ref('');
 
 const form = useForm({
-    name: '',
-    description: '',
-    name_suggestions: [],
+    name_ru: '',
+    name_en: '',
+    description_ru: '',
+    description_en: '',
+    name_suggestions_ru: [],
+    name_suggestions_en: [],
     is_active: true,
     image: null,
 });
 
-function getSuggestions(cat) {
+function getSuggestions(cat, locale = 'ru') {
     if (!cat?.name_suggestions) return [];
-    if (Array.isArray(cat.name_suggestions)) return cat.name_suggestions;
+    if (Array.isArray(cat.name_suggestions)) return locale === 'ru' ? cat.name_suggestions : [];
     if (typeof cat.name_suggestions === 'object') {
-        return Object.values(cat.name_suggestions).flat().filter(Boolean);
+        return Array.isArray(cat.name_suggestions[locale]) ? cat.name_suggestions[locale].filter(Boolean) : [];
     }
     return [];
 }
@@ -46,7 +49,8 @@ function openAdd() {
     newSuggestion.value = '';
     form.reset();
     form.is_active = true;
-    form.name_suggestions = [];
+    form.name_suggestions_ru = [];
+    form.name_suggestions_en = [];
     showForm.value = true;
 }
 
@@ -54,9 +58,12 @@ function openEdit(cat) {
     editingId.value = cat.id;
     imagePreview.value = cat.image_path ? `/storage/${cat.image_path}` : null;
     newSuggestion.value = '';
-    form.name = typeof cat.name === 'object' ? (cat.name?.ru || cat.name?.en || '') : (cat.name || cat.name_ru || '');
-    form.description = typeof cat.description === 'object' ? (cat.description?.ru || cat.description?.en || '') : (cat.description || cat.description_ru || '');
-    form.name_suggestions = [...getSuggestions(cat)];
+    form.name_ru = typeof cat.name === 'object' ? (cat.name?.ru || '') : (cat.name_ru || cat.name || '');
+    form.name_en = typeof cat.name === 'object' ? (cat.name?.en || '') : (cat.name_en || '');
+    form.description_ru = typeof cat.description === 'object' ? (cat.description?.ru || '') : (cat.description_ru || cat.description || '');
+    form.description_en = typeof cat.description === 'object' ? (cat.description?.en || '') : (cat.description_en || '');
+    form.name_suggestions_ru = [...getSuggestions(cat, 'ru')];
+    form.name_suggestions_en = [...getSuggestions(cat, 'en')];
     form.is_active = Boolean(cat.is_active);
     form.image = null;
     showForm.value = true;
@@ -73,13 +80,13 @@ function closeForm() {
 
 function addSuggestion() {
     const s = newSuggestion.value.trim();
-    if (!s || form.name_suggestions.includes(s)) return;
-    form.name_suggestions.push(s);
+    if (!s || form.name_suggestions_ru.includes(s)) return;
+    form.name_suggestions_ru.push(s);
     newSuggestion.value = '';
 }
 
 function removeSuggestion(index) {
-    form.name_suggestions.splice(index, 1);
+    form.name_suggestions_ru.splice(index, 1);
 }
 
 function onImageChange(e) {
@@ -91,14 +98,18 @@ function onImageChange(e) {
 
 function submit() {
     if (editingId.value) {
-        form.patch(route('admin.services.categories.update', editingId.value), {
+        form.transform((data) => ({ ...data, _method: 'PATCH' })).post(
+            route('admin.services.categories.update', editingId.value),
+            {
+                preserveScroll: true,
+                forceFormData: true,
+                onSuccess: closeForm,
+            }
+        );
+    } else {
+        form.transform((data) => data).post(route('admin.services.categories.store'), {
             preserveScroll: true,
             forceFormData: true,
-            onSuccess: closeForm,
-        });
-    } else {
-        form.post(route('admin.services.categories.store'), {
-            preserveScroll: true,
             onSuccess: closeForm,
         });
     }
@@ -226,28 +237,49 @@ function destroyCategory(id) {
         >
             <form @submit.prevent="submit" class="space-y-4">
                 <div>
-                    <label class="block text-xs font-semibold text-zinc-300 mb-1">Название категории *</label>
+                    <label class="block text-xs font-semibold text-zinc-300 mb-1">Название категории (RU) *</label>
                     <AdminInput
-                        v-model="form.name"
-                        placeholder="Например: Игры вместе, Разговоры по душам..."
-                        :error="form.errors.name"
+                        v-model="form.name_ru"
+                        placeholder="Например: Непринуждённая беседа..."
+                        :error="form.errors.name_ru"
                         required
                     />
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-zinc-300 mb-1">Описание категории</label>
+                    <label class="block text-xs font-semibold text-zinc-300 mb-1">Название категории (EN)</label>
+                    <AdminInput
+                        v-model="form.name_en"
+                        placeholder="For example: Casual Chat..."
+                        :error="form.errors.name_en"
+                    />
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-zinc-300 mb-1">Описание категории (RU)</label>
                     <textarea
-                        v-model="form.description"
+                        v-model="form.description_ru"
                         rows="3"
                         class="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-3 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500/30"
                         placeholder="Краткое пояснение сути категории..."
                     />
+                    <p v-if="form.errors.description_ru" class="text-[11px] text-rose-400 mt-1">{{ form.errors.description_ru }}</p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-zinc-300 mb-1">Описание категории (EN)</label>
+                    <textarea
+                        v-model="form.description_en"
+                        rows="2"
+                        class="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-3 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500/30"
+                        placeholder="Short category description in English..."
+                    />
+                    <p v-if="form.errors.description_en" class="text-[11px] text-rose-400 mt-1">{{ form.errors.description_en }}</p>
                 </div>
 
                 <!-- Suggestions -->
                 <div>
-                    <label class="block text-xs font-semibold text-zinc-300 mb-1">Шаблоны названий (подсказки айдолам)</label>
+                    <label class="block text-xs font-semibold text-zinc-300 mb-1">Шаблоны названий (подсказки айдолам, RU)</label>
                     <div class="flex gap-2 mb-2">
                         <AdminInput
                             v-model="newSuggestion"
@@ -262,7 +294,7 @@ function destroyCategory(id) {
 
                     <div class="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto p-1">
                         <span
-                            v-for="(s, idx) in form.name_suggestions"
+                            v-for="(s, idx) in form.name_suggestions_ru"
                             :key="idx"
                             class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-800 border border-zinc-700 text-xs text-zinc-200"
                         >

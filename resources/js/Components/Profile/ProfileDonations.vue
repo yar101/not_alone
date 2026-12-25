@@ -57,7 +57,7 @@ async function loadPage(page = 1) {
         });
         applyDonationsData(response.data);
     } catch (err) {
-        console.error('Ошибка загрузки донатов:', err);
+        console.error('Ошибка загрузки поддержки:', err);
     } finally {
         loading.value = false;
     }
@@ -107,7 +107,7 @@ const totalAmountReceived = computed(() => {
             </div>
             <h4 class="profile-donations__empty-title">Пока нет пожертвований</h4>
             <p class="profile-donations__empty-desc">
-                Здесь будут отображаться полученные донаты от ваших поклонников.
+                Здесь будут отображаться полученные поддержка от ваших поклонников.
             </p>
         </div>
 

@@ -127,7 +127,7 @@ async function submitDonation() {
         const msg =
             err.response?.data?.message ||
             err.response?.data?.error ||
-            'Произошла ошибка при отправке доната.';
+            'Произошла ошибка при отправке поддержки.';
         errorMessage.value = msg;
     } finally {
         loading.value = false;

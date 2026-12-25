@@ -364,7 +364,7 @@ const progressPercent = computed(() => Math.round((quizCurrentStage.value / 10) 
 
                     <div class="dropzone" :class="{ 'dropzone--has-file': photoPreview }" @dragover.prevent @drop="onDrop"
                         @click="$refs.fileInput.click()">
-                        <img v-if="photoPreview" :src="photoPreview" class="photo-preview" alt="Preview" />
+                        <img v-if="photoPreview" :src="photoPreview" class="photo-preview" alt="Предпросмотр" />
                         <template v-else>
                             <el-icon class="dropzone-icon">
                                 <Upload />

@@ -378,7 +378,7 @@ async function requestLegalOtp() {
     otpSendError.value = '';
     try {
         const res = await window.axios.post(route('profile.idol_onboarding.legal.send_otp'));
-        otpSentMessage.value = res.data?.message || 'Код отправлен на ваш email.';
+        otpSentMessage.value = res.data?.message || 'Код отправлен на вашу электронную почту.';
     } catch (e) {
         otpSendError.value = e.response?.data?.message || 'Не удалось отправить код на email.';
     } finally {
@@ -687,7 +687,7 @@ function revokeSpreadConsent() {
                         <div class="ob-card__step-wrap">
                             <h2 class="ob-card__title">Шаг 3. Агентская оферта и согласие (ПЭП)</h2>
                             <p class="ob-card__desc">
-                                Подтвердите документы одноразовым 6-значным кодом на ваш email (без SMS, 63-ФЗ).
+                                Подтвердите документы одноразовым 6-значным кодом на вашу электронную почту (без SMS, 63-ФЗ).
                             </p>
                         </div>
                         <span v-if="isLegalAccepted" class="ob-badge ob-badge--success">

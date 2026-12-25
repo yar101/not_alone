@@ -10,197 +10,123 @@ class HelpCenterSeeder extends Seeder
 {
     public function run(): void
     {
-        $data = [
+        $categories = [
             [
-                'title' => ['ru' => 'Что такое not alone?', 'en' => 'What is not alone?'],
+                'title' => ['ru' => 'Начало работы', 'en' => 'Getting Started'],
                 'articles' => [
                     [
-                        'title' => ['ru' => 'О сервисе', 'en' => 'About service'],
+                        'title' => ['ru' => 'Как устроена платформа Not Alone?', 'en' => 'How does Not Alone work?'],
                         'content' => [
-                            'ru' => '<p>not alone — это сервис для поиска собеседников и живого общения. Здесь вы можете найти людей со схожими интересами и просто поговорить.</p><p>Мы верим, что каждый человек заслуживает внимания и живого общения.</p>',
-                            'en' => '<p>not alone is a service for finding interlocutors and live communication. Here you can find people with similar interests and just talk.</p><p>We believe that everyone deserves attention and live communication.</p>',
+                            'ru' => '<p>Not Alone — веб-платформа (18+) для дружеского онлайн-общения, совместного досуга и покупки авторских контент-паков. Работает прямо в браузере и как PWA без установки из магазинов приложений.</p>',
+                            'en' => '<p>Not Alone is an 18+ web platform (PWA-ready) for friendly online sessions, shared activities and digital content packs.</p>',
                         ],
                     ],
                     [
-                        'title' => ['ru' => 'Для кого это?', 'en' => 'Who is it for?'],
+                        'title' => ['ru' => 'Зачем нужно подтверждение электронной почты кодом?', 'en' => 'Why is email OTP verification required?'],
                         'content' => [
-                            'ru' => '<p>Сервис подходит для всех, кто хочет найти нового собеседника, поделиться мыслями или просто не быть одному. Неважно, сколько вам лет и где вы находитесь.</p>',
-                            'en' => '<p>The service is suitable for anyone who wants to find a new interlocutor, share thoughts, or just not be alone. It does not matter how old you are or where you are located.</p>',
-                        ],
-                    ],
-                    [
-                        'title' => ['ru' => 'Это бесплатно?', 'en' => 'Is it free?'],
-                        'content' => [
-                            'ru' => '<p>Базовые функции сервиса полностью бесплатны. Вы можете общаться без ограничений и без скрытых платежей.</p><p>Расширенные возможности могут быть доступны по подписке.</p>',
-                            'en' => '<p>Basic features of the service are completely free. You can communicate without limits and hidden fees.</p><p>Advanced features may be available with a subscription.</p>',
-                        ],
-                    ],
-                    [
-                        'title' => ['ru' => 'Нужно ли устанавливать приложение?', 'en' => 'Do I need to install an app?'],
-                        'content' => [
-                            'ru' => '<p>Нет, not alone работает прямо в браузере. Для удобства вы также можете установить мобильное приложение — оно доступно в App Store и Google Play.</p>',
-                            'en' => '<p>No, not alone works directly in the browser. For convenience, you can also install the mobile app — it is available in the App Store and Google Play.</p>',
+                            'ru' => '<p>После регистрации мы отправляем 6-значный одноразовый код на вашу почту. Подтверждение защищает аккаунт и требуется для доступа к заказам, чатам и настройкам. Неподтверждённые аккаунты автоматически удаляются через 24 часа.</p>',
+                            'en' => '<p>After registration we send a 6-digit OTP code to verify your account. Unverified accounts are pruned after 24 hours.</p>',
                         ],
                     ],
                 ],
             ],
             [
-                'title' => ['ru' => 'Регистрация', 'en' => 'Registration'],
+                'title' => ['ru' => 'Оплата, возвраты и безопасность сделок', 'en' => 'Payments & Refunds'],
                 'articles' => [
                     [
-                        'title' => ['ru' => 'Как создать аккаунт?', 'en' => 'How to create an account?'],
+                        'title' => ['ru' => 'Как происходит оплата заказов и контент-паков?', 'en' => 'How do I pay for orders and content packs?'],
                         'content' => [
-                            'ru' => '<p>Нажмите кнопку «Начать» на главной странице. Введите email и придумайте пароль. После подтверждения email ваш аккаунт будет активирован — это займёт меньше минуты.</p>',
-                            'en' => '<p>Click the "Start" button on the main page. Enter your email and create a password. After email confirmation, your account will be activated — it takes less than a minute.</p>',
+                            'ru' => '<p>Все расчёты ведутся напрямую в рублях РФ (₽) через Систему быстрых платежей (СБП — способ по умолчанию) и банковские карты РФ, включая «Мир». Внутренний кошелёк клиента и подписки не используются. Покупатель получает электронный чек по 54-ФЗ.</p>',
+                            'en' => '<p>All payments are processed directly in Russian rubles (RUB) via SBP (default) and Russian bank cards including Mir. No subscriptions or client wallet are used.</p>',
                         ],
                     ],
                     [
-                        'title' => ['ru' => 'Забыл пароль — что делать?', 'en' => 'Forgot password - what to do?'],
+                        'title' => ['ru' => 'Что такое бесплатный пробный заказ?', 'en' => 'What is a free trial order?'],
                         'content' => [
-                            'ru' => '<p>На странице входа нажмите «Забыл пароль». Введите email, привязанный к аккаунту, и мы отправим вам ссылку для сброса пароля.</p>',
-                            'en' => '<p>On the login page, click "Forgot Password". Enter the email linked to the account, and we will send you a link to reset your password.</p>',
+                            'ru' => '<p>У каждого айдола можно оформить 1 ознакомительный заказ за 0 ₽ (с антифрод-лимитом на количество пробных заказов в неделю), чтобы познакомиться с форматом общения до оплаты.</p>',
+                            'en' => '<p>You can place 1 free trial order (0 RUB) per idol to get acquainted before paying.</p>',
                         ],
                     ],
                     [
-                        'title' => ['ru' => 'Как удалить аккаунт?', 'en' => 'How to delete the account?'],
+                        'title' => ['ru' => 'Как устроены возвраты и окно споров (60 минут)?', 'en' => 'How do refunds and the 60-minute dispute window work?'],
                         'content' => [
-                            'ru' => '<p>Вы можете удалить аккаунт в разделе «Настройки → Аккаунт → Удалить аккаунт». После удаления все данные будут безвозвратно стёрты в течение 30 дней.</p>',
-                            'en' => '<p>You can delete your account in the section "Settings → Account → Delete Account". After deletion, all data will be permanently erased within 30 days.</p>',
+                            'ru' => '<p>После подтверждения выполнения заказа действует 60-минутное окно на открытие спора. При отмене оплаченного заказа айдолом или удовлетворении спора возврат отправляется напрямую на исходный способ оплаты (карта или счёт СБП). Комиссия платформы за возврат составляет 0%.</p>',
+                            'en' => '<p>After completion confirmation, a 60-minute dispute window applies. Refunds go directly back to the original payment method with 0% refund fee.</p>',
+                        ],
+                    ],
+                    [
+                        'title' => ['ru' => 'Какие действуют лимиты на покупку?', 'en' => 'What are the purchase limits?'],
+                        'content' => [
+                            'ru' => '<p>В целях соблюдения антифрод-требований (115-ФЗ) действуют ограничения на количество контент-паков в одной корзине (только от одного айдола) и на максимальную сумму заказа/корзины.</p>',
+                            'en' => '<p>Anti-fraud limits apply to the number of content packs per checkout and maximum order/cart total.</p>',
                         ],
                     ],
                 ],
             ],
             [
-                'title' => ['ru' => 'Общение', 'en' => 'Communication'],
+                'title' => ['ru' => 'Для айдолов (422-ФЗ, СБП, модерация)', 'en' => 'For Idols'],
                 'articles' => [
                     [
-                        'title' => ['ru' => 'Как найти собеседника?', 'en' => 'How to find an interlocutor?'],
+                        'title' => ['ru' => 'Кто может получать выплаты с платформы?', 'en' => 'Who can receive payouts?'],
                         'content' => [
-                            'ru' => '<p>После входа перейдите в раздел «Поиск». Можно фильтровать по интересам, возрасту и другим параметрам. Отправьте запрос на общение — и начните разговор!</p>',
-                            'en' => '<p>After logging in, go to the "Search" section. You can filter by interests, age, and other parameters. Send a chat request — and start talking!</p>',
+                            'ru' => '<p>Вывод средств доступен исключительно самозанятым гражданам РФ (плательщикам НПД по 422-ФЗ) с подтверждённым ИНН, привязанным телефоном/банком СБП и подписанной ПЭП агентской офертой. Комиссия платформы на вывод по СБП — 0%, минимальный порог еженедельной выплаты — 2 300 ₽.</p>',
+                            'en' => '<p>Payouts are available to registered Russian self-employed (NPD, 422-FZ) idols via SBP starting from 2,300 RUB with 0% withdrawal fee.</p>',
                         ],
                     ],
                     [
-                        'title' => ['ru' => 'Можно ли отказать собеседнику?', 'en' => 'Can I reject an interlocutor?'],
+                        'title' => ['ru' => 'Где посмотреть годовую сводку выплат для контроля лимита НПД?', 'en' => 'Where can I get my annual payout summary?'],
                         'content' => [
-                            'ru' => '<p>Да, общение добровольно. Вы можете завершить беседу в любой момент или отклонить входящий запрос без объяснения причин.</p>',
-                            'en' => '<p>Yes, communication is voluntary. You can end the conversation at any time or reject an incoming request without explaining reasons.</p>',
+                            'ru' => '<p>В разделе «Финансы» доступна годовая сводка начислений и выплат с выгрузкой в CSV и PDF. Кроме того, до 1 марта каждого года платформа направляет уведомление со сводкой за прошлый календарный год.</p>',
+                            'en' => '<p>In the Finances section you can download your annual payout summary as CSV or PDF.</p>',
                         ],
                     ],
                     [
-                        'title' => ['ru' => 'Что если собеседник нарушает правила?', 'en' => 'What if the interlocutor violates the rules?'],
+                        'title' => ['ru' => 'Как проходит модерация профиля, услуг и контент-паков?', 'en' => 'How does moderation work?'],
                         'content' => [
-                            'ru' => '<p>Нажмите на профиль пользователя и выберите «Пожаловаться». Мы рассмотрим жалобу в течение 24 часов. Вы также можете сразу заблокировать этого человека.</p>',
-                            'en' => '<p>Click on the user profile and choose "Report". We will review the complaint within 24 hours. You can also block this person immediately.</p>',
-                        ],
-                    ],
-                    [
-                        'title' => ['ru' => 'Сколько человек можно добавить в контакты?', 'en' => 'How many people can I add to contacts?'],
-                        'content' => [
-                            'ru' => '<p>На бесплатном тарифе — до 50 контактов. С подпиской лимит снимается, и вы можете добавлять неограниченное количество людей.</p>',
-                            'en' => '<p>On the free plan — up to 50 contacts. With a subscription, the limit is removed, and you can add an unlimited number of people.</p>',
+                            'ru' => '<p>Изменения полей «О себе», аудиовизитки и аватарок, а также услуги и контент-паки проходят проверку модераторов. При редактировании ранее одобренных данных текущая версия остаётся видимой в профиле до одобрения новой.</p>',
+                            'en' => '<p>Changes to bio, voice intro, avatars, services and content packs are reviewed by moderators. Approved values remain visible until updates are approved.</p>',
                         ],
                     ],
                 ],
             ],
             [
-                'title' => ['ru' => 'Настройки', 'en' => 'Settings'],
+                'title' => ['ru' => 'Конфиденциальность и правила', 'en' => 'Privacy & Rules'],
                 'articles' => [
                     [
-                        'title' => ['ru' => 'Как изменить профиль?', 'en' => 'How to edit profile?'],
+                        'title' => ['ru' => 'Как защищаются персональные данные (152-ФЗ)?', 'en' => 'How is personal data protected?'],
                         'content' => [
-                            'ru' => '<p>Перейдите в «Настройки → Профиль». Здесь можно изменить аватар, имя, описание и список интересов. Изменения сохраняются автоматически.</p>',
-                            'en' => '<p>Go to "Settings → Profile". Here you can change your avatar, name, description, and list of interests. Changes are saved automatically.</p>',
+                            'ru' => '<p>Обработка и хранение персональных данных осуществляются на серверах в Российской Федерации в соответствии с Федеральным законом № 152-ФЗ. Актуальные документы опубликованы в разделах «Политика обработки ПДн», «Оферта» и «Правила площадки».</p>',
+                            'en' => '<p>Personal data is stored and processed in Russia in compliance with Federal Law No. 152-FZ.</p>',
                         ],
                     ],
                     [
-                        'title' => ['ru' => 'Как настроить уведомления?', 'en' => 'How to configure notifications?'],
+                        'title' => ['ru' => 'Как обжаловать блокировку аккаунта?', 'en' => 'How do I appeal a ban?'],
                         'content' => [
-                            'ru' => '<p>В разделе «Настройки → Уведомления» выберите, о чём хотите получать оповещения: новые сообщения, запросы на общение, системные новости.</p>',
-                            'en' => '<p>In the "Settings → Notifications" section, select what you want to receive alerts about: new messages, chat requests, system news.</p>',
-                        ],
-                    ],
-                    [
-                        'title' => ['ru' => 'Как управлять приватностью?', 'en' => 'How to manage privacy?'],
-                        'content' => [
-                            'ru' => '<p>В «Настройки → Приватность» вы управляете видимостью профиля: кто может вас найти, видеть онлайн-статус и отправлять запросы на общение.</p>',
-                            'en' => '<p>In "Settings → Privacy" you manage profile visibility: who can find you, see online status, and send chat requests.</p>',
-                        ],
-                    ],
-                ],
-            ],
-            [
-                'title' => ['ru' => 'Безопасность', 'en' => 'Security'],
-                'articles' => [
-                    [
-                        'title' => ['ru' => 'Как защищены мои данные?', 'en' => 'How is my data protected?'],
-                        'content' => [
-                            'ru' => '<p>Все данные передаются по зашифрованному соединению (HTTPS/TLS). Мы не продаём личные данные третьим лицам и соблюдаем требования GDPR.</p>',
-                            'en' => '<p>All data is transmitted via a secure connection (HTTPS/TLS). We do not sell personal data to third parties and comply with GDPR requirements.</p>',
-                        ],
-                    ],
-                    [
-                        'title' => ['ru' => 'Как заблокировать пользователя?', 'en' => 'How to block a user?'],
-                        'content' => [
-                            'ru' => '<p>Откройте профиль пользователя и нажмите «Заблокировать». После этого он не сможет видеть ваш профиль, писать вам или добавлять вас в контакты.</p>',
-                            'en' => '<p>Open the user profile and click "Block". After this, they will not be able to see your profile, write to you, or add you to contacts.</p>',
-                        ],
-                    ],
-                    [
-                        'title' => ['ru' => 'Как подать жалобу?', 'en' => 'How to file a complaint?'],
-                        'content' => [
-                            'ru' => '<p>На странице профиля пользователя или в активном чате нажмите «⋯ → Пожаловаться». Выберите причину и при желании добавьте комментарий. Мы рассмотрим в течение 24 часов.</p>',
-                            'en' => '<p>On the user profile page or in an active chat, click "⋯ → Report". Select a reason and optionally add a comment. We will review it within 24 hours.</p>',
-                        ],
-                    ],
-                ],
-            ],
-            [
-                'title' => ['ru' => 'Контакты', 'en' => 'Contacts'],
-                'articles' => [
-                    [
-                        'title' => ['ru' => 'Как связаться с поддержкой?', 'en' => 'How to contact support?'],
-                        'content' => [
-                            'ru' => '<p>Напишите нам на <strong>support@notalone.app</strong> — мы отвечаем в течение 24 часов в рабочие дни. Также можно воспользоваться формой обратной связи внутри приложения.</p>',
-                            'en' => '<p>Write to us at <strong>support@notalone.app</strong> — we respond within 24 hours on business days. You can also use the feedback form inside the application.</p>',
-                        ],
-                    ],
-                    [
-                        'title' => ['ru' => 'Где вы в соцсетях?', 'en' => 'Where are you on social media?'],
-                        'content' => [
-                            'ru' => '<p>Мы есть в Telegram, ВКонтакте и Instagram. Ссылки на актуальные страницы можно найти в подвале сайта.</p>',
-                            'en' => '<p>We are on Telegram, VKontakte, and Instagram. Links to active pages can be found in the footer of the site.</p>',
-                        ],
-                    ],
-                    [
-                        'title' => ['ru' => 'Как стать партнёром?', 'en' => 'How to become a partner?'],
-                        'content' => [
-                            'ru' => '<p>По вопросам сотрудничества и партнёрства пишите на <strong>partners@notalone.app</strong>. Расскажите о вашем проекте, и мы рассмотрим предложение.</p>',
-                            'en' => '<p>For cooperation and partnership questions, write to <strong>partners@notalone.app</strong>. Tell us about your project, and we will consider the proposal.</p>',
+                            'ru' => '<p>При блокировке на электронную почту приходит уведомление с причиной, датой, статусом средств и персональной ссылкой для подачи апелляции в течение 30 календарных дней. Срок рассмотрения апелляции — до 10 рабочих дней.</p>',
+                            'en' => '<p>Ban notifications include a personal appeal link valid for 30 calendar days.</p>',
                         ],
                     ],
                 ],
             ],
         ];
 
-        foreach ($data as $catIdx => $catData) {
-            $category = HelpCategory::where('title->ru', $catData['title']['ru'])->first() ?? new HelpCategory;
-            $category->sort_order = $catIdx;
-            $category->setTranslation('title', 'ru', $catData['title']['ru']);
-            $category->setTranslation('title', 'en', $catData['title']['en']);
-            $category->save();
+        // Replace outdated seed records safely so copy matches AGENTS.md
+        HelpArticle::query()->delete();
+        HelpCategory::query()->delete();
 
-            foreach ($catData['articles'] as $artIdx => $artData) {
-                $article = HelpArticle::where('category_id', $category->id)
-                    ->where('title->ru', $artData['title']['ru'])
-                    ->first() ?? new HelpArticle;
-                $article->category_id = $category->id;
-                $article->sort_order = $artIdx;
-                $article->setTranslation('title', 'ru', $artData['title']['ru']);
-                $article->setTranslation('title', 'en', $artData['title']['en']);
-                $article->setTranslation('content', 'ru', $artData['content']['ru']);
-                $article->setTranslation('content', 'en', $artData['content']['en']);
-                $article->save();
+        foreach ($categories as $catIndex => $catData) {
+            $category = HelpCategory::create([
+                'title' => $catData['title'],
+                'sort_order' => $catIndex,
+            ]);
+
+            foreach ($catData['articles'] as $artIndex => $artData) {
+                HelpArticle::create([
+                    'category_id' => $category->id,
+                    'title' => $artData['title'],
+                    'content' => $artData['content'],
+                    'sort_order' => $artIndex,
+                ]);
             }
         }
     }

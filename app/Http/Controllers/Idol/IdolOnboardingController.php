@@ -217,6 +217,10 @@ class IdolOnboardingController extends Controller
             return back()->withErrors(['bank_id' => 'Выбранный банк не поддерживается Системой быстрых платежей.']);
         }
 
+        if (app(\App\Services\BlockedRegistryService::class)->isBlockedHash(null, $formattedPhone)) {
+            return back()->withErrors(['phone' => 'Указанный номер телефона недоступен для привязки.']);
+        }
+
         $user->forceFill([
             'payout_phone' => $formattedPhone,
             'sbp_bank_id' => $validated['bank_id'],

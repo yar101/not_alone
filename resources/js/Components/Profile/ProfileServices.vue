@@ -980,6 +980,12 @@ watch(selectedCategory, (cat) => {
                                     {{ selectedCategory.idol_description }}
                                 </p>
                                 <p
+                                    v-else-if="catDesc(selectedCategory.category)"
+                                    class="cd-hero__desc cd-hero__desc--category"
+                                >
+                                    {{ catDesc(selectedCategory.category) }}
+                                </p>
+                                <p
                                     v-else-if="isOwner"
                                     class="cd-hero__desc cd-hero__desc--placeholder"
                                 >

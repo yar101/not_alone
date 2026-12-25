@@ -88,9 +88,9 @@ function getTxLabel(tx) {
     if (tx.type === 'order_refund') return 'Возврат по заказу';
     if (tx.type === 'platform_fee') return 'Комиссия';
     if (tx.type === 'order_clawback') return 'Списание по спору';
-    if (tx.type === 'donation_sent') return 'Отправка доната';
-    if (tx.type === 'donation_received') return 'Получение доната';
-    if (tx.type === 'donation_fee') return 'Комиссия за донат';
+    if (tx.type === 'donation_sent') return 'Отправка поддержки';
+    if (tx.type === 'donation_received') return 'Получение поддержки';
+    if (tx.type === 'donation_fee') return 'Комиссия за поддержка';
     return tx.type_label || 'Операция';
 }
 
@@ -113,8 +113,8 @@ function getTxExplanation(tx) {
     if (tx.type === 'order_clawback') return 'Возврат средств клиенту по заказу.';
     if (tx.type === 'order_refund') return 'Прямой возврат 100% оплаченной суммы на карту / счёт СБП.';
     if (tx.type === 'donation_sent') return 'Пожертвование любимому айдолу.';
-    if (tx.type === 'donation_received') return 'Донат от пользователя. Зачисляется на ваш заработанный счёт.';
-    if (tx.type === 'donation_fee') return 'Комиссия сервиса за донат.';
+    if (tx.type === 'donation_received') return 'Поддержка от пользователя. Зачисляется на ваш заработанный счёт.';
+    if (tx.type === 'donation_fee') return 'Комиссия сервиса за поддержка.';
     return '';
 }
 
@@ -345,7 +345,7 @@ onUnmounted(() => {
                     </div>
                     <div class="wallet-tx-remain flex items-center justify-end gap-1">
                         <template v-if="tx.metadata?.held">
-                            <span>В холде:</span>
+                            <span>В удержании:</span>
                             <span style="color: #38bdf8;">{{ formatMoney(tx.held_balance_after) }}</span>
                             <span class="font-semibold">₽</span>
                         </template>
@@ -448,7 +448,7 @@ onUnmounted(() => {
                                 </div>
                             </template>
                             <span class="wallet-tx-detail-label wallet-tx-detail-label--tip">
-                                В холде
+                                В удержании
                                 <el-icon class="wallet-tx-detail-tip-icon"><QuestionFilled /></el-icon>
                             </span>
                         </el-tooltip>

@@ -176,8 +176,12 @@ class UserSearchController extends Controller
                         'id' => $i->id, 'name_ru' => $i->getTranslation('name', 'ru'), 'name_en' => $i->getTranslation('name', 'en', false) ?: null,
                     ])->values(),
                 ])),
-            'serviceCategories' => cache()->rememberForever('search_service_categories', fn () => ServiceCategory::where('is_active', true)->orderBy('sort_order')->get(['id', 'name'])->map(fn ($c) => [
-                'id' => $c->id, 'name_ru' => $c->getTranslation('name', 'ru'), 'name_en' => $c->getTranslation('name', 'en', false) ?: null,
+            'serviceCategories' => cache()->rememberForever('search_service_categories_v2', fn () => ServiceCategory::where('is_active', true)->orderBy('sort_order')->get(['id', 'name', 'description'])->map(fn ($c) => [
+                'id' => $c->id,
+                'name_ru' => $c->getTranslation('name', 'ru'),
+                'name_en' => $c->getTranslation('name', 'en', false) ?: null,
+                'description_ru' => $c->getTranslation('description', 'ru', false) ?: null,
+                'description_en' => $c->getTranslation('description', 'en', false) ?: null,
             ])),
             'filters' => $filters,
         ]);

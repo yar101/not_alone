@@ -32,9 +32,11 @@ const submit = () => form.post(route('password.email'));
 
             <form @submit.prevent="submit" class="auth-form">
                 <div class="field">
-                    <label class="field-label">Email</label>
+                    <label for="forgot-email" class="field-label">Электронная почта</label>
                     <input
+                        id="forgot-email"
                         v-model="form.email"
+                        name="email"
                         type="email"
                         class="input"
                         :class="{ 'input--err': form.errors.email }"

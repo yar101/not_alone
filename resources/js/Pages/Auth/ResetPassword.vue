@@ -36,7 +36,7 @@ const submit = () => form.post(route('password.store'), {
 
             <form @submit.prevent="submit" class="auth-form">
                 <div class="field">
-                    <label class="field-label">Email</label>
+                    <label class="field-label">Электронная почта</label>
                     <input
                         v-model="form.email"
                         type="email"

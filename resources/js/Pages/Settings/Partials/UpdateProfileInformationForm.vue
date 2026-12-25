@@ -22,13 +22,13 @@ function submit() {
     <section class="settings-card">
         <div class="card-header">
             <span class="card-label">Информация профиля</span>
-            <h2 class="card-title">Имя и Email</h2>
-            <p class="card-desc">Обновите email адрес аккаунта.</p>
+            <h2 class="card-title">Имя и электронная почта</h2>
+            <p class="card-desc">Обновите адрес электронной почты аккаунта.</p>
         </div>
 
         <form @submit.prevent="submit" class="card-form">
             <div class="field">
-                <label for="name" class="field-label">Логин</label>
+                <label for="name" class="field-label">Имя пользователя</label>
                 <input
                     id="name"
                     :value="user.name"
@@ -37,11 +37,11 @@ function submit() {
                     disabled
                     readonly
                 />
-                <p class="field-hint">Логин нельзя изменить после регистрации.</p>
+                <p class="field-hint">Имя пользователя нельзя изменить после регистрации.</p>
             </div>
 
             <div class="field">
-                <label for="email" class="field-label">Email</label>
+                <label for="email" class="field-label">Электронная почта</label>
                 <input
                     id="email"
                     v-model="form.email"
@@ -56,7 +56,7 @@ function submit() {
 
             <div v-if="mustVerifyEmail && user.email_verified_at === null" class="verify-notice">
                 <p>
-                    Ваш email не подтверждён.
+                    Ваш адрес электронной почты не подтверждён.
                     <Link
                         :href="route('verification.send')"
                         method="post"
@@ -65,7 +65,7 @@ function submit() {
                     >Отправить письмо повторно.</Link>
                 </p>
                 <p v-show="status === 'verification-link-sent'" class="verify-sent">
-                    Новая ссылка подтверждения отправлена на ваш email.
+                    Новая ссылка подтверждения отправлена на вашу электронную почту.
                 </p>
             </div>
 

@@ -23,6 +23,7 @@ function openCookieSettings() {
                     </p>
                     <nav class="site-footer__nav" aria-label="Навигация по платформе">
                         <Link href="/catalog" class="site-footer__link">Каталог</Link>
+                        <Link href="/help" class="site-footer__link">Справка</Link>
                         <Link href="/about" class="site-footer__link">О нас</Link>
                         <Link href="/contacts" class="site-footer__link">Контакты</Link>
                     </nav>
