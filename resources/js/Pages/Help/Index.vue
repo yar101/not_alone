@@ -120,7 +120,7 @@ function selectCategory(id) {
 </template>
 
 <style scoped>
-.help-page { flex: 1; width: 100%; padding: 5.5rem 1.25rem 3.5rem; }
+.help-page { flex: 1; width: 100%; padding: 2rem 1.25rem 3.5rem; }
 .help-wrap { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 2rem; }
 .help-hero { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.75rem; }
 .help-title { margin: 0; font-size: clamp(1.8rem, 3vw, 2.4rem); font-weight: 700; color: #fff; }

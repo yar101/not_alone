@@ -36,7 +36,7 @@ const contacts = [
 
     <LocaleLoader />
 
-    <main class="flex-1 flex flex-col items-center justify-center px-6 relative z-10">
+    <main class="flex-1 flex flex-col items-center justify-center px-6 py-8 relative z-10">
         <div class="w-full max-w-[500px] flex flex-col gap-3">
             <a
                 v-for="c in contacts"
@@ -67,9 +67,6 @@ const contacts = [
             <p class="legal-requisites__row"><strong>РКН, правообладатели и удаление контента (до 24 ч, ст. 15.1, 15.3, 15.7 № 149-ФЗ):</strong> [[TODO_LEGAL: EMAIL_РКН_И_ПРАВООБЛАДАТЕЛЕЙ]] — подробнее в <a href="/rules" style="color: #ffb2ef; text-decoration: underline;">Правилах площадки</a></p>
             <p class="legal-requisites__row"><strong>Возрастное ограничение:</strong> 18+</p>
         </div>
-
-        <!-- Балансировочный отступ снизу -->
-        <div class="h-16"></div>
     </main>
 </template>
 

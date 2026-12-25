@@ -669,8 +669,8 @@ function genderLabel(g) {
     width: 300px;
     flex-shrink: 0;
     position: sticky;
-    top: calc(84px + var(--impersonate-banner-height, 0px));
-    max-height: calc(100vh - 84px - 3.75rem - var(--impersonate-banner-height, 0px));
+    top: calc(var(--header-sticky-offset, 84px) + var(--impersonate-banner-height, 0px));
+    max-height: calc(100vh - var(--header-sticky-offset, 84px) - 2rem - var(--impersonate-banner-height, 0px));
     display: flex;
     flex-direction: column;
     border-radius: 16px;

@@ -205,6 +205,10 @@ html {
     min-height: 100%;
 }
 
+html:not([data-admin-theme]) {
+    scrollbar-gutter: stable;
+}
+
 html[data-admin-theme],
 html[data-admin-mode] {
     background-color: var(--admin-bg-base, #09090f);

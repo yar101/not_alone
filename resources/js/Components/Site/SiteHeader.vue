@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from "vue";
+import { ref, inject } from "vue";
 import { Link, usePage } from "@inertiajs/vue3";
 import PublicNav from "@/Components/Site/PublicNav.vue";
 import AuthModal from "@/Components/Site/AuthModal.vue";
@@ -9,17 +9,22 @@ defineProps({
 });
 
 const page = usePage();
+const injectedOpenAuth = inject("openAuth", null);
 const showAuthModal = ref(false);
 const authTab = ref("login");
 
 function openAuth(tab = "login") {
+    if (injectedOpenAuth) {
+        injectedOpenAuth(tab);
+        return;
+    }
     authTab.value = tab;
     showAuthModal.value = true;
 }
 </script>
 
 <template>
-    <header class="site-header" :class="{ 'site-header--home': activePage === 'home' }">
+    <header class="site-header">
         <div class="site-header__inner">
             <!-- Логотип слева в нормальном потоке -->
             <component
@@ -62,6 +67,7 @@ function openAuth(tab = "login") {
     </header>
 
     <AuthModal
+        v-if="!injectedOpenAuth"
         :show="showAuthModal"
         :initial-tab="authTab"
         @close="showAuthModal = false"

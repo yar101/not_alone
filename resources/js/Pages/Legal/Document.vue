@@ -101,7 +101,7 @@ defineProps({
 .legal-page {
     flex: 1;
     width: 100%;
-    padding: 5.5rem 1.25rem 3.5rem;
+    padding: 2rem 1.25rem 3.5rem;
 }
 
 .legal-container {
@@ -115,7 +115,7 @@ defineProps({
 
 .legal-nav {
     position: sticky;
-    top: 5.5rem;
+    top: calc(var(--header-sticky-offset, 116px) + var(--impersonate-banner-height, 0px));
     padding: 1rem;
     border-radius: 14px;
     background: rgba(10, 7, 20, 0.72);

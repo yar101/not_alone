@@ -56,7 +56,7 @@ function submit() {
 .unsub-page {
     flex: 1;
     width: 100%;
-    padding: 7rem 1.25rem 4rem;
+    padding: 2.5rem 1.25rem 4rem;
     display: flex;
     justify-content: center;
     align-items: flex-start;

@@ -1,3 +1,25 @@
+<script>
+import { defineComponent, h } from "vue";
+import { usePage } from "@inertiajs/vue3";
+import AppLayout from "@/Layouts/AppLayout.vue";
+import PublicLayout from "@/Layouts/PublicLayout.vue";
+
+const ProfileLayout = defineComponent({
+    name: "ProfileLayout",
+    setup(_, { slots }) {
+        const page = usePage();
+        return () =>
+            page.props.auth?.user
+                ? h(AppLayout, null, slots)
+                : h(PublicLayout, { activePage: "" }, slots);
+    },
+});
+
+export default {
+    layout: ProfileLayout,
+};
+</script>
+
 <script setup>
 import {
     ref,
@@ -13,7 +35,6 @@ import { Head, Link, useForm, usePage, router } from "@inertiajs/vue3";
 import { useTranslations } from "@/composables/useTranslations.js";
 
 import SiteModal from "@/Components/Site/SiteModal.vue";
-import AppLayout from "@/Layouts/AppLayout.vue";
 import {
     StarFilled,
     MagicStick,
@@ -23,8 +44,6 @@ import {
     Film,
     Present,
 } from "@element-plus/icons-vue";
-
-defineOptions({ layout: AppLayout });
 import ProfileHeader from "@/Components/Profile/ProfileHeader.vue";
 import ProfileChecklist from "@/Components/Profile/ProfileChecklist.vue";
 import ProfileAbout from "@/Components/Profile/ProfileAbout.vue";

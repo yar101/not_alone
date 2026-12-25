@@ -427,20 +427,6 @@ onUnmounted(() => {
                         </div>
                     </div>
                 </template>
-                <template v-else>
-                    <button
-                        @click="openAuth('login')"
-                        class="guest-btn guest-btn--outline"
-                    >
-                        {{ __("common.login") }}
-                    </button>
-                    <button
-                        @click="openAuth('register')"
-                        class="guest-btn guest-btn--outline"
-                    >
-                        {{ __("common.register") }}
-                    </button>
-                </template>
             </div>
         </header>
 

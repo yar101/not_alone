@@ -97,7 +97,7 @@ defineOptions({
 .payinfo-page {
     flex: 1;
     width: 100%;
-    padding: 5.5rem 1.25rem 3.5rem;
+    padding: 2rem 1.25rem 3.5rem;
 }
 
 .payinfo-card {
