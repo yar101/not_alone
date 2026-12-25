@@ -290,6 +290,9 @@ Route::middleware(['auth', 'not_banned'])->group(function () {
         Route::get('/api/wallet', [WalletController::class, 'showJson'])->name('wallet.data');
         Route::get('/api/wallet/holds', [WalletController::class, 'holds'])->name('wallet.holds');
         Route::post('/api/wallet/withdraw', [WalletController::class, 'withdraw'])->middleware('throttle:30,1')->name('wallet.withdraw');
+        Route::get('/api/wallet/reports', [WalletController::class, 'reports'])->name('wallet.reports');
+        Route::get('/wallet/reports/csv', [WalletController::class, 'exportReportsCsv'])->name('wallet.reports.csv');
+        Route::get('/wallet/reports/pdf', [WalletController::class, 'exportReportsPdf'])->name('wallet.reports.pdf');
         Route::get('/api/wallet/annual-summary/{year}', [WalletController::class, 'annualSummary'])->whereNumber('year')->name('wallet.annual-summary');
         Route::get('/wallet/annual-summary/{year}/csv', [WalletController::class, 'exportAnnualSummaryCsv'])->whereNumber('year')->name('wallet.annual-summary.csv');
         Route::get('/wallet/annual-summary/{year}/pdf', [WalletController::class, 'exportAnnualSummaryPdf'])->whereNumber('year')->name('wallet.annual-summary.pdf');

@@ -32,7 +32,7 @@ class AnnualPayoutSummaryNotification extends Notification implements ShouldQueu
             ->greeting('Здравствуйте!')
             ->line("В соответствии с п. 7.4 Агентской оферты готова ваша сводка начислений и выплат за {$this->year} календарный год.")
             ->line("Начислено: {$accrued} ₽. Выплачено по СБП: {$paid} ₽.")
-            ->action('Открыть раздел «Финансы» и скачать PDF / CSV', route('wallet.show'));
+            ->action('Открыть раздел «Отчёты» и скачать PDF / CSV', route('wallet.show', ['tab' => 'reports', 'period' => 'year', 'value' => $this->year]));
     }
 
     public function toArray(object $notifiable): array
@@ -42,7 +42,7 @@ class AnnualPayoutSummaryNotification extends Notification implements ShouldQueu
             'year' => $this->year,
             'title' => "Годовая сводка выплат за {$this->year} г.",
             'body' => 'Начислено: '.number_format($this->accruedNet, 2, ',', ' ').' ₽ · Выплачено СБП: '.number_format($this->withdrawals, 2, ',', ' ').' ₽',
-            'url' => route('wallet.show'),
+            'url' => route('wallet.show', ['tab' => 'reports', 'period' => 'year', 'value' => $this->year]),
         ];
     }
 }

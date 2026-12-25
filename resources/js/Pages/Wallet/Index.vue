@@ -6,7 +6,7 @@ import SiteModal from '@/Components/Site/SiteModal.vue';
 import AppSelect from '@/Components/AppSelect.vue';
 import TransactionLedger from '@/Components/Wallet/TransactionLedger.vue';
 import HoldDetailsModal from '@/Components/Wallet/HoldDetailsModal.vue';
-import axios from 'axios';
+import ReportsPanel from '@/Components/Wallet/ReportsPanel.vue';
 import { extractErrorMessage } from '@/Utils/error';
 import { formatMoney } from '@/Utils/money';
 import { ElNotification, ElIcon } from 'element-plus';
@@ -29,6 +29,7 @@ import {
     WarningFilled,
     RefreshRight,
     StarFilled,
+    DataAnalysis,
 } from '@element-plus/icons-vue';
 
 const props = defineProps({
@@ -87,6 +88,14 @@ const props = defineProps({
     sbpBankName: {
         type: String,
         default: null,
+    },
+    minReportYear: {
+        type: Number,
+        default: 2024,
+    },
+    todayReportingDate: {
+        type: String,
+        default: '',
     },
 });
 
@@ -168,13 +177,30 @@ const getInitialView = () => {
     if (typeof window === 'undefined') return 'overview';
     const params = new URLSearchParams(window.location.search);
     const tabParam = params.get('tab') || params.get('view');
+    if (tabParam === 'reports') {
+        return 'reports';
+    }
     if (tabParam === 'history' || params.has('cursor') || (params.has('filter') && params.get('filter') !== 'all')) {
         return 'history';
     }
     return 'overview';
 };
 
-const activeView = ref(getInitialView()); // 'overview' | 'history'
+const getInitialReportQuery = () => {
+    if (typeof window === 'undefined') {
+        return { period: 'year', value: null };
+    }
+    const params = new URLSearchParams(window.location.search);
+    const periodParam = params.get('period');
+    const period = ['week', 'month', 'year'].includes(periodParam) ? periodParam : 'year';
+    const value = params.get('value') || null;
+    return { period, value };
+};
+
+const activeView = ref(getInitialView()); // 'overview' | 'history' | 'reports'
+const initialReportQuery = getInitialReportQuery();
+const reportPeriod = ref(initialReportQuery.period);
+const reportValue = ref(initialReportQuery.value);
 const actionTab = ref('withdraw');
 const showHoldModal = ref(false);
 const holdRefreshKey = ref(0);
@@ -187,25 +213,59 @@ function refreshWalletState() {
     });
 }
 
+function replaceBrowserUrl(url) {
+    const state = (typeof history !== 'undefined' && history.state) || {};
+    if (state.page) {
+        state.page.url = url.pathname + url.search;
+    }
+    window.history.replaceState(state, '', url.pathname + url.search);
+}
+
 function setView(view) {
     activeView.value = view;
     if (typeof window !== 'undefined') {
         const url = new URL(window.location.href);
         if (view === 'history') {
             url.searchParams.set('tab', 'history');
+            url.searchParams.delete('period');
+            url.searchParams.delete('value');
+        } else if (view === 'reports') {
+            url.searchParams.set('tab', 'reports');
+            url.searchParams.delete('page');
+            url.searchParams.delete('cursor');
+            url.searchParams.delete('filter');
+            url.searchParams.set('period', reportPeriod.value);
+            if (reportValue.value) {
+                url.searchParams.set('value', reportValue.value);
+            } else {
+                url.searchParams.delete('value');
+            }
         } else {
             url.searchParams.delete('tab');
             url.searchParams.delete('view');
             url.searchParams.delete('page');
             url.searchParams.delete('cursor');
             url.searchParams.delete('filter');
+            url.searchParams.delete('period');
+            url.searchParams.delete('value');
         }
-        const state = (typeof history !== 'undefined' && history.state) || {};
-        if (state.page) {
-            state.page.url = url.pathname + url.search;
-        }
-        window.history.replaceState(state, '', url.pathname + url.search);
+        replaceBrowserUrl(url);
     }
+}
+
+function onReportQueryUpdate({ period, value }) {
+    reportPeriod.value = period;
+    reportValue.value = value || null;
+    if (activeView.value !== 'reports' || typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', 'reports');
+    url.searchParams.set('period', period);
+    if (value) {
+        url.searchParams.set('value', value);
+    } else {
+        url.searchParams.delete('value');
+    }
+    replaceBrowserUrl(url);
 }
 
 function getPaginationUrl(url) {
@@ -222,6 +282,9 @@ function getPaginationUrl(url) {
 
 function syncViewFromUrl() {
     activeView.value = getInitialView();
+    const rq = getInitialReportQuery();
+    reportPeriod.value = rq.period;
+    reportValue.value = rq.value;
 }
 
 onMounted(() => {
@@ -281,30 +344,6 @@ const historyTabOptions = computed(() => {
 
 const filteredTransactions = computed(() => {
     return props.displayTransactions || [];
-});
-
-const annualYear = ref(new Date().getFullYear());
-const annualSummary = ref(null);
-const annualLoading = ref(false);
-const annualYears = computed(() => {
-    const y = new Date().getFullYear();
-    return [y, y - 1];
-});
-
-async function loadAnnualSummary() {
-    if (!props.isIdol) return;
-    annualLoading.value = true;
-    try {
-        const { data } = await axios.get(route('wallet.annual-summary', annualYear.value));
-        annualSummary.value = data;
-    } finally {
-        annualLoading.value = false;
-    }
-}
-
-watch(annualYear, loadAnnualSummary);
-onMounted(() => {
-    if (props.isIdol) loadAnnualSummary();
 });
 
 // ── Wallet Toast (Glassmorphism) ─────────────────────────────
@@ -409,6 +448,16 @@ function formatInteger(val) {
                         >
                             <el-icon class="wallet-view-btn__icon"><Tickets /></el-icon>
                             <span>История</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            class="wallet-view-btn"
+                            :class="{ 'wallet-view-btn--active': activeView === 'reports' }"
+                            @click="setView('reports')"
+                        >
+                            <el-icon class="wallet-view-btn__icon"><DataAnalysis /></el-icon>
+                            <span>Отчёты</span>
                         </button>
                     </div>
                 </div>
@@ -529,7 +578,17 @@ function formatInteger(val) {
                     </div>
                 </div>
 
-                <!-- ════════════ VIEW 2: TRANSACTIONS HISTORY ════════════ -->
+                <!-- ════════════ VIEW 2: IDOL REPORTS ════════════ -->
+                <ReportsPanel
+                    v-else-if="isIdol && activeView === 'reports'"
+                    :min-year="minReportYear"
+                    :today-date="todayReportingDate"
+                    :initial-period="reportPeriod"
+                    :initial-value="reportValue"
+                    @update:query="onReportQueryUpdate"
+                />
+
+                <!-- ════════════ VIEW 3: TRANSACTIONS HISTORY ════════════ -->
                 <div v-else class="wallet-history">
                     <!-- Filter Tabs Bar -->
                     <div class="wallet-history-nav">
@@ -633,54 +692,6 @@ function formatInteger(val) {
                         </span>
                     </div>
                 </div>
-
-                <!-- Годовая сводка выплат (п. 7.4 Оферты, 422-ФЗ) -->
-            <div v-if="isIdol" class="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-5 text-sm">
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <h3 class="text-base font-semibold text-white">Годовая сводка выплат (422-ФЗ)</h3>
-                        <p class="text-xs text-white/60">Самоконтроль лимита НПД 2 400 000 ₽ в год (п. 7.4 Агентской оферты)</p>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2">
-                        <select
-                            id="annual-summary-year"
-                            v-model.number="annualYear"
-                            name="annual_year"
-                            aria-label="Год сводки выплат"
-                            class="rounded-lg border border-white/15 bg-black/40 px-3 py-1.5 text-xs text-white"
-                        >
-                            <option v-for="y in annualYears" :key="y" :value="y">{{ y }} год</option>
-                        </select>
-                        <a
-                            :href="route('wallet.annual-summary.csv', annualYear)"
-                            class="rounded-lg border border-white/15 px-3 py-1.5 text-xs text-white/90 hover:bg-white/10"
-                        >
-                            Скачать CSV
-                        </a>
-                        <a
-                            :href="route('wallet.annual-summary.pdf', annualYear)"
-                            class="rounded-lg bg-pink-300 px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-pink-200"
-                        >
-                            Скачать PDF
-                        </a>
-                    </div>
-                </div>
-                <div v-if="annualLoading" class="mt-3 text-xs text-white/50">Загрузка сводки…</div>
-                <div v-else-if="annualSummary" class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                    <div class="rounded-xl border border-white/10 bg-black/25 p-3">
-                        <div class="text-white/55">Начислено за {{ annualSummary.year }} г.</div>
-                        <div class="mt-1 text-base font-bold text-white">{{ formatMoney(annualSummary.totals.accrued_net) }} ₽</div>
-                    </div>
-                    <div class="rounded-xl border border-white/10 bg-black/25 p-3">
-                        <div class="text-white/55">Выплачено по СБП</div>
-                        <div class="mt-1 text-base font-bold text-emerald-300">{{ formatMoney(annualSummary.totals.withdrawals) }} ₽</div>
-                    </div>
-                    <div class="rounded-xl border border-white/10 bg-black/25 p-3">
-                        <div class="text-white/55">Использовано лимита НПД</div>
-                        <div class="mt-1 text-base font-bold text-pink-200">{{ String(annualSummary.totals.npd_limit_used_percent).replace('.', ',') }}%</div>
-                    </div>
-                </div>
-            </div>
             </div>
         </div>
 
@@ -1699,6 +1710,15 @@ function formatInteger(val) {
         flex: 1;
         justify-content: center;
         height: 42px;
+        padding: 0.45rem 0.45rem;
+        font-size: 0.8rem;
+        white-space: nowrap;
+        min-width: 0;
+    }
+
+    .wallet-view-btn__icon {
+        font-size: 1rem;
+        flex-shrink: 0;
     }
 
     .wallet-cards-grid {

@@ -63,6 +63,7 @@ class WalletController extends Controller
 
         $minPayout = (float) PlatformSetting::get('payout_min_threshold', config('services.payments.payout_min_threshold', 2300.0));
         $withdrawalFeePercent = (float) PlatformSetting::get('withdrawal_fee_percent', config('services.payments.withdrawal_fee_percent', 0.0));
+        $reportService = app(\App\Services\AnnualPayoutSummaryService::class);
 
         return Inertia::render('Wallet/Index', [
             'wallet' => $walletData,
@@ -79,6 +80,8 @@ class WalletController extends Controller
             'minPayoutThreshold' => $minPayout,
             'withdrawalFeePercent' => $withdrawalFeePercent,
             'holdMinutes' => (int) PlatformSetting::get('order_dispute_window_minutes', 60),
+            'minReportYear' => $user->is_idol ? $reportService->minAllowedYear($user) : \App\Services\AnnualPayoutSummaryService::MIN_YEAR,
+            'todayReportingDate' => $reportService->todayReportingDate(),
         ]);
     }
 
@@ -519,6 +522,48 @@ class WalletController extends Controller
             'orders' => $orderItems,
             'withdrawals' => $withdrawalItems,
         ]);
+    }
+
+    public function reports(Request $request, \App\Services\AnnualPayoutSummaryService $service): JsonResponse
+    {
+        return response()->json($this->resolveValidatedReport($request, $service));
+    }
+
+    public function exportReportsCsv(Request $request, \App\Services\AnnualPayoutSummaryService $service): \Illuminate\Http\Response
+    {
+        $report = $this->resolveValidatedReport($request, $service);
+        $csv = $service->toCsv($report);
+        $filename = "not-alone-report-{$report['period']}-{$report['period_key']}.csv";
+
+        return response($csv, 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+        ]);
+    }
+
+    public function exportReportsPdf(Request $request, \App\Services\AnnualPayoutSummaryService $service): \Illuminate\Http\Response
+    {
+        $report = $this->resolveValidatedReport($request, $service);
+        $filename = "not-alone-report-{$report['period']}-{$report['period_key']}.pdf";
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.annual-payout-summary', ['summary' => $report]);
+
+        return $pdf->download($filename);
+    }
+
+    private function resolveValidatedReport(Request $request, \App\Services\AnnualPayoutSummaryService $service): array
+    {
+        $user = $request->user();
+        abort_unless($user->is_idol, 403);
+
+        $period = (string) $request->query('period', 'year');
+        $rawValue = $request->query('value');
+        $value = is_string($rawValue) && $rawValue !== '' ? trim($rawValue) : null;
+
+        try {
+            return $service->buildPeriodReport($user, $period, $value, enforceBounds: true);
+        } catch (\InvalidArgumentException $e) {
+            abort(422, $e->getMessage());
+        }
     }
 
     public function annualSummary(Request $request, int $year, \App\Services\AnnualPayoutSummaryService $service): JsonResponse
