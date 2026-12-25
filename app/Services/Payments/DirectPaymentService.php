@@ -12,6 +12,7 @@ use App\Models\PaymentIntent;
 use App\Models\PlatformSetting;
 use App\Models\User;
 use App\Services\DonationService;
+use App\Services\PriceLimitService;
 use App\Services\TaxStatusGuardService;
 use App\Services\WalletService;
 use Illuminate\Support\Collection;
@@ -74,6 +75,11 @@ class DirectPaymentService
             2
         );
 
+        $orderMaxTotal = app(PriceLimitService::class)->getOrderMaxTotal();
+        if ($servicePrice > $orderMaxTotal) {
+            throw new \DomainException('Сумма заказа превышает максимально допустимый лимит ('.number_format($orderMaxTotal, 0, ',', ' ').' ₽).');
+        }
+
         $driver = (string) config('services.payment_gateway.driver', 'stub');
         $operationId = 'ord_'.$order->id.'_'.Str::lower(Str::random(12));
 
@@ -122,6 +128,12 @@ class DirectPaymentService
     ): PaymentIntent {
         if ($packs->isEmpty()) {
             throw new \DomainException('Корзина контент-паков пуста.');
+        }
+
+        $priceLimits = app(PriceLimitService::class);
+        $maxCartItems = $priceLimits->getCartMaxItems();
+        if ($packs->count() > $maxCartItems) {
+            throw new \DomainException("В одной покупке можно выбрать не более {$maxCartItems} контент-паков.");
         }
 
         $idolIds = $packs->pluck('user_id')->unique()->values();
@@ -178,6 +190,11 @@ class DirectPaymentService
 
         if ((float) $totalCharged <= 0) {
             throw new \DomainException('Сумма оплаты контент-паков должна быть больше 0.');
+        }
+
+        $maxCartTotal = $priceLimits->getCartMaxTotal();
+        if ((float) $totalNominal > $maxCartTotal) {
+            throw new \DomainException('Сумма корзины контент-паков превышает лимит ('.number_format($maxCartTotal, 0, ',', ' ').' ₽).');
         }
 
         $driver = (string) config('services.payment_gateway.driver', 'stub');

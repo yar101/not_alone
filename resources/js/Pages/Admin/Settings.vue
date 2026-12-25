@@ -6,6 +6,7 @@ import AdminLayout from '@/Layouts/AdminLayout.vue';
 import AdminPageHeader from '@/Components/Admin/AdminPageHeader.vue';
 import AdminButton from '@/Components/Admin/UI/AdminButton.vue';
 import AdminInput from '@/Components/Admin/UI/AdminInput.vue';
+import AdminModal from '@/Components/Admin/UI/AdminModal.vue';
 
 defineOptions({ layout: AdminLayout });
 
@@ -23,6 +24,9 @@ const form = useForm({
     content_pack_price_min:    props.settings.content_pack_price_min ?? 100,
     content_pack_price_max:    props.settings.content_pack_price_max ?? 10000,
     content_pack_low_rating_max_price: props.settings.content_pack_low_rating_max_price ?? null,
+    content_pack_cart_max_items: props.settings.content_pack_cart_max_items ?? 10,
+    content_pack_cart_max_total: props.settings.content_pack_cart_max_total ?? 50000,
+    order_max_total:           props.settings.order_max_total ?? 50000,
     moderate_new_packs:        Boolean(props.settings.moderate_new_packs),
     moderate_existing_packs:   Boolean(props.settings.moderate_existing_packs),
     platform_fee_percent:      props.settings.platform_fee_percent ?? 8,
@@ -388,6 +392,40 @@ const previewBase = computed(() =>
                                 placeholder="Не ограничено (оставьте пустым)"
                                 hint="Ограничивает максимальную цену контент-пака для новичков и айдолов со штрафами. Настраивается также в «Контент-паки → Лимиты цен»."
                                 :error="form.errors.content_pack_low_rating_max_price"
+                            />
+                        </div>
+
+                        <div>
+                            <AdminInput
+                                v-model.number="form.content_pack_cart_max_items"
+                                label="Макс. кол-во паков в корзине (шт.)"
+                                type="number"
+                                min="1"
+                                max="100"
+                                hint="Ограничение на количество контент-паков в одной покупке (115-ФЗ)"
+                                :error="form.errors.content_pack_cart_max_items"
+                            />
+                        </div>
+
+                        <div>
+                            <AdminInput
+                                v-model.number="form.content_pack_cart_max_total"
+                                label="Макс. сумма корзины паков (₽)"
+                                type="number"
+                                min="1"
+                                hint="Ограничение на общую сумму одной покупки контент-паков"
+                                :error="form.errors.content_pack_cart_max_total"
+                            />
+                        </div>
+
+                        <div class="md:col-span-2">
+                            <AdminInput
+                                v-model.number="form.order_max_total"
+                                label="Макс. сумма одного заказа услуг (₽)"
+                                type="number"
+                                min="1"
+                                hint="Ограничение на итоговую стоимость одного заказа услуг"
+                                :error="form.errors.order_max_total"
                             />
                         </div>
 

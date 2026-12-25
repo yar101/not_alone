@@ -520,4 +520,39 @@ class WalletController extends Controller
             'withdrawals' => $withdrawalItems,
         ]);
     }
+
+    public function annualSummary(Request $request, int $year, \App\Services\AnnualPayoutSummaryService $service): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user->is_idol, 403);
+        abort_if($year < 2024 || $year > (int) now()->year + 1, 422);
+
+        return response()->json($service->build($user, $year));
+    }
+
+    public function exportAnnualSummaryCsv(Request $request, int $year, \App\Services\AnnualPayoutSummaryService $service): \Illuminate\Http\Response
+    {
+        $user = $request->user();
+        abort_unless($user->is_idol, 403);
+        abort_if($year < 2024 || $year > (int) now()->year + 1, 422);
+
+        $csv = $service->toCsv($service->build($user, $year));
+
+        return response($csv, 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename=\"not-alone-payouts-{$year}.csv\"",
+        ]);
+    }
+
+    public function exportAnnualSummaryPdf(Request $request, int $year, \App\Services\AnnualPayoutSummaryService $service): \Illuminate\Http\Response
+    {
+        $user = $request->user();
+        abort_unless($user->is_idol, 403);
+        abort_if($year < 2024 || $year > (int) now()->year + 1, 422);
+
+        $summary = $service->build($user, $year);
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.annual-payout-summary', ['summary' => $summary]);
+
+        return $pdf->download("not-alone-payouts-{$year}.pdf");
+    }
 }

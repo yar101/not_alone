@@ -127,9 +127,32 @@ watch(cart, saveCart, { deep: true });
 onMounted(loadCart);
 
 function addToContentCart(pack) {
-    const already = cart.value.content.items.find((i) => i.pack_id === pack.id);
+    const limits = page.props.payment_limits ?? {};
+    const maxItems = Number(limits.cart_max_items ?? 10);
+    const maxTotal = Number(limits.cart_max_total ?? 50000);
+    const items = cart.value.content.items;
+    const already = items.find((i) => i.pack_id === pack.id);
     if (already) return;
-    cart.value.content.items.push({
+    if (items.length >= maxItems) {
+        ElNotification({
+            title: "Лимит корзины",
+            message: `В одной покупке можно выбрать не более ${maxItems} контент-паков.`,
+            type: "warning",
+            duration: 4000,
+        });
+        return;
+    }
+    const nextTotal = items.reduce((s, i) => s + Number(i.price || 0), 0) + Number(pack.price || 0);
+    if (nextTotal > maxTotal) {
+        ElNotification({
+            title: "Лимит корзины",
+            message: `Сумма корзины не может превышать ${maxTotal.toLocaleString("ru-RU")} ₽.`,
+            type: "warning",
+            duration: 4000,
+        });
+        return;
+    }
+    items.push({
         pack_id: pack.id,
         title: pack.title,
         price: pack.price,
@@ -178,6 +201,21 @@ function addToCart(service, idol) {
         sc.idol_id = idol.id;
         sc.idol_name = idol.name;
         sc.idol_avatar = idol.avatar_url ?? null;
+    }
+
+    const maxOrderTotal = Number(page.props.payment_limits?.order_max_total ?? 50000);
+    const currentOrderSum = cart.value.services.items.reduce(
+        (s, i) => s + Number(i.price || 0) * Number(i.quantity || 1),
+        0,
+    );
+    if (currentOrderSum + Number(service.price || 0) > maxOrderTotal) {
+        ElNotification({
+            title: "Лимит заказа",
+            message: `Сумма одного заказа не может превышать ${maxOrderTotal.toLocaleString("ru-RU")} ₽.`,
+            type: "warning",
+            duration: 4000,
+        });
+        return;
     }
 
     const existing = cart.value.services.items.find(

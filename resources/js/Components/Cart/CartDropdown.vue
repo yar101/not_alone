@@ -63,6 +63,15 @@ const contentTotal = computed(() =>
     contentItems.value.reduce((sum, item) => sum + (item.price || 0), 0)
 );
 
+const paymentLimits = computed(() => page.props.payment_limits ?? {});
+const maxCartItems = computed(() => Number(paymentLimits.value.cart_max_items ?? 10));
+const maxCartTotal = computed(() => Number(paymentLimits.value.cart_max_total ?? 50000));
+const maxOrderTotal = computed(() => Number(paymentLimits.value.order_max_total ?? 50000));
+const isOrderOverLimit = computed(() => servicesTotal.value > maxOrderTotal.value);
+const isContentOverLimit = computed(
+    () => contentItems.value.length > maxCartItems.value || contentTotal.value > maxCartTotal.value
+);
+
 watch(isOpen, (val, oldVal) => {
     if (val) {
         window.scrollTo({ top: 0, behavior: 'instant' });
@@ -96,6 +105,10 @@ defineExpose({ silentClose });
 async function createOrder() {
     const sc = props.cart.services;
     if (creating.value || !sc.items.length) return;
+    if (isOrderOverLimit.value) {
+        serviceError.value = `Сумма заказа превышает лимит ${formatMoney(maxOrderTotal.value)} ₽.`;
+        return;
+    }
     creating.value = true;
     serviceError.value = '';
     try {
@@ -140,6 +153,14 @@ async function purchaseContent() {
     const idolIds = new Set(contentItems.value.map(i => i.idol_id).filter(Boolean));
     if (idolIds.size > 1) {
         contentError.value = 'В одной покупке могут находиться контент-паки только одного айдола.';
+        return;
+    }
+    if (contentItems.value.length > maxCartItems.value) {
+        contentError.value = `В одной покупке можно выбрать не более ${maxCartItems.value} контент-паков.`;
+        return;
+    }
+    if (contentTotal.value > maxCartTotal.value) {
+        contentError.value = `Сумма корзины превышает лимит ${formatMoney(maxCartTotal.value)} ₽.`;
         return;
     }
     purchasing.value = true;
@@ -266,8 +287,11 @@ async function purchaseContent() {
                     </div>
                     <div class="rc-perf"><span class="rc-perf__line"></span></div>
                     <div class="rc-footer">
-                        <p v-if="serviceError" class="rc-error">{{ serviceError }}</p>
-                        <button class="rc-submit" :disabled="!servicesItems.length || creating" @click="createOrder">{{
+                        <p v-if="isOrderOverLimit" class="rc-error">
+                            Превышен лимит заказа ({{ formatMoney(maxOrderTotal) }} ₽). Уменьшите состав корзины.
+                        </p>
+                        <p v-else-if="serviceError" class="rc-error">{{ serviceError }}</p>
+                        <button class="rc-submit" :disabled="!servicesItems.length || creating || isOrderOverLimit" @click="createOrder">{{
                             creating ?
                                 __('cart.order.submitting') : __('cart.order.submit') }}</button>
                     </div>
@@ -330,8 +354,11 @@ async function purchaseContent() {
                     </div>
                     <div class="rc-perf"><span class="rc-perf__line"></span></div>
                     <div class="rc-footer">
-                        <p v-if="contentError" class="rc-error">{{ contentError }}</p>
-                        <button class="rc-submit" :disabled="!contentItems.length || purchasing"
+                        <p v-if="isContentOverLimit" class="rc-error">
+                            Лимит корзины: до {{ maxCartItems }} паков и до {{ formatMoney(maxCartTotal) }} ₽.
+                        </p>
+                        <p v-else-if="contentError" class="rc-error">{{ contentError }}</p>
+                        <button class="rc-submit" :disabled="!contentItems.length || purchasing || isContentOverLimit"
                             @click="purchaseContent">{{ purchasing ?
                                 __('cart.pay.loading') : __('cart.pay.submit') }}</button>
                     </div>

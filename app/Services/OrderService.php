@@ -148,6 +148,10 @@ class OrderService
 
             // Calculate customer service fee immediately upon order creation
             $servicePrice = (float) $order->items()->sum(DB::raw('COALESCE(price, 0) * COALESCE(quantity, 1)'));
+            $orderMaxTotal = app(PriceLimitService::class)->getOrderMaxTotal();
+            if ($servicePrice > $orderMaxTotal) {
+                throw new \DomainException('Сумма заказа превышает максимально допустимый лимит ('.number_format($orderMaxTotal, 0, ',', ' ').' ₽).');
+            }
             $feePercent = (float) PlatformSetting::get('order_customer_service_fee_percent', config('services.payments.order_customer_service_fee_percent', 0.0));
             $serviceFee = $servicePrice > 0 ? $this->walletService->roundFee($servicePrice, $feePercent) : 0.00;
             $totalPrice = (float) bcadd((string) $servicePrice, (string) $serviceFee, 2);
@@ -598,6 +602,10 @@ class OrderService
 
                 return $price * ($item->quantity ?? 1);
             });
+            $orderMaxTotal = app(PriceLimitService::class)->getOrderMaxTotal();
+            if ($servicePrice > $orderMaxTotal) {
+                throw new \DomainException('Сумма заказа превышает максимально допустимый лимит ('.number_format($orderMaxTotal, 0, ',', ' ').' ₽).');
+            }
             $feePercent = (float) ($lockedOrder->customer_service_fee_percent !== null
                 ? $lockedOrder->customer_service_fee_percent
                 : PlatformSetting::get('order_customer_service_fee_percent', config('services.payments.order_customer_service_fee_percent', 0.0)));

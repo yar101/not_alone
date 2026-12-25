@@ -22,6 +22,9 @@ class PlatformSettingsController extends Controller
                 'content_pack_price_min' => (int) PlatformSetting::get('content_pack_price_min', PriceLimitService::DEFAULT_CONTENT_PACK_MIN),
                 'content_pack_price_max' => (int) PlatformSetting::get('content_pack_price_max', PriceLimitService::DEFAULT_CONTENT_PACK_MAX),
                 'content_pack_low_rating_max_price' => ($val = PlatformSetting::get('content_pack_low_rating_max_price')) !== null && $val !== '' ? (int) $val : null,
+                'content_pack_cart_max_items' => (int) PlatformSetting::get('content_pack_cart_max_items', PriceLimitService::DEFAULT_CART_MAX_ITEMS),
+                'content_pack_cart_max_total' => (int) PlatformSetting::get('content_pack_cart_max_total', PriceLimitService::DEFAULT_CART_MAX_TOTAL),
+                'order_max_total' => (int) PlatformSetting::get('order_max_total', PriceLimitService::DEFAULT_ORDER_MAX_TOTAL),
                 'moderate_new_packs' => (bool) (int) PlatformSetting::get('moderate_new_packs', 1),
                 'moderate_existing_packs' => (bool) (int) PlatformSetting::get('moderate_existing_packs', 0),
                 'platform_fee_percent' => (float) PlatformSetting::get('platform_fee_percent', config('services.payments.platform_fee_percent', 8.0)),
@@ -52,6 +55,9 @@ class PlatformSettingsController extends Controller
             'content_pack_price_min' => ['required', 'integer', 'min:1', 'max:'.PriceLimitService::TECHNICAL_MAX_PRICE],
             'content_pack_price_max' => ['required', 'integer', 'gte:content_pack_price_min', 'max:'.PriceLimitService::TECHNICAL_MAX_PRICE],
             'content_pack_low_rating_max_price' => ['nullable', 'integer', 'gte:content_pack_price_min', 'lte:content_pack_price_max'],
+            'content_pack_cart_max_items' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'content_pack_cart_max_total' => ['sometimes', 'integer', 'min:1', 'max:'.PriceLimitService::TECHNICAL_MAX_PRICE],
+            'order_max_total' => ['sometimes', 'integer', 'min:1', 'max:'.PriceLimitService::TECHNICAL_MAX_PRICE],
             'moderate_new_packs' => ['required', 'boolean'],
             'moderate_existing_packs' => ['required', 'boolean'],
             'platform_fee_percent' => ['required', 'numeric', 'min:0', 'max:50'],
@@ -76,6 +82,15 @@ class PlatformSettingsController extends Controller
         }
         PlatformSetting::set('content_pack_price_min', $data['content_pack_price_min']);
         PlatformSetting::set('content_pack_price_max', $data['content_pack_price_max']);
+        if (isset($data['content_pack_cart_max_items'])) {
+            PlatformSetting::set('content_pack_cart_max_items', $data['content_pack_cart_max_items']);
+        }
+        if (isset($data['content_pack_cart_max_total'])) {
+            PlatformSetting::set('content_pack_cart_max_total', $data['content_pack_cart_max_total']);
+        }
+        if (isset($data['order_max_total'])) {
+            PlatformSetting::set('order_max_total', $data['order_max_total']);
+        }
         if (array_key_exists('content_pack_low_rating_max_price', $data)) {
             if ($data['content_pack_low_rating_max_price'] !== null) {
                 PlatformSetting::set('content_pack_low_rating_max_price', $data['content_pack_low_rating_max_price']);

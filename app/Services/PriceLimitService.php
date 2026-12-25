@@ -16,6 +16,29 @@ class PriceLimitService
 
     public const DEFAULT_CONTENT_PACK_MAX = 10000;
 
+    public const DEFAULT_SERVICE_PRICE_MAX = 50000;
+
+    public const DEFAULT_CART_MAX_ITEMS = 10;
+
+    public const DEFAULT_CART_MAX_TOTAL = 50000;
+
+    public const DEFAULT_ORDER_MAX_TOTAL = 50000;
+
+    public function getCartMaxItems(): int
+    {
+        return max(1, (int) PlatformSetting::get('content_pack_cart_max_items', self::DEFAULT_CART_MAX_ITEMS));
+    }
+
+    public function getCartMaxTotal(): int
+    {
+        return max(1, (int) PlatformSetting::get('content_pack_cart_max_total', self::DEFAULT_CART_MAX_TOTAL));
+    }
+
+    public function getOrderMaxTotal(): int
+    {
+        return max(1, (int) PlatformSetting::get('order_max_total', self::DEFAULT_ORDER_MAX_TOTAL));
+    }
+
     public function getRatingLowThreshold(): float
     {
         return (float) PlatformSetting::get('rating_low_threshold', 30);
@@ -28,9 +51,11 @@ class PriceLimitService
      */
     public function getGlobalServiceLimits(): array
     {
+        $max = $this->getNullableIntSetting('service_price_max');
+
         return [
             'min_price' => $this->getNullableIntSetting('service_price_min'),
-            'max_price' => $this->getNullableIntSetting('service_price_max'),
+            'max_price' => $max ?? self::DEFAULT_SERVICE_PRICE_MAX,
             'low_rating_max_price' => $this->getNullableIntSetting('service_low_rating_max_price'),
         ];
     }

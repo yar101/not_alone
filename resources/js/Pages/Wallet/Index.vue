@@ -263,7 +263,7 @@ const historyTabs = computed(() => {
         { id: 'packs', label: 'Контент' },
     ];
     if (page.props.features?.donations) {
-        tabs.push({ id: 'donations', label: 'Донаты' });
+        tabs.push({ id: 'donations', label: 'Поддержка' });
     }
     if (props.isIdol) {
         tabs.push({ id: 'holds', label: 'Заморозки' });
@@ -281,6 +281,30 @@ const historyTabOptions = computed(() => {
 
 const filteredTransactions = computed(() => {
     return props.displayTransactions || [];
+});
+
+const annualYear = ref(new Date().getFullYear());
+const annualSummary = ref(null);
+const annualLoading = ref(false);
+const annualYears = computed(() => {
+    const y = new Date().getFullYear();
+    return [y, y - 1];
+});
+
+async function loadAnnualSummary() {
+    if (!props.isIdol) return;
+    annualLoading.value = true;
+    try {
+        const { data } = await axios.get(route('wallet.annual-summary', annualYear.value));
+        annualSummary.value = data;
+    } finally {
+        annualLoading.value = false;
+    }
+}
+
+watch(annualYear, loadAnnualSummary);
+onMounted(() => {
+    if (props.isIdol) loadAnnualSummary();
 });
 
 // ── Wallet Toast (Glassmorphism) ─────────────────────────────
@@ -424,7 +448,7 @@ function formatInteger(val) {
                             type="button"
                             class="wcard wcard--pink-frozen wcard--button"
                             :class="{ 'wcard--active': showHoldModal }"
-                            aria-label="Карточка: В холде — открыть список заказов"
+                            aria-label="Карточка: В удержании — открыть список заказов"
                             @click="showHoldModal = true"
                         >
                             <div class="wcard__watermark wcard__watermark--blue">
@@ -433,7 +457,7 @@ function formatInteger(val) {
                             <div class="wcard__top">
                                 <div class="wcard__badge wcard__badge--blue">
                                     <el-icon class="wcard__badge-icon"><Clock /></el-icon>
-                                    В холде
+                                    В удержании
                                 </div>
                                 <span class="wcard__details-cta" aria-hidden="true">
                                     <span>Детали</span>
@@ -609,6 +633,54 @@ function formatInteger(val) {
                         </span>
                     </div>
                 </div>
+
+                <!-- Годовая сводка выплат (п. 7.4 Оферты, 422-ФЗ) -->
+            <div v-if="isIdol" class="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-5 text-sm">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-base font-semibold text-white">Годовая сводка выплат (422-ФЗ)</h3>
+                        <p class="text-xs text-white/60">Самоконтроль лимита НПД 2 400 000 ₽ в год (п. 7.4 Агентской оферты)</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select
+                            id="annual-summary-year"
+                            v-model.number="annualYear"
+                            name="annual_year"
+                            aria-label="Год сводки выплат"
+                            class="rounded-lg border border-white/15 bg-black/40 px-3 py-1.5 text-xs text-white"
+                        >
+                            <option v-for="y in annualYears" :key="y" :value="y">{{ y }} год</option>
+                        </select>
+                        <a
+                            :href="route('wallet.annual-summary.csv', annualYear)"
+                            class="rounded-lg border border-white/15 px-3 py-1.5 text-xs text-white/90 hover:bg-white/10"
+                        >
+                            Скачать CSV
+                        </a>
+                        <a
+                            :href="route('wallet.annual-summary.pdf', annualYear)"
+                            class="rounded-lg bg-pink-300 px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-pink-200"
+                        >
+                            Скачать PDF
+                        </a>
+                    </div>
+                </div>
+                <div v-if="annualLoading" class="mt-3 text-xs text-white/50">Загрузка сводки…</div>
+                <div v-else-if="annualSummary" class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                    <div class="rounded-xl border border-white/10 bg-black/25 p-3">
+                        <div class="text-white/55">Начислено за {{ annualSummary.year }} г.</div>
+                        <div class="mt-1 text-base font-bold text-white">{{ formatMoney(annualSummary.totals.accrued_net) }} ₽</div>
+                    </div>
+                    <div class="rounded-xl border border-white/10 bg-black/25 p-3">
+                        <div class="text-white/55">Выплачено по СБП</div>
+                        <div class="mt-1 text-base font-bold text-emerald-300">{{ formatMoney(annualSummary.totals.withdrawals) }} ₽</div>
+                    </div>
+                    <div class="rounded-xl border border-white/10 bg-black/25 p-3">
+                        <div class="text-white/55">Использовано лимита НПД</div>
+                        <div class="mt-1 text-base font-bold text-pink-200">{{ String(annualSummary.totals.npd_limit_used_percent).replace('.', ',') }}%</div>
+                    </div>
+                </div>
+            </div>
             </div>
         </div>
 
