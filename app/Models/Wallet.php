@@ -50,7 +50,17 @@ class Wallet extends Model
     public function getAvailableForPayoutAttribute(): float
     {
         $pink = (float) $this->pink_balance;
-        $debt = (float) ($this->user?->chargeback_debt ?? 0.00);
+        if ($this->relationLoaded('user')) {
+            $debt = (float) ($this->user?->chargeback_debt ?? 0.00);
+        } elseif ($this->user_id) {
+            $debt = (float) ChargebackClaim::query()
+                ->where('idol_id', $this->user_id)
+                ->whereIn('status', ['pending', 'open'])
+                ->selectRaw('COALESCE(SUM(amount - recovered_amount), 0) as debt')
+                ->value('debt');
+        } else {
+            $debt = 0.00;
+        }
 
         return max(0.00, round($pink - $debt, 2));
     }

@@ -6,6 +6,7 @@ use App\Contracts\PaymentGatewayInterface;
 use App\Enums\WalletTransactionStatus;
 use App\Enums\WalletTransactionType;
 use App\Models\Admin;
+use App\Models\ChargebackClaim;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\PayoutBatch;
@@ -312,4 +313,33 @@ it('provides itemized breakdown for idol earnings', function () {
     expect((float) $data['totals']['orders'])->toEqual(880.00);
     expect($data['items'])->toHaveCount(1);
     expect($data['items'][0]['order']['service_title'])->toBe('Фотосессия');
+});
+
+it('renders payouts page and breakdown without lazy loading and accounts for chargeback debt', function () {
+    \Illuminate\Database\Eloquent\Model::preventLazyLoading(true);
+
+    $admin = createAdminUser();
+    $idol = createReadySelfEmployedIdol(['name' => 'Debt Idol']);
+    ChargebackClaim::create([
+        'idol_id' => $idol->id,
+        'amount' => 1800.00,
+        'recovered_amount' => 0.00,
+        'status' => 'pending',
+    ]);
+
+    $response = $this->actingAs($admin, 'admin')->get(route('admin.payouts.index'));
+
+    $response->assertOk();
+    $response->assertInertia(fn (Assert $page) => $page
+        ->component('Admin/Payouts/Index')
+        ->has('preview.idols', 1)
+        ->where('preview.idols.0.name', 'Debt Idol')
+        ->where('preview.idols.0.chargeback_debt', 1800)
+        ->where('preview.idols.0.available_for_payout', 700)
+        ->where('preview.idols.0.is_ready_for_auto_batch', false)
+    );
+
+    $breakdown = $this->actingAs($admin, 'admin')->get(route('admin.payouts.breakdown', $idol->id));
+    $breakdown->assertOk();
+    expect((float) $breakdown->json('idol.available_for_payout'))->toEqual(700.00);
 });

@@ -886,6 +886,7 @@ class WalletService
         try {
             return DB::transaction(function () use ($user, $amount, $idempotencyKey, $description, $metadata, $wallet) {
                 $lockedWallet = Wallet::where('id', $wallet->id)->lockForUpdate()->first();
+                $lockedWallet?->setRelation('user', $user);
 
                 if (! $lockedWallet->is_active) {
                     throw new \DomainException('Счёт деактивирован.');
@@ -1001,6 +1002,7 @@ class WalletService
         try {
             return DB::transaction(function () use ($user, $amount, $direction, $description, $adminId, $wallet, $txType, $idempotencyKey) {
                 $lockedWallet = Wallet::where('id', $wallet->id)->lockForUpdate()->first();
+                $lockedWallet?->setRelation('user', $user);
 
                 if (! $lockedWallet->is_active) {
                     throw new \DomainException('Счёт пользователя деактивирован.');

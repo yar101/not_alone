@@ -6,6 +6,8 @@ use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
 abstract class TestCase extends BaseTestCase
 {
+    private static bool $testDatabaseEnsured = false;
+
     public function createApplication()
     {
         putenv('APP_ENV=testing');
@@ -65,7 +67,51 @@ abstract class TestCase extends BaseTestCase
         $app['config']->set('broadcasting.default', 'null');
         $app['config']->set('mail.default', 'array');
 
+        $this->ensureTestDatabaseExists($app['config']->get('database'));
+
         return $app;
+    }
+
+    /**
+     * Automatically create the isolated PostgreSQL test database once per process
+     * so tests work out-of-the-box on fresh dev volumes and CI/CD runners.
+     */
+    private function ensureTestDatabaseExists(array $databaseConfig): void
+    {
+        if (self::$testDatabaseEnsured || ($databaseConfig['default'] ?? null) !== 'pgsql') {
+            return;
+        }
+
+        self::$testDatabaseEnsured = true;
+
+        $pgsql = $databaseConfig['connections']['pgsql'] ?? [];
+        $targetDb = (string) ($pgsql['database'] ?? '');
+        if ($targetDb !== 'not_alone_test') {
+            return;
+        }
+
+        $host = $pgsql['host'] ?? '127.0.0.1';
+        $port = $pgsql['port'] ?? '5432';
+        $username = $pgsql['username'] ?? 'postgres';
+        $password = $pgsql['password'] ?? '';
+
+        try {
+            $pdo = new \PDO(
+                "pgsql:host={$host};port={$port};dbname=postgres",
+                $username,
+                $password,
+                [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION, \PDO::ATTR_TIMEOUT => 3]
+            );
+
+            $stmt = $pdo->prepare('SELECT 1 FROM pg_database WHERE datname = ?');
+            $stmt->execute([$targetDb]);
+
+            if (! $stmt->fetchColumn()) {
+                $pdo->exec('CREATE DATABASE "'.$targetDb.'"');
+            }
+        } catch (\Throwable) {
+            // Let Laravel/PHPUnit surface connection or permission errors if the DB is genuinely unavailable.
+        }
     }
 
     protected function settlePaymentIntent(\App\Models\PaymentIntent $intent, string $method = 'sbp'): void

@@ -6,6 +6,7 @@ use App\Contracts\PaymentGatewayInterface;
 use App\Enums\WalletTransactionStatus;
 use App\Enums\WalletTransactionType;
 use App\Models\Admin;
+use App\Models\ChargebackClaim;
 use App\Models\Order;
 use App\Models\PayoutBatch;
 use App\Models\PayoutBatchItem;
@@ -55,6 +56,15 @@ class PayoutManagementService
             ->with('wallet')
             ->get();
 
+        $chargebackDebts = $idols->isEmpty()
+            ? collect()
+            : ChargebackClaim::query()
+                ->whereIn('idol_id', $idols->pluck('id'))
+                ->whereIn('status', ['pending', 'open'])
+                ->selectRaw('idol_id, COALESCE(SUM(amount - recovered_amount), 0) as debt')
+                ->groupBy('idol_id')
+                ->pluck('debt', 'idol_id');
+
         $eligibleItems = [];
         $totalEligibleAmount = 0.00;
         $totalPendingAmount = 0.00;
@@ -66,7 +76,8 @@ class PayoutManagementService
                 continue;
             }
 
-            $available = (float) $wallet->available_for_payout;
+            $chargebackDebt = round(max(0.00, (float) $chargebackDebts->get($idol->id, 0.00)), 2);
+            $available = max(0.00, round((float) $wallet->pink_balance - $chargebackDebt, 2));
             if ($available <= 0.0) {
                 continue;
             }
@@ -83,7 +94,6 @@ class PayoutManagementService
 
             $accountTooNew = $firstFreezeHours > 0 && $idol->created_at && $idol->created_at->isAfter(now()->subHours($firstFreezeHours));
             $accountHoursOld = $idol->created_at ? round($idol->created_at->diffInMinutes(now()) / 60, 1) : null;
-            $chargebackDebt = (float) $wallet->chargeback_debt;
 
             $hasAntifraudWarning = $force ? false : ($requisitesChangedRecently || $accountTooNew);
             $meetsThreshold = ($available >= $minThreshold);
@@ -240,6 +250,9 @@ class PayoutManagementService
             $totals['total'] = (float) bcadd((string) $totals['total'], (string) $amount, 2);
             $items[] = $detail;
         }
+
+        $idol->loadMissing('wallet');
+        $idol->wallet?->setRelation('user', $idol);
 
         return [
             'idol' => [
@@ -453,6 +466,7 @@ class PayoutManagementService
         if (! $wallet) {
             return null;
         }
+        $wallet->setRelation('user', $idol);
 
         $available = (float) $wallet->available_for_payout;
         if (bccomp((string) $available, '0.00', 2) <= 0) {
@@ -589,6 +603,7 @@ class PayoutManagementService
             if (! $wallet || ! $wallet->is_active) {
                 throw new \RuntimeException('Кошелек айдола не найден или заблокирован.');
             }
+            $wallet->setRelation('user', $idol);
 
             $available = (float) $wallet->available_for_payout;
             if ($amount > $available) {

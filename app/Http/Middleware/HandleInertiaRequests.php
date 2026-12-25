@@ -42,6 +42,10 @@ class HandleInertiaRequests extends Middleware
 
     public function version(Request $request): ?string
     {
+        if (app()->isLocal() && file_exists(public_path('hot'))) {
+            return null;
+        }
+
         return parent::version($request);
     }
 

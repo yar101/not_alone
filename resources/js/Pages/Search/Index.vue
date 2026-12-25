@@ -421,6 +421,36 @@ function genderLabel(g) {
     if (g === "female") return __("gender.abbr.female");
     return "";
 }
+
+// ── InfiniteScroll version-change recovery ──────────────────
+// Inertia v3 <InfiniteScroll> calls router.reload() with async: true,
+// which silently ignores 409 X-Inertia-Version mismatches. Reload the
+// page when a user-initiated "Показать ещё" click hits a new deploy version.
+let manualLoadMorePending = false;
+let removeLocationListener = null;
+
+function loadMore(fetch) {
+    manualLoadMorePending = true;
+    fetch({
+        onFinish: () => {
+            manualLoadMorePending = false;
+        },
+    });
+}
+
+onMounted(() => {
+    removeLocationListener = router.on("location", (event) => {
+        if (manualLoadMorePending && event.detail?.versionChange) {
+            event.preventDefault();
+            manualLoadMorePending = false;
+            window.location.reload();
+        }
+    });
+});
+
+onUnmounted(() => {
+    removeLocationListener?.();
+});
 </script>
 
 <template>
@@ -515,7 +545,7 @@ function genderLabel(g) {
                                             type="button"
                                             class="load-more-btn"
                                             :disabled="loadingMore"
-                                            @click="fetch"
+                                            @click="() => loadMore(fetch)"
                                         >
                                             <span v-if="loadingMore">Загружаем…</span>
                                             <span v-else>Показать ещё</span>
