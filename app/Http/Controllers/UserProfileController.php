@@ -268,6 +268,35 @@ class UserProfileController extends Controller
                 'content'
             ),
 
+            'avatarHistory' => fn () => auth()->id() === $user->id
+                ? $user->avatars()->get()->map(fn (\App\Models\UserAvatar $a) => [
+                    'id' => $a->id,
+                    'url' => $a->url,
+                    'is_active' => $a->is_active,
+                    'moderation_status' => $a->moderation_status,
+                ])->values()
+                : [],
+
+            'profileModeration' => fn () => auth()->id() === $user->id
+                ? (function () use ($user) {
+                    $req = app(\App\Services\ProfileModerationService::class)->getActiveRequest($user);
+                    if (! $req) {
+                        return null;
+                    }
+
+                    return [
+                        'id' => $req->id,
+                        'status' => $req->status,
+                        'changed_fields' => $req->changed_fields ?? [],
+                        'flagged_fields' => $req->flagged_fields ?? [],
+                        'field_comments' => $req->field_comments ?? [],
+                        'admin_comment' => $req->admin_comment,
+                        'pending_about' => $req->pending_about,
+                        'pending_avatar_url' => $req->pendingAvatar?->url,
+                    ];
+                })()
+                : null,
+
             'donations' => Inertia::defer(function () use ($user) {
                 $authId = auth()->id();
                 if ($authId !== $user->id || ! $user->is_idol) {
@@ -310,10 +339,14 @@ class UserProfileController extends Controller
         return response()->json($result);
     }
 
-    public function updateAbout(Request $request): RedirectResponse
+    public function updateAbout(Request $request, \App\Services\ProfileModerationService $moderationService): RedirectResponse
     {
         $data = $request->validate(['about' => ['nullable', 'string', 'max:200', new NoLinks]]);
-        $request->user()->update($data);
+        $pending = $moderationService->submitAboutChange($request->user(), $data['about'] ?? null);
+
+        if ($pending) {
+            return back()->with('info', 'Описание «О себе» отправлено на модерацию. До одобрения отображается текущая версия.');
+        }
 
         return back();
     }
@@ -438,28 +471,22 @@ class UserProfileController extends Controller
         return back();
     }
 
-    public function updateVoice(Request $request): RedirectResponse
+    public function updateVoice(Request $request, \App\Services\ProfileModerationService $moderationService): RedirectResponse
     {
         $request->validate(['voice' => ['required', 'file', 'mimes:webm,mp4,ogg', 'max:5120']]);
-        $user = $request->user();
-        $oldVoice = $user->voice_path;
-        $ext = $request->file('voice')->getClientOriginalExtension() ?: 'webm';
-        $path = $request->file('voice')->storeAs('voices', "{$user->id}.{$ext}");
-        if ($oldVoice && $oldVoice !== $path) {
-            Storage::disk(config('filesystems.default'))->delete($oldVoice);
-        }
-        $user->update(['voice_path' => $path]);
+        $moderationService->submitVoiceChange($request->user(), $request->file('voice'));
 
-        return back();
+        return back()->with('info', 'Аудиозапись отправлена на модерацию. До одобрения отображается текущая версия.');
     }
 
-    public function deleteVoice(Request $request): RedirectResponse
+    public function deleteVoice(Request $request, \App\Services\ProfileModerationService $moderationService): RedirectResponse
     {
         $user = $request->user();
         if ($user->voice_path) {
             Storage::disk(config('filesystems.default'))->delete($user->voice_path);
             $user->update(['voice_path' => null]);
         }
+        $moderationService->removeFieldFromActiveRequest($user, 'voice');
 
         return back();
     }
@@ -477,15 +504,15 @@ class UserProfileController extends Controller
         return back();
     }
 
-    public function updateAvatar(\App\Http\Requests\Profile\UpdateAvatarRequest $request, \App\Services\Media\AvatarService $avatarService): RedirectResponse
+    public function updateAvatar(\App\Http\Requests\Profile\UpdateAvatarRequest $request, \App\Services\ProfileModerationService $moderationService): RedirectResponse
     {
         try {
-            $avatarService->updateAvatar($request->user(), $request->file('avatar'));
+            $moderationService->submitAvatarChange($request->user(), $request->file('avatar'));
         } catch (\Throwable $e) {
             return back()->withErrors(['avatar' => $e->getMessage()]);
         }
 
-        return back();
+        return back()->with('info', 'Аватарка отправлена на модерацию. До одобрения отображается текущая.');
     }
 
     public function deleteAvatar(Request $request, \App\Services\Media\AvatarService $avatarService): RedirectResponse
@@ -493,6 +520,28 @@ class UserProfileController extends Controller
         $avatarService->deleteAvatar($request->user());
 
         return back();
+    }
+
+    public function activateAvatar(Request $request, \App\Models\UserAvatar $avatar, \App\Services\Media\AvatarService $avatarService): RedirectResponse
+    {
+        try {
+            $avatarService->activateAvatar($request->user(), $avatar);
+        } catch (\DomainException $e) {
+            return back()->withErrors(['avatar' => $e->getMessage()]);
+        }
+
+        return back()->with('success', 'Активная аватарка обновлена.');
+    }
+
+    public function destroyAvatar(Request $request, \App\Models\UserAvatar $avatar, \App\Services\Media\AvatarService $avatarService): RedirectResponse
+    {
+        try {
+            $avatarService->deleteAvatarItem($request->user(), $avatar);
+        } catch (\DomainException $e) {
+            return back()->withErrors(['avatar' => $e->getMessage()]);
+        }
+
+        return back()->with('success', 'Аватарка удалена из истории.');
     }
 
     public function updateCategoryDescription(Request $request, ServiceCategory $category): RedirectResponse

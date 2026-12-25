@@ -23,6 +23,8 @@ const props = defineProps({
     completedOrdersCount: { type: Number, default: 0 },
     purchasedOrdersCount: { type: Number, default: 0 },
     canReport: { type: Boolean, default: false },
+    avatarHistory: { type: Array, default: () => [] },
+    profileModeration: { type: Object, default: null },
 });
 
 const emit = defineEmits(['report']);
@@ -149,6 +151,14 @@ function deleteAvatar() {
         onSuccess: () => editModal.value = false,
     });
 }
+
+function activateAvatar(avatarId) {
+    router.post(route('profile.avatars.activate', avatarId), {}, { preserveScroll: true });
+}
+
+function removeAvatarItem(avatarId) {
+    router.delete(route('profile.avatars.destroy', avatarId), { preserveScroll: true });
+}
 </script>
 
 <template>
@@ -190,7 +200,7 @@ function deleteAvatar() {
                             Этот айдол — новичок, у него менее 25 выполненных заказов.<br>
                             Не судите строго, у него лапки.
                         </template>
-                        <img src="/not_alone_icon_without_background.png" alt="Newbie" />
+                        <img src="/not_alone_icon_without_background.png" alt="Новичок" />
                     </el-tooltip>
                 </div>
             </div>
@@ -295,6 +305,30 @@ function deleteAvatar() {
                 <div v-if="user.avatar_url" class="edit-field">
                     <label class="edit-label">{{ __('common.avatar') }}</label>
                     <button class="delete-avatar-btn" type="button" @click="deleteAvatar">{{ __('profile.header.delete_avatar') }}</button>
+                </div>
+
+                <div v-if="isOwner && profileModeration" class="mod-notice" :class="'mod-notice--' + profileModeration.status">
+                    <div class="mod-notice__title">
+                        {{ profileModeration.status === 'has_remarks' ? 'Есть замечания модератора' : 'Изменения профиля на модерации' }}
+                    </div>
+                    <div v-if="profileModeration.admin_comment" class="mod-notice__text">{{ profileModeration.admin_comment }}</div>
+                </div>
+
+                <div v-if="avatarHistory?.length" class="edit-field">
+                    <label class="edit-label">История аватарок ({{ avatarHistory.length }}/10)</label>
+                    <div class="avatar-history-grid">
+                        <div
+                            v-for="av in avatarHistory"
+                            :key="av.id"
+                            class="av-hist-item"
+                            :class="{ 'is-active': av.is_active, 'is-pending': av.moderation_status === 'pending' }"
+                        >
+                            <img :src="av.url" alt="" @click="av.moderation_status === 'approved' && !av.is_active && activateAvatar(av.id)" />
+                            <span v-if="av.is_active" class="av-hist-badge">✓</span>
+                            <span v-else-if="av.moderation_status === 'pending'" class="av-hist-badge av-hist-badge--pending">⏳</span>
+                            <button type="button" class="av-hist-del" title="Удалить" @click="removeAvatarItem(av.id)">×</button>
+                        </div>
+                    </div>
                 </div>
 
                 <button class="save-btn" :disabled="form.processing" @click="submitEdit">{{ __('common.save') }}</button>
@@ -920,5 +954,60 @@ function deleteAvatar() {
     border-color: rgba(100, 210, 255, 0.38);
     background: rgba(100, 210, 255, 0.12);
     color: #9be2ff;
+}
+
+.mod-notice {
+    padding: 0.6rem 0.75rem;
+    border-radius: 8px;
+    font-size: 0.76rem;
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    background: rgba(245, 158, 11, 0.1);
+    color: #fde68a;
+}
+.mod-notice--has_remarks {
+    border-color: rgba(244, 63, 94, 0.4);
+    background: rgba(244, 63, 94, 0.1);
+    color: #fecdd3;
+}
+.mod-notice__title { font-weight: 600; }
+.mod-notice__text { margin-top: 2px; opacity: 0.85; }
+.avatar-history-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.av-hist-item {
+    position: relative;
+    width: 54px;
+    height: 54px;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 2px solid rgba(255,255,255,0.12);
+    cursor: pointer;
+}
+.av-hist-item.is-active { border-color: #ffb2ef; }
+.av-hist-item.is-pending { border-color: #f59e0b; opacity: 0.85; cursor: default; }
+.av-hist-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.av-hist-badge {
+    position: absolute;
+    left: 2px;
+    bottom: 2px;
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: rgba(0,0,0,0.75);
+    color: #6ee7b7;
+    font-size: 10px;
+}
+.av-hist-badge--pending { color: #fcd34d; }
+.av-hist-del {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 16px;
+    height: 16px;
+    border: none;
+    border-radius: 999px;
+    background: rgba(0,0,0,0.75);
+    color: #fff;
+    font-size: 11px;
+    line-height: 16px;
+    cursor: pointer;
+    padding: 0;
 }
 </style>

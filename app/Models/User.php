@@ -50,6 +50,8 @@ class User extends Authenticatable implements MustVerifyEmail
         'ban_reason',
         'banned_by',
         'remember_token',
+        'last_ip',
+        'last_device_fingerprint',
         'tax_status',
         'inn',
         'tax_verified_at',
@@ -69,6 +71,8 @@ class User extends Authenticatable implements MustVerifyEmail
         'inn',
         'payout_phone',
         'sbp_bank_id',
+        'last_ip',
+        'last_device_fingerprint',
     ];
 
     protected $appends = ['age', 'avatar_url'];
@@ -299,8 +303,30 @@ class User extends Authenticatable implements MustVerifyEmail
         $this->notify(new VerifyEmailNotification);
     }
 
+    public function avatars(): HasMany
+    {
+        return $this->hasMany(UserAvatar::class)->orderByDesc('is_active')->orderByDesc('id');
+    }
+
+    public function profileChangeRequests(): HasMany
+    {
+        return $this->hasMany(ProfileChangeRequest::class)->orderByDesc('id');
+    }
+
     public function anonymize(): void
     {
+        foreach ($this->avatars()->get() as $av) {
+            if ($av->path) {
+                Storage::delete($av->path);
+            }
+            $av->delete();
+        }
+        foreach ($this->profileChangeRequests()->get() as $pcr) {
+            if ($pcr->pending_voice_path) {
+                Storage::delete($pcr->pending_voice_path);
+            }
+            $pcr->delete();
+        }
         if ($this->avatar_path) {
             Storage::delete($this->avatar_path);
         }

@@ -60,6 +60,8 @@ const props = defineProps({
     isBlockedByIdol: { type: Boolean, default: false },
     isFollowing: { type: Boolean, default: false },
     pdSpreadNotice: { type: Object, default: null },
+    avatarHistory: { type: Array, default: () => [] },
+    profileModeration: { type: Object, default: null },
     contentPacks: { default: null },
     contentPackPriceLimits: { default: null },
     purchasedPackIds: { default: () => [] },
@@ -470,7 +472,7 @@ onMounted(async () => {
                     </svg>
                 </span>
                 <span class="verify-banner__text">
-                    Подтвердите email — мы отправили письмо на
+                    Подтвердите электронную почту — мы отправили письмо на
                     <strong>{{ page.props.auth.user.email }}</strong>
                 </span>
                 <span v-if="resendSent" class="verify-banner__sent"
@@ -501,6 +503,8 @@ onMounted(async () => {
                         :completed-orders-count="completedOrdersCount"
                         :purchased-orders-count="purchasedOrdersCount"
                         :can-report="!isOwner && !!page.props.auth?.user"
+                        :avatar-history="avatarHistory"
+                        :profile-moderation="profileModeration"
                         @report="openReportModal"
                     />
                     <ProfileChecklist
@@ -1029,7 +1033,7 @@ onMounted(async () => {
                     {{ reportErrors.details }}
                 </p>
                 <p style="margin: 0.4rem 0 0; font-size: 0.72rem; line-height: 1.4; color: rgba(255, 255, 255, 0.52);">
-                    Для подтверждения нарушения допустимо сделать скриншот или короткую запись фрагмента исключительно для приложения к жалобе; публиковать их запрещено, после отправки удалите (п. 2.12 Правил).
+                    Для подтверждения нарушения допустимо сделать снимок экрана или короткую запись фрагмента исключительно для приложения к жалобе; публиковать их запрещено, после отправки удалите (п. 2.12 Правил).
                 </p>
             </div>
 

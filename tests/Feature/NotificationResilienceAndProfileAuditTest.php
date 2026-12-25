@@ -202,9 +202,12 @@ test('UserProfileController::updateVoice deletes old voice file when format chan
     $response->assertRedirect();
 
     $user->refresh();
-    expect($user->voice_path)->not->toBe('voices/old_voice.webm')
-        ->and(Storage::disk(config('filesystems.default'))->exists('voices/old_voice.webm'))->toBeFalse()
-        ->and(Storage::disk(config('filesystems.default'))->exists($user->voice_path))->toBeTrue();
+    $req = \App\Models\ProfileChangeRequest::where('user_id', $user->id)->where('status', 'pending')->first();
+    expect($user->voice_path)->toBe('voices/old_voice.webm')
+        ->and(Storage::disk(config('filesystems.default'))->exists('voices/old_voice.webm'))->toBeTrue()
+        ->and($req)->not->toBeNull()
+        ->and($req->pending_voice_path)->not->toBeNull()
+        ->and(Storage::disk(config('filesystems.default'))->exists($req->pending_voice_path))->toBeTrue();
 });
 
 test('UserProfileController::storeComment returns user object containing gender', function () {
