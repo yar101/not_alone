@@ -7,7 +7,6 @@ import ChatButton from "@/Components/Chat/ChatButton.vue";
 import ChatPanel from "@/Components/Chat/ChatPanel.vue";
 import CartIcon from "@/Components/Cart/CartIcon.vue";
 import CartDropdown from "@/Components/Cart/CartDropdown.vue";
-import AuthModal from "@/Components/Site/AuthModal.vue";
 import UserSidebar from "@/Components/UserSidebar.vue";
 import LocaleLoader from "@/Components/LocaleLoader.vue";
 import PwaUpdateModal from "@/Components/PwaUpdateModal.vue";
@@ -38,8 +37,6 @@ const profileHref = computed(() =>
 const isIdol = computed(() => page.props.is_idol);
 const idolStatus = computed(() => page.props.idol_status);
 
-const showAuthModal = ref(false);
-const authModalTab = ref("login");
 const chatOpen = ref(false);
 const chatPanel = ref(null);
 const cartOpen = ref(false);
@@ -162,11 +159,6 @@ function addToContentCart(pack) {
     });
 }
 
-function openAuth(tab) {
-    authModalTab.value = tab;
-    showAuthModal.value = true;
-}
-
 function openChatWith(userId) {
     chatPanel.value?.startWith(userId);
 }
@@ -234,7 +226,6 @@ function addToCart(service, idol) {
     }
 }
 
-provide("openAuth", openAuth);
 provide("openChatWith", openChatWith);
 provide("openConversation", openConversation);
 provide("openOrder", openOrder);
@@ -437,11 +428,6 @@ onUnmounted(() => {
         <SiteFooter />
         <CookieBanner />
 
-        <AuthModal
-            :show="showAuthModal"
-            :initial-tab="authModalTab"
-            @close="showAuthModal = false"
-        />
         <CartDropdown
             v-if="user"
             ref="cartDropdown"
