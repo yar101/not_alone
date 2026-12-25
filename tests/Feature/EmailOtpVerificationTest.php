@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Notifications\EmailVerificationOtpNotification;
+use App\Notifications\VerifyEmailNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -39,8 +40,10 @@ class EmailOtpVerificationTest extends TestCase
         $this->actingAs($user)->get(route('verification.notice'))->assertOk();
         $this->assertFalse(Wallet::where('user_id', $user->id)->exists());
 
-        // Capture OTP code from notification
+        // Capture OTP code from notification and ensure legacy link email is NOT sent
         $sentCode = null;
+        Notification::assertSentToTimes($user, EmailVerificationOtpNotification::class, 1);
+        Notification::assertNotSentTo($user, VerifyEmailNotification::class);
         Notification::assertSentTo($user, EmailVerificationOtpNotification::class, function ($n) use (&$sentCode) {
             $sentCode = $n->code;
 

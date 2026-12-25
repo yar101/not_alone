@@ -187,18 +187,6 @@ function ageLabel(n) { return `${n} ${transChoice('search.age.years', n)}`; }
                         <span class="usb-feature-card__label">{{ __('nav.orders') }}</span>
                     </Link>
 
-                    <Link
-                        v-if="user?.is_idol"
-                        :href="route('idol.guide')"
-                        class="usb-feature-card usb-feature-card--blue usb-feature-card--full"
-                        @click="closeForNav"
-                    >
-                        <div class="usb-feature-card__icon-wrap usb-feature-card__icon-wrap--blue">
-                            <i class="fa-solid fa-book-open"></i>
-                        </div>
-                        <span class="usb-feature-card__label">Супергид айдола</span>
-                    </Link>
-
                     <!-- Временно скрыто
                     <Link :href="route('profile.customization')" class="usb-feature-card usb-feature-card--blue usb-feature-card--full" @click="closeForNav">
                         <div class="usb-feature-card__icon-wrap usb-feature-card__icon-wrap--blue">
@@ -211,6 +199,17 @@ function ageLabel(n) { return `${n} ${transChoice('search.age.years', n)}`; }
 
                 <!-- Footer -->
                 <div class="usb-footer">
+                    <!-- Idol Superguide button -->
+                    <div v-if="user?.is_idol" class="usb-guide-footer">
+                        <Link :href="route('idol.guide')" class="usb-guide-btn" @click="closeForNav">
+                            <span class="usb-guide-btn__icon">
+                                <i class="fa-solid fa-book-open"></i>
+                            </span>
+                            <span class="usb-guide-btn__label">Супергид</span>
+                            <i class="fa-solid fa-chevron-right usb-guide-btn__arrow"></i>
+                        </Link>
+                    </div>
+
                     <!-- Become idol button for non-idols -->
                     <div v-if="showBecomeIdol" class="usb-become-footer">
                         <Link :href="route('idol.apply')" class="usb-become-btn" @click="closeForNav">
@@ -436,6 +435,92 @@ function ageLabel(n) { return `${n} ${transChoice('search.age.years', n)}`; }
 /* ── Footer ── */
 .usb-footer {
     margin-top: auto;
+}
+
+/* ── Idol Superguide button ── */
+.usb-guide-footer {
+    padding: 0.85rem 0.75rem 0.9rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.usb-guide-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.7rem 0.9rem;
+    border-radius: 12px;
+    text-decoration: none;
+    background: linear-gradient(135deg, rgba(100, 210, 255, 0.12) 0%, rgba(255, 178, 239, 0.08) 100%);
+    border: 1px solid rgba(100, 210, 255, 0.24);
+    box-shadow:
+        0 4px 14px rgba(0, 0, 0, 0.22),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+}
+
+.usb-guide-btn__icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 0.95rem;
+    color: var(--color-base-2);
+    background: rgba(100, 210, 255, 0.14);
+    border: 1px solid rgba(100, 210, 255, 0.24);
+    transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.usb-guide-btn__label {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.9rem;
+    font-weight: 600;
+    letter-spacing: 0.015em;
+    color: rgba(255, 255, 255, 0.9);
+    -webkit-font-smoothing: antialiased;
+    transition: color 0.2s ease;
+}
+
+.usb-guide-btn__arrow {
+    flex-shrink: 0;
+    font-size: 0.72rem;
+    color: rgba(255, 255, 255, 0.4);
+    transition: transform 0.2s ease, color 0.2s ease;
+}
+
+@media (hover: hover) {
+    .usb-guide-btn:hover {
+        background: linear-gradient(135deg, rgba(100, 210, 255, 0.18) 0%, rgba(255, 178, 239, 0.12) 100%);
+        border-color: rgba(100, 210, 255, 0.42);
+        box-shadow:
+            0 6px 18px rgba(0, 0, 0, 0.28),
+            0 0 18px rgba(100, 210, 255, 0.1),
+            inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    .usb-guide-btn:hover .usb-guide-btn__icon {
+        background: rgba(100, 210, 255, 0.2);
+        border-color: rgba(100, 210, 255, 0.4);
+        color: #fff;
+    }
+
+    .usb-guide-btn:hover .usb-guide-btn__label {
+        color: #fff;
+    }
+
+    .usb-guide-btn:hover .usb-guide-btn__arrow {
+        color: var(--color-base-2);
+        transform: translateX(2px);
+    }
+}
+
+.usb-guide-btn:active {
+    transform: scale(0.985);
 }
 
 /* ── Become an idol button ── */
@@ -739,6 +824,7 @@ function ageLabel(n) { return `${n} ${transChoice('search.age.years', n)}`; }
 }
 
 @media (max-width: 768px) {
+    .usb-guide-footer,
     .usb-become-footer {
         padding-bottom: calc(2.5rem + env(safe-area-inset-bottom, 0px));
     }

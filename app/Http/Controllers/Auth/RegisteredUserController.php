@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsureDeviceToken;
 use App\Models\User;
 use App\Services\BlockedRegistryService;
-use App\Services\EmailVerificationOtpService;
 use App\Services\LegalAcceptanceService;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
@@ -104,8 +103,6 @@ class RegisteredUserController extends Controller
         }
 
         event(new Registered($user));
-
-        app(EmailVerificationOtpService::class)->send($user, false);
 
         Auth::login($user);
 
