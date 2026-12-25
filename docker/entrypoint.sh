@@ -5,6 +5,8 @@ set -e
 wait_for_db() {
     if [ -n "${DB_HOST}" ] && [ "${DB_CONNECTION}" = "pgsql" ]; then
         echo "Waiting for PostgreSQL (${DB_HOST}:${DB_PORT:-5432})..."
+        attempt=0
+        max_attempts=60
         until php -r "
         try {
             new PDO(
@@ -15,11 +17,22 @@ wait_for_db() {
             );
             exit(0);
         } catch (Exception \$e) {
+            fwrite(STDERR, \$e->getMessage() . PHP_EOL);
             exit(1);
         }
-        " 2>/dev/null; do
+        " 2>/tmp/db_wait_err; do
+            attempt=$((attempt + 1))
+            if [ "$attempt" -ge "$max_attempts" ]; then
+                echo "PostgreSQL did not become ready after ${max_attempts}s: $(cat /tmp/db_wait_err 2>/dev/null)" >&2
+                rm -f /tmp/db_wait_err
+                exit 1
+            fi
+            if [ $((attempt % 5)) -eq 0 ]; then
+                echo "Still waiting for PostgreSQL (${attempt}/${max_attempts}): $(cat /tmp/db_wait_err 2>/dev/null)"
+            fi
             sleep 1
         done
+        rm -f /tmp/db_wait_err
         echo "PostgreSQL is ready!"
     fi
 }
@@ -32,7 +45,12 @@ fi
 
 # Только web-контейнер запускает миграции и первичную настройку
 if [ "${CONTAINER_ROLE}" = "web" ] || [ -z "${CONTAINER_ROLE}" ]; then
-    chmod -R a+rwX /var/www/html/storage /var/www/html/bootstrap/cache 2>/dev/null || true
+    if [ "${APP_ENV}" = "local" ]; then
+        chmod -R a+rwX /var/www/html/storage /var/www/html/bootstrap/cache 2>/dev/null || true
+    else
+        chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache 2>/dev/null || true
+        chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache 2>/dev/null || true
+    fi
 
     # Ensure APP_KEY is generated
     if [ -f /var/www/html/.env ] && ! grep -q '^APP_KEY=base64:' /var/www/html/.env; then
@@ -51,7 +69,7 @@ if [ "${CONTAINER_ROLE}" = "web" ] || [ -z "${CONTAINER_ROLE}" ]; then
     if [ "${SEED_DEV}" = "true" ]; then
         echo "Running dev database seeders (DevDatabaseSeeder)..."
         php artisan db:seed --class=DevDatabaseSeeder --force
-    elif [ "${RUN_SEEDERS}" = "true" ] || ! php artisan tinker --execute="exit(\App\Models\User::exists() ? 0 : 1);" 2>/dev/null; then
+    elif [ "${RUN_SEEDERS}" = "true" ] || [ "$(php artisan tinker --execute='echo \App\Models\User::exists() ? 1 : 0;' 2>/dev/null | tail -n 1 | tr -d '[:space:]')" != "1" ]; then
         echo "Running database seeders..."
         php artisan db:seed --force
     else
@@ -66,7 +84,7 @@ if [ "${CONTAINER_ROLE}" = "web" ] || [ -z "${CONTAINER_ROLE}" ]; then
         php artisan route:cache
         php artisan view:cache
     fi
-    php artisan storage:link 2>/dev/null || true
+    php artisan storage:link >/dev/null 2>&1 || true
     exec supervisord -c /etc/supervisor/supervisord.conf
 fi
 
