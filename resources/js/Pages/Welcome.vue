@@ -138,53 +138,6 @@ const handleLearnMoreClick = () => {
         0 10px 30px rgba(0, 0, 0, 0.3);
 }
 
-/* Кнопка "Узнать подробнее" */
-.learn-more-btn {
-    min-width: 300px;
-    width: 100%;
-    max-width: 380px;
-    padding: 0.9rem 1.8rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    white-space: nowrap;
-    background: rgba(20, 20, 20, 0.6);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 10px;
-    font-family: "Inter Variable", system-ui, -apple-system, sans-serif;
-    font-weight: 700;
-    color: rgba(255, 255, 255, 0.95);
-    font-size: 1.15rem;
-    cursor: pointer;
-    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
-}
-
-.learn-more-btn:hover {
-    background: rgba(20, 20, 20, 0.75);
-    border-color: rgba(255, 178, 239, 0.4);
-    color: #ffb2ef;
-    box-shadow: 0 6px 25px rgba(255, 178, 239, 0.15);
-}
-
-.learn-more-btn:active {
-    transform: scale(0.98);
-}
-
-@media (max-width: 480px) {
-    .learn-more-btn {
-        min-width: 0;
-        width: 100%;
-        max-width: none;
-        font-size: 1rem;
-        padding: 0.8rem 1.2rem;
-    }
-}
-
 html {
     scroll-behavior: smooth;
 }

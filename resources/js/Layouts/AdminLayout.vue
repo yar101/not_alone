@@ -431,7 +431,15 @@ onUnmounted(() => {
                 :class="isRail ? 'justify-center px-2' : 'justify-between px-4'"
             >
                 <Link v-if="!isRail" :href="route('admin.dashboard')" class="flex items-center gap-3 overflow-hidden">
-                    <img src="/app-logo-v3.webp" alt="Not Alone" class="h-6 w-auto shrink-0 object-contain" />
+                    <img
+                        src="/app-logo-v4.webp"
+                        alt="Not Alone"
+                        width="36"
+                        height="24"
+                        decoding="sync"
+                        fetchpriority="high"
+                        class="h-6 w-auto shrink-0 object-contain"
+                    />
                     <span class="text-xs font-bold uppercase tracking-widest text-admin-accent bg-admin-primary-light border border-admin-primary px-2 py-0.5 rounded-full">
                         Admin
                     </span>

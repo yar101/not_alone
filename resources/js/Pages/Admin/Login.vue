@@ -19,7 +19,15 @@ function submit() {
     <div class="login-wrap">
         <div class="login-card">
             <div class="login-logo-wrap">
-                <img src="/app-logo-v3.webp" alt="Not Alone" class="login-logo" />
+                <img
+                    src="/app-logo-v4.webp"
+                    alt="Not Alone"
+                    width="72"
+                    height="48"
+                    decoding="sync"
+                    fetchpriority="high"
+                    class="login-logo h-[48px] w-auto"
+                />
             </div>
             <h1 class="login-title">Admin</h1>
             <p class="login-sub">Панель управления</p>
