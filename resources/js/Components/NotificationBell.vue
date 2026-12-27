@@ -131,6 +131,18 @@ function handleItemClick(item) {
         return;
     }
 
+    if (item.type === 'annual_payout_summary' && item.data?.url) {
+        open.value = false;
+        router.visit(item.data.url);
+        return;
+    }
+
+    if (item.type === 'profile_moderation' && authUser?.id) {
+        open.value = false;
+        router.visit(route('profile.show', { user: authUser.id }));
+        return;
+    }
+
     if (item.type === 'new_message' && item.data?.conversation_id) {
         open.value = false;
         openConversation?.(item.data.conversation_id);
@@ -189,6 +201,8 @@ function handleItemClick(item) {
 function isClickable(item) {
     if (item.type === 'wallet_adjustment' || item.type === 'idol_payout_released') return true;
     if (item.type === 'npd_status_lost') return true;
+    if (item.type === 'annual_payout_summary' && item.data?.url) return true;
+    if (item.type === 'profile_moderation') return true;
     if (item.type === 'new_message' && item.data?.conversation_id) return true;
     if (item._cat === 'order' && (item.order_id || item.data?.order_id)) return true;
     if (item._cat === 'follow' && item.data?.user_id) return true;
@@ -364,6 +378,8 @@ function getNotificationTitle(item) {
         donation_received: __('notification.type.donation_received'),
         idol_payout_released: __('notification.type.idol_payout_released'),
         npd_status_lost: data.title || __('notification.type.npd_status_lost'),
+        profile_moderation: data.title || __('notification.type.profile_moderation'),
+        annual_payout_summary: data.title || __('notification.type.annual_payout_summary'),
         strike: __('notification.type.strike'),
     }[type] ?? __('notification.type.default');
 }
@@ -482,6 +498,10 @@ function getNotificationMessage(item) {
         return data.message;
     }
 
+    if ((type === 'profile_moderation' || type === 'annual_payout_summary') && data.body) {
+        return data.body;
+    }
+
     if (type === 'strike') {
         params.active = data.active_strikes_total ?? 1;
         params.note = data.admin_note ? `${__('common.reason')}: ${data.admin_note}` : '';
@@ -490,11 +510,17 @@ function getNotificationMessage(item) {
     const msg = __(`notification.msg.${type}`, params);
 
     // Fallback for old notifications or missing keys
-    if (msg === `notification.msg.${type}` && (data.message || item.message)) {
-        return data.message || item.message;
+    if (msg === `notification.msg.${type}` && (data.message || data.body || item.message)) {
+        return data.message || data.body || item.message;
     }
 
     return msg;
+}
+
+function getFieldCommentLabel(item, field) {
+    if (item.type?.includes('pack')) return __('pack.field.' + field);
+    if (item.type === 'profile_moderation') return __('profile.field.' + field);
+    return __('service.field.' + field);
 }
 
 let handlingNewNotification = false;
@@ -864,7 +890,7 @@ defineExpose({ toggleDropdown });
                                     <div v-if="item.data?.field_comments && Object.keys(item.data.field_comments).length" class="notif-field-comments">
                                         <div class="notif-field-comments-title">Замечания</div>
                                         <div v-for="(comment, field) in item.data.field_comments" :key="field" class="notif-field-comment">
-                                            <span class="notif-field-name">{{ item.type.includes('pack') ? __('pack.field.' + field) : __('service.field.' + field) }}:</span> {{ comment }}
+                                            <span class="notif-field-name">{{ getFieldCommentLabel(item, field) }}<template v-if="comment">:</template></span><template v-if="comment"> {{ comment }}</template>
                                         </div>
                                     </div>
                                     <p v-else-if="item.reason" class="notif-reason">
@@ -1005,7 +1031,7 @@ defineExpose({ toggleDropdown });
                                         <div v-if="item.data?.field_comments && Object.keys(item.data.field_comments).length" class="notif-field-comments">
                                             <div class="notif-field-comments-title">Замечания</div>
                                             <div v-for="(comment, field) in item.data.field_comments" :key="field" class="notif-field-comment">
-                                                <span class="notif-field-name">{{ item.type.includes('pack') ? __('pack.field.' + field) : __('service.field.' + field) }}:</span> {{ comment }}
+                                                <span class="notif-field-name">{{ getFieldCommentLabel(item, field) }}<template v-if="comment">:</template></span><template v-if="comment"> {{ comment }}</template>
                                             </div>
                                         </div>
                                         <p v-else-if="item.reason" class="notif-reason">

@@ -158,6 +158,7 @@ class ProfileModerationService
             }
 
             $changed = $locked->changed_fields ?? [];
+            $notifiedFieldComments = [];
 
             if ($decision === 'approved') {
                 $updates = [];
@@ -206,6 +207,7 @@ class ProfileModerationService
                     'reviewed_at' => now(),
                     'admin_comment' => $adminComment,
                 ]);
+                $notifiedFieldComments = $validComments;
             } else {
                 // rejected: remove unapproved pending media files without touching live profile
                 if (in_array('voice', $changed, true) && $locked->pending_voice_path && $locked->pending_voice_path !== $user->voice_path) {
@@ -216,14 +218,20 @@ class ProfileModerationService
                     $locked->pendingAvatar->update(['moderation_status' => 'rejected', 'is_active' => false]);
                 }
 
+                $filteredComments = array_filter(
+                    $fieldComments,
+                    fn ($v) => is_string($v) && trim($v) !== ''
+                );
+
                 $locked->update([
                     'status' => 'rejected',
                     'flagged_fields' => [],
-                    'field_comments' => $fieldComments,
+                    'field_comments' => $filteredComments,
                     'reviewed_by' => $adminId,
                     'reviewed_at' => now(),
                     'admin_comment' => $adminComment,
                 ]);
+                $notifiedFieldComments = $filteredComments;
             }
 
             AdminLogService::log(
@@ -241,8 +249,8 @@ class ProfileModerationService
 
             $processed = true;
 
-            DB::afterCommit(function () use ($user, $decision, $adminComment, $fieldComments) {
-                $user->notify(new ProfileModerationNotification($decision, $adminComment, $fieldComments));
+            DB::afterCommit(function () use ($user, $decision, $adminComment, $notifiedFieldComments) {
+                $user->notify(new ProfileModerationNotification($decision, $adminComment, $notifiedFieldComments));
                 $this->safeBroadcast(new NewNotification('private', $user->id));
             });
         });
