@@ -1,12 +1,25 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { usePage, Link } from '@inertiajs/vue3';
 import { User, UserFilled, Search, Picture, Star, Brush } from '@element-plus/icons-vue';
 import AvatarUploader from '@/Components/AvatarUploader.vue';
 import IdolBadge from '@/Components/IdolBadge.vue';
-import HelpModal from '@/Components/Site/HelpModal.vue';
 import { useTranslations } from '@/composables/useTranslations';
 import { useModalHistory } from '@/composables/useModalHistory';
+
+let helpModalPromise = null;
+let helpModalLoaded = false;
+function loadHelpModal() {
+    if (!helpModalPromise) {
+        helpModalPromise = import('@/Components/Site/HelpModal.vue').then((m) => {
+            helpModalLoaded = true;
+            return m;
+        });
+    }
+    return helpModalPromise;
+}
+
+const HelpModal = defineAsyncComponent(loadHelpModal);
 
 const props = defineProps({
     modelValue: { type: Boolean, default: false },
@@ -44,7 +57,35 @@ function closeForNav() {
 }
 
 const showHelp = ref(false);
-function openHelp() { showHelp.value = true; }
+const helpMounted = ref(false);
+const helpLoading = ref(false);
+let helpPendingOpen = false;
+async function openHelp() {
+    helpMounted.value = true;
+    if (helpModalLoaded) {
+        showHelp.value = true;
+        return;
+    }
+
+    helpPendingOpen = true;
+    const timer = setTimeout(() => {
+        helpLoading.value = true;
+    }, 120);
+    try {
+        await loadHelpModal();
+        await nextTick();
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        if (helpPendingOpen) {
+            showHelp.value = true;
+        }
+    } finally {
+        clearTimeout(timer);
+        helpLoading.value = false;
+    }
+}
+watch(showHelp, (val) => {
+    if (!val) helpPendingOpen = false;
+});
 
 watch(() => props.modelValue, (val) => {
     if (val) {
@@ -156,8 +197,9 @@ function ageLabel(n) { return `${n} ${transChoice('search.age.years', n)}`; }
                         {{ __('nav.settings') }}
                     </Link>
 
-                    <button class="usb-item" @click="openHelp">
-                        <svg class="usb-item__icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <button class="usb-item" @mouseenter="loadHelpModal" @focus="loadHelpModal" @click="openHelp">
+                        <span v-if="helpLoading" class="usb-item__spinner" aria-hidden="true"></span>
+                        <svg v-else class="usb-item__icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="12" cy="12" r="10"/>
                             <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
                             <circle cx="12" cy="17" r="0.5" fill="currentColor"/>
@@ -236,7 +278,7 @@ function ageLabel(n) { return `${n} ${transChoice('search.age.years', n)}`; }
         </Transition>
     </Teleport>
 
-    <HelpModal :show="showHelp" @close="showHelp = false" />
+    <HelpModal v-if="helpMounted" :show="showHelp" @close="showHelp = false" />
 </template>
 
 <style scoped>
@@ -591,6 +633,18 @@ function ageLabel(n) { return `${n} ${transChoice('search.age.years', n)}`; }
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 .usb-item__icon { flex-shrink: 0; opacity: 0.65; }
+.usb-item__spinner {
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.18);
+    border-top-color: var(--color-base-1, #ffb2ef);
+    animation: usb-spin 0.65s linear infinite;
+}
+@keyframes usb-spin {
+    to { transform: rotate(360deg); }
+}
 .usb-item__icon.el-icon { font-size: 1.15rem; }
 
 .usb-nav-divider {

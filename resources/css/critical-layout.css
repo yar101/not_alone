@@ -536,6 +536,21 @@
         line-height: 1;
     }
 
+    .user-avatar__spinner {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        border: 2px solid rgba(255, 255, 255, 0.2);
+        border-top-color: var(--color-base-1, #ffb2ef);
+        animation: user-avatar-spin 0.65s linear infinite;
+    }
+
+    @keyframes user-avatar-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
     .user-name {
         font-size: 0.9rem;
         color: rgba(255, 255, 255, 0.75);

@@ -1,13 +1,10 @@
 <script setup>
-import { ref, computed, provide, watch, onMounted, onUnmounted } from "vue";
+import { ref, computed, provide, watch, nextTick, onMounted, onUnmounted, defineAsyncComponent } from "vue";
 import { Link, usePage, router } from "@inertiajs/vue3";
 import { ElNotification } from "element-plus";
 import NotificationBell from "@/Components/NotificationBell.vue";
 import ChatButton from "@/Components/Chat/ChatButton.vue";
-import ChatPanel from "@/Components/Chat/ChatPanel.vue";
 import CartIcon from "@/Components/Cart/CartIcon.vue";
-import CartDropdown from "@/Components/Cart/CartDropdown.vue";
-import UserSidebar from "@/Components/UserSidebar.vue";
 import LocaleLoader from "@/Components/LocaleLoader.vue";
 import PwaUpdateModal from "@/Components/PwaUpdateModal.vue";
 import StrikeAlertModal from "@/Components/Site/StrikeAlertModal.vue";
@@ -17,6 +14,48 @@ import ImpersonateBanner from "@/Components/ImpersonateBanner.vue";
 import SiteFooter from "@/Components/Site/SiteFooter.vue";
 import CookieBanner from "@/Components/Site/CookieBanner.vue";
 import { useTranslations } from "@/composables/useTranslations";
+
+// ── Cached lazy loaders (prefetched on hover/focus) ───────
+let chatPanelPromise = null;
+let chatPanelLoaded = false;
+let cartDropdownPromise = null;
+let cartDropdownLoaded = false;
+let userSidebarPromise = null;
+let userSidebarLoaded = false;
+
+function loadChatPanel() {
+    if (!chatPanelPromise) {
+        chatPanelPromise = import("@/Components/Chat/ChatPanel.vue").then((m) => {
+            chatPanelLoaded = true;
+            return m;
+        });
+    }
+    return chatPanelPromise;
+}
+
+function loadCartDropdown() {
+    if (!cartDropdownPromise) {
+        cartDropdownPromise = import("@/Components/Cart/CartDropdown.vue").then((m) => {
+            cartDropdownLoaded = true;
+            return m;
+        });
+    }
+    return cartDropdownPromise;
+}
+
+function loadUserSidebar() {
+    if (!userSidebarPromise) {
+        userSidebarPromise = import("@/Components/UserSidebar.vue").then((m) => {
+            userSidebarLoaded = true;
+            return m;
+        });
+    }
+    return userSidebarPromise;
+}
+
+const ChatPanel = defineAsyncComponent(loadChatPanel);
+const CartDropdown = defineAsyncComponent(loadCartDropdown);
+const UserSidebar = defineAsyncComponent(loadUserSidebar);
 
 const { __ } = useTranslations();
 
@@ -39,43 +78,152 @@ const isIdol = computed(() => page.props.is_idol);
 const idolStatus = computed(() => page.props.idol_status);
 
 const chatOpen = ref(false);
+const chatMounted = ref(false);
+const chatLoading = ref(false);
 const chatPanel = ref(null);
 const cartOpen = ref(false);
+const cartMounted = ref(false);
+const cartLoading = ref(false);
 const cartDropdown = ref(null);
 const cartInitialTab = ref("services");
 const sidebarOpen = ref(false);
+const sidebarMounted = ref(false);
+const sidebarLoading = ref(false);
 const pwaUpdateAvailable = ref(false);
 const isScrolled = ref(false);
+
+async function openAsyncPanel({ isLoaded, load, mountedRef, openRef, loadingRef, shouldOpen }) {
+    mountedRef.value = true;
+    if (isLoaded()) {
+        if (shouldOpen()) openRef.value = true;
+        return;
+    }
+
+    const timer = setTimeout(() => {
+        loadingRef.value = true;
+    }, 120);
+
+    try {
+        await load();
+        await nextTick();
+        // Let the async component mount with modelValue=false so <Transition> animates on first open
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        if (shouldOpen()) {
+            openRef.value = true;
+        }
+    } finally {
+        clearTimeout(timer);
+        loadingRef.value = false;
+    }
+}
+
+let chatPendingOpen = false;
+let cartPendingOpen = false;
+let sidebarPendingOpen = false;
 
 function handleScroll() {
     isScrolled.value = window.scrollY > 10;
 }
 
 function handleToggleChatEvent(e) {
+    cartPendingOpen = false;
     cartOpen.value = false;
-    chatOpen.value = e.detail;
+    if (e.detail) {
+        chatPendingOpen = true;
+        openAsyncPanel({
+            isLoaded: () => chatPanelLoaded,
+            load: loadChatPanel,
+            mountedRef: chatMounted,
+            openRef: chatOpen,
+            loadingRef: chatLoading,
+            shouldOpen: () => chatPendingOpen,
+        });
+    } else {
+        chatPendingOpen = false;
+        chatOpen.value = false;
+    }
 }
 function handleToggleSidebarEvent(e) {
-    sidebarOpen.value = e.detail;
+    if (e.detail) {
+        sidebarPendingOpen = true;
+        openAsyncPanel({
+            isLoaded: () => userSidebarLoaded,
+            load: loadUserSidebar,
+            mountedRef: sidebarMounted,
+            openRef: sidebarOpen,
+            loadingRef: sidebarLoading,
+            shouldOpen: () => sidebarPendingOpen,
+        });
+    } else {
+        sidebarPendingOpen = false;
+        sidebarOpen.value = false;
+    }
 }
 
 function onCartClick() {
-    if (cartOpen.value) {
+    if (cartOpen.value || cartPendingOpen) {
+        cartPendingOpen = false;
         cartOpen.value = false;
         return;
     }
+    chatPendingOpen = false;
     if (chatOpen.value) chatPanel.value?.silentClose?.();
-    cartOpen.value = true;
+    cartPendingOpen = true;
+    openAsyncPanel({
+        isLoaded: () => cartDropdownLoaded,
+        load: loadCartDropdown,
+        mountedRef: cartMounted,
+        openRef: cartOpen,
+        loadingRef: cartLoading,
+        shouldOpen: () => cartPendingOpen,
+    });
 }
 
 function onChatClick() {
-    if (chatOpen.value) {
+    if (chatOpen.value || chatPendingOpen) {
+        chatPendingOpen = false;
         chatOpen.value = false;
         return;
     }
+    cartPendingOpen = false;
     if (cartOpen.value) cartDropdown.value?.silentClose?.();
-    chatOpen.value = true;
+    chatPendingOpen = true;
+    openAsyncPanel({
+        isLoaded: () => chatPanelLoaded,
+        load: loadChatPanel,
+        mountedRef: chatMounted,
+        openRef: chatOpen,
+        loadingRef: chatLoading,
+        shouldOpen: () => chatPendingOpen,
+    });
 }
+
+function onSidebarOpen() {
+    if (sidebarOpen.value || sidebarPendingOpen) {
+        sidebarPendingOpen = false;
+        sidebarOpen.value = false;
+        return;
+    }
+    sidebarPendingOpen = true;
+    openAsyncPanel({
+        isLoaded: () => userSidebarLoaded,
+        load: loadUserSidebar,
+        mountedRef: sidebarMounted,
+        openRef: sidebarOpen,
+        loadingRef: sidebarLoading,
+        shouldOpen: () => sidebarPendingOpen,
+    });
+}
+
+watch(chatOpen, (val) => {
+    if (!val) chatPendingOpen = false;
+});
+watch(cartOpen, (val) => {
+    if (!val) cartPendingOpen = false;
+});
+watch(sidebarOpen, (val) => {
+    if (!val) sidebarPendingOpen = false;
+});
 
 // ── Cart state (localStorage) ─────────────────────────────
 const CART_KEY = computed(() => (user.value ? `cart_${user.value.id}` : null));
@@ -160,8 +308,39 @@ function addToContentCart(pack) {
     });
 }
 
+async function invokeChatMethod(method, ...args) {
+    chatMounted.value = true;
+    const wasLoaded = chatPanelLoaded;
+    if (!wasLoaded) {
+        const timer = setTimeout(() => {
+            chatLoading.value = true;
+        }, 120);
+        try {
+            await loadChatPanel();
+            await nextTick();
+            await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        } finally {
+            clearTimeout(timer);
+            chatLoading.value = false;
+        }
+    } else {
+        await nextTick();
+    }
+
+    // Wait briefly until async component mounts and exposes methods
+    for (let i = 0; i < 40; i++) {
+        if (typeof chatPanel.value?.[method] === "function") {
+            return chatPanel.value[method](...args);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+}
+
 function openChatWith(userId) {
-    chatPanel.value?.startWith(userId);
+    cartPendingOpen = false;
+    cartOpen.value = false;
+    chatPendingOpen = true;
+    invokeChatMethod("startWith", userId);
 }
 
 function handleOpenOrderEvent(e) {
@@ -169,15 +348,17 @@ function handleOpenOrderEvent(e) {
 }
 
 function openOrder(orderId) {
+    cartPendingOpen = false;
     cartOpen.value = false;
-    chatOpen.value = true;
-    chatPanel.value?.openOrder(orderId);
+    chatPendingOpen = true;
+    invokeChatMethod("openOrder", orderId);
 }
 
 function openConversation(conversationId) {
+    cartPendingOpen = false;
     cartOpen.value = false;
-    chatOpen.value = true;
-    chatPanel.value?.startConversation(conversationId);
+    chatPendingOpen = true;
+    invokeChatMethod("startConversation", conversationId);
 }
 
 function addToCart(service, idol) {
@@ -235,7 +416,17 @@ provide("addToContentCart", addToContentCart);
 provide("cart", cart);
 provide("openCart", (tab = "services") => {
     cartInitialTab.value = tab;
-    cartOpen.value = true;
+    chatPendingOpen = false;
+    if (chatOpen.value) chatPanel.value?.silentClose?.();
+    cartPendingOpen = true;
+    openAsyncPanel({
+        isLoaded: () => cartDropdownLoaded,
+        load: loadCartDropdown,
+        mountedRef: cartMounted,
+        openRef: cartOpen,
+        loadingRef: cartLoading,
+        shouldOpen: () => cartPendingOpen,
+    });
 });
 
 // ── Global online presence ────────────────────────────────
@@ -361,12 +552,18 @@ onUnmounted(() => {
                     id="tour-cart"
                     :cart="cart"
                     :active="cartOpen"
+                    :loading="cartLoading"
+                    @mouseenter="loadCartDropdown"
+                    @focusin="loadCartDropdown"
                     @click="onCartClick"
                 />
                 <ChatButton
                     v-if="user"
                     id="tour-chat"
                     :active="chatOpen"
+                    :loading="chatLoading"
+                    @mouseenter="loadChatPanel"
+                    @focusin="loadChatPanel"
                     @click="onChatClick"
                 />
                 <NotificationBell v-if="user" id="tour-notifications" />
@@ -378,16 +575,19 @@ onUnmounted(() => {
                         role="button"
                         tabindex="0"
                         :title="__('common.profile')"
-                        @click="sidebarOpen = true"
-                        @keydown.enter.self="sidebarOpen = true"
-                        @keydown.space.self.prevent="sidebarOpen = true"
+                        @mouseenter="loadUserSidebar"
+                        @focusin="loadUserSidebar"
+                        @click="onSidebarOpen"
+                        @keydown.enter.self="onSidebarOpen"
+                        @keydown.space.self.prevent="onSidebarOpen"
                     >
                         <div class="user-avatar-wrap">
                             <div
                                 class="user-avatar"
                                 :class="{ 'is-male': user.gender === 'male' }"
                             >
-                                <template v-if="user.avatar_url">
+                                <span v-if="sidebarLoading" class="user-avatar__spinner" aria-hidden="true"></span>
+                                <template v-else-if="user.avatar_url">
                                     <div
                                         v-if="!avatarLoaded"
                                         class="user-avatar__shimmer"
@@ -431,7 +631,7 @@ onUnmounted(() => {
         <CookieBanner />
 
         <CartDropdown
-            v-if="user"
+            v-if="user && cartMounted"
             ref="cartDropdown"
             v-model="cartOpen"
             :cart="cart"
@@ -454,9 +654,9 @@ onUnmounted(() => {
                 }
             "
         />
-        <ChatPanel v-if="user" ref="chatPanel" v-model="chatOpen" />
+        <ChatPanel v-if="user && chatMounted" ref="chatPanel" v-model="chatOpen" />
         <UserSidebar
-            v-if="user"
+            v-if="user && sidebarMounted"
             v-model="sidebarOpen"
             :user="user"
             :is-idol="isIdol"

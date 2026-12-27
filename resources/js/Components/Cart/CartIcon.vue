@@ -7,6 +7,7 @@ const { __ } = useTranslations();
 const props = defineProps({
     cart: { type: Object, required: true },
     active: { type: Boolean, default: false },
+    loading: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['click']);
@@ -20,12 +21,13 @@ const count = computed(() => {
 
 <template>
     <button class="cart-icon-btn" :class="{ 'cart-icon-btn--active': active, 'cart-icon-btn--has-items': count > 0 }" @click="emit('click')" :title="__('cart.icon.title')">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <span v-if="loading" class="icon-btn-spinner" aria-hidden="true"></span>
+        <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/>
             <line x1="3" y1="6" x2="21" y2="6"/>
             <path d="M16 10a4 4 0 01-8 0"/>
         </svg>
-        <span v-if="count > 0" class="cart-icon-badge">{{ count }}</span>
+        <span v-if="count > 0 && !loading" class="cart-icon-badge">{{ count }}</span>
     </button>
 </template>
 
@@ -78,6 +80,17 @@ const count = computed(() => {
         border-color: rgba(255, 178, 239, 0.28);
         color: var(--color-base-1);
     }
+}
+.icon-btn-spinner {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.2);
+    border-top-color: currentColor;
+    animation: cart-icon-spin 0.65s linear infinite;
+}
+@keyframes cart-icon-spin {
+    to { transform: rotate(360deg); }
 }
 .cart-icon-badge {
     position: absolute;
