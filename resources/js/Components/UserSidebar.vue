@@ -120,8 +120,7 @@ onUnmounted(() => {
     document.documentElement.classList.remove('chat-scroll-locked');
 });
 
-const { locale, __, transChoice, switchLocale } = useTranslations();
-function ageLabel(n) { return `${n} ${transChoice('search.age.years', n)}`; }
+const { locale, __, switchLocale } = useTranslations();
 </script>
 
 <template>
@@ -159,8 +158,7 @@ function ageLabel(n) { return `${n} ${transChoice('search.age.years', n)}`; }
                         <div class="usb-badges">
                             <IdolBadge v-if="isIdol" :gender="user.gender" />
                             <span v-if="user.gender" class="usb-badge" :class="'usb-badge--' + user.gender"><i :class="user.gender === 'female' ? 'fa-solid fa-venus' : 'fa-solid fa-mars'"></i></span>
-                            <span v-if="user.age" class="usb-badge usb-badge--age">{{ ageLabel(user.age) }}</span>
-                            <span v-if="!isIdol && !user.gender && !user.age" class="usb-badge usb-badge--default">{{ __('nav.user') }}</span>
+                            <span v-if="!isIdol && !user.gender" class="usb-badge usb-badge--default">{{ __('nav.user') }}</span>
                         </div>
                     </div>
                 </div>
@@ -431,9 +429,6 @@ function ageLabel(n) { return `${n} ${transChoice('search.age.years', n)}`; }
     border-color: rgba(100, 210, 255, 0.3);
     background: rgba(100, 210, 255, 0.06);
     color: rgba(100, 210, 255, 0.85);
-}
-.usb-badge--age {
-    color: rgba(255, 255, 255, 0.45);
 }
 .usb-badge--default {
     font-size: 0.65rem;

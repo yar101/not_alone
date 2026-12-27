@@ -303,6 +303,7 @@ const form = useForm({
 
 function openAdd() {
     editingId.value = null;
+    priceLimitViolation.value = null;
     form.reset();
     if (locale.value?.current === "en") {
         showNameEn.value = true;
@@ -321,6 +322,7 @@ function openAdd() {
 
 function openEdit(item) {
     editingId.value = item.id;
+    priceLimitViolation.value = null;
     
     // If there is a pending change request with remarks, use its values
     const source = (item.pending_change?.status === 'has_remarks') ? item.pending_change : null;
@@ -353,6 +355,7 @@ function openEdit(item) {
 function closeForm() {
     showForm.value = false;
     editingId.value = null;
+    priceLimitViolation.value = null;
     showNameRu.value = true;
     showNameEn.value = false;
     form.reset();
@@ -361,6 +364,23 @@ function closeForm() {
 }
 
 function submitForm() {
+    const minVal = Number(activePriceLimit.value.min ?? 1);
+    const maxVal = activePriceLimit.value.max !== null && activePriceLimit.value.max !== undefined
+        ? Number(activePriceLimit.value.max)
+        : null;
+    if (form.price !== '' && form.price !== null && form.price !== undefined) {
+        const num = Number(form.price);
+        if (Number.isFinite(num) && num < minVal) {
+            priceLimitViolation.value = 'min';
+            return;
+        }
+        if (maxVal !== null && Number.isFinite(maxVal) && num > maxVal) {
+            form.price = maxVal;
+            priceLimitViolation.value = 'max';
+            return;
+        }
+    }
+
     if (editingId.value) {
         const item = localServices.value.flatMap(g => g.items).find(i => i.id === editingId.value);
         const isFixingCR = item?.pending_change?.status === 'has_remarks';
@@ -537,7 +557,7 @@ const namePlaceholderEn = computed(
 const activePriceLimit = computed(() => {
     const map = props.servicePriceLimits;
     if (!map) return { min: 1, max: null, is_low_rating_capped: false, threshold: 30 };
-    const catId = form.category_id || selectedCategoryId.value;
+    const catId = form.category_id || selectedCategory.value?.category?.id;
     const entry = (catId && map.by_category?.[catId]) ? map.by_category[catId] : map.default;
     return {
         min: entry?.min ?? 1,
@@ -547,17 +567,28 @@ const activePriceLimit = computed(() => {
     };
 });
 
+const priceLimitViolation = ref(null);
+
 function clampServicePriceInput(e) {
     const raw = String(e.target.value ?? '').replace(/[^\d]/g, '');
     if (raw === '') {
         form.price = '';
+        priceLimitViolation.value = null;
         if (e.target.value !== '') e.target.value = '';
         return;
     }
-    const maxVal = Number(activePriceLimit.value.max ?? 999999);
+    const minVal = Number(activePriceLimit.value.min ?? 1);
+    const maxVal = activePriceLimit.value.max !== null && activePriceLimit.value.max !== undefined
+        ? Number(activePriceLimit.value.max)
+        : 999999;
     let num = parseInt(raw, 10);
     if (Number.isFinite(maxVal) && maxVal > 0 && num > maxVal) {
         num = maxVal;
+        priceLimitViolation.value = 'max';
+    } else if (Number.isFinite(minVal) && num < minVal) {
+        priceLimitViolation.value = 'min';
+    } else {
+        priceLimitViolation.value = null;
     }
     form.price = num;
     const str = String(num);
@@ -573,7 +604,7 @@ const pricePreview = computed(() => {
         (u) => u.id === form.time_unit_id,
     );
     if (!unit) return null;
-    return `${formatDisplayMoney(form.price)} / ${localUnitName(unit)}`;
+    return `${formatDisplayMoney(form.price)} ₽/${localUnitName(unit)}`;
 });
 
 // ── #4 Draft ─────────────────────────────────────────────────
@@ -729,7 +760,6 @@ const carouselTotal = ref(0);
 const carouselHasMore = ref(false);
 const carouselLoading = ref(false);
 const carouselReady = ref(false);
-const carouselDir = ref("next"); // 'next' | 'prev'
 
 async function loadCarousel(page = 1) {
     carouselLoading.value = true;
@@ -754,13 +784,11 @@ async function loadCarousel(page = 1) {
 
 function carouselPrev() {
     if (carouselPage.value > 1) {
-        carouselDir.value = "prev";
         loadCarousel(carouselPage.value - 1);
     }
 }
 function carouselNext() {
     if (carouselHasMore.value) {
-        carouselDir.value = "next";
         loadCarousel(carouselPage.value + 1);
     }
 }
@@ -1513,14 +1541,7 @@ watch(selectedCategory, (cat) => {
                                 ></div>
                             </div>
                             <!-- Layer 2: real cards — absolute on top, only when loaded -->
-                            <Transition
-                                :name="
-                                    carouselDir === 'next'
-                                        ? 'carousel-next'
-                                        : 'carousel-prev'
-                                "
-                                mode="out-in"
-                            >
+                            <Transition name="carousel-fade" mode="out-in">
                                 <div
                                     v-if="!carouselLoading"
                                     class="cd-carousel__idols"
@@ -1685,7 +1706,7 @@ watch(selectedCategory, (cat) => {
                                     : __("profile.services.form.new_title")
                             }}
                         </div>
-                        <form @submit.prevent="submitForm" class="sf-form">
+                        <form @submit.prevent="submitForm" novalidate class="sf-form">
                             <div class="sf-field">
                                 <label class="sf-label">{{
                                     __("profile.services.form.category")
@@ -1904,6 +1925,8 @@ watch(selectedCategory, (cat) => {
                                         :max="activePriceLimit.max"
                                         :is-low-rating-capped="activePriceLimit.is_low_rating_capped"
                                         :threshold="activePriceLimit.threshold"
+                                        :only-on-violation="true"
+                                        :violation="priceLimitViolation"
                                     />
                                     <IdolPayoutHint :price="form.price" />
                                 </div>
@@ -2714,43 +2737,26 @@ watch(selectedCategory, (cat) => {
     text-align: center;
 }
 
-/* ── Carousel slide transitions ───────────────────────────── */
-.carousel-next-enter-active,
-.carousel-next-leave-active,
-.carousel-prev-enter-active,
-.carousel-prev-leave-active {
-    transition:
-        transform 0.22s ease,
-        opacity 0.22s ease;
+/* ── Carousel fade transition ────────────────────────────── */
+.carousel-fade-enter-active {
+    transition: opacity 0.24s ease;
     position: absolute;
     width: 100%;
 }
 
-.carousel-next-enter-from {
-    transform: translateX(100%);
+.carousel-fade-leave-active {
+    transition: opacity 0.18s ease;
+    position: absolute;
+    width: 100%;
+}
+
+.carousel-fade-enter-from,
+.carousel-fade-leave-to {
     opacity: 0;
 }
 
-.carousel-next-leave-to {
-    transform: translateX(-100%);
-    opacity: 0;
-}
-
-.carousel-prev-enter-from {
-    transform: translateX(-100%);
-    opacity: 0;
-}
-
-.carousel-prev-leave-to {
-    transform: translateX(100%);
-    opacity: 0;
-}
-
-.carousel-next-enter-to,
-.carousel-next-leave-from,
-.carousel-prev-enter-to,
-.carousel-prev-leave-from {
-    transform: translateX(0);
+.carousel-fade-enter-to,
+.carousel-fade-leave-from {
     opacity: 1;
 }
 

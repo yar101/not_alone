@@ -133,28 +133,28 @@ function openEdit() {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 26px; height: 26px;
+    width: 30px; height: 30px;
     padding: 0;
     border-radius: var(--profile-border-radius, 8px);
-    border: 1px solid transparent;
-    background: transparent;
+    border: 1px solid color-mix(in srgb, var(--color-base-1), transparent 60%);
+    background: color-mix(in srgb, var(--color-base-1), transparent 90%);
     cursor: pointer;
-    color: rgba(255,255,255,0.25);
-    font-size: 0.95rem;
-    opacity: 0.75;
-    transition: opacity 0.18s, color 0.18s, border-color 0.18s, background 0.18s, box-shadow 0.18s;
+    color: color-mix(in srgb, var(--color-base-1), transparent 15%);
+    font-size: 1rem;
+    opacity: 1;
+    transition: color 0.18s, border-color 0.18s, background 0.18s, box-shadow 0.18s, transform 0.18s;
 }
 .block-section:hover .edit-btn {
-    opacity: 1;
-    color: color-mix(in srgb, var(--color-base-1), transparent 20%);
-    border-color: color-mix(in srgb, var(--color-base-1), transparent 65%);
-    background: color-mix(in srgb, var(--color-base-1), transparent 92%);
+    color: var(--color-base-1);
+    border-color: color-mix(in srgb, var(--color-base-1), transparent 42%);
+    background: color-mix(in srgb, var(--color-base-1), transparent 85%);
 }
 .edit-btn:hover {
-    color: var(--color-base-1);
-    border-color: color-mix(in srgb, var(--color-base-1), transparent 30%);
-    background: color-mix(in srgb, var(--color-base-1), transparent 84%);
-    box-shadow: 0 0 8px color-mix(in srgb, var(--color-base-1), transparent 65%);
+    color: #fff;
+    border-color: color-mix(in srgb, var(--color-base-1), transparent 15%);
+    background: color-mix(in srgb, var(--color-base-1), transparent 72%);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--color-base-1), transparent 55%);
+    transform: scale(1.04);
 }
 
 .tags-row { display: flex; flex-wrap: wrap; gap: 0.4rem; }

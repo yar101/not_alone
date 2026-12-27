@@ -823,17 +823,23 @@ function activateAvatar(avatarId) {
 }
 
 .owner-menu > .action-pill {
-    border: none;
-    background: transparent;
-    color: rgba(200, 70, 126, 0.75);
+    width: 34px;
+    height: 34px;
+    border: 1px solid color-mix(in srgb, var(--color-base-1), transparent 55%);
+    background: color-mix(in srgb, var(--color-base-1), transparent 88%);
+    color: color-mix(in srgb, var(--color-base-1), transparent 10%);
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: color 0.15s;
+    transition: color 0.15s, border-color 0.15s, background 0.15s, box-shadow 0.15s, transform 0.15s;
 }
 
 .owner-menu > .action-pill:hover {
-    color: rgba(200, 70, 126, 1);
+    color: #fff;
+    border-color: color-mix(in srgb, var(--color-base-1), transparent 15%);
+    background: color-mix(in srgb, var(--color-base-1), transparent 72%);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--color-base-1), transparent 55%);
+    transform: scale(1.04);
 }
 
 .owner-menu > .action-pill .el-icon {

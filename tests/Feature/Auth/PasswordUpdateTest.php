@@ -11,15 +11,15 @@ test('password can be updated', function () {
         ->from('/settings')
         ->put('/password', [
             'current_password' => 'password',
-            'password' => 'new-password',
-            'password_confirmation' => 'new-password',
+            'password' => 'NewStrongPass1!',
+            'password_confirmation' => 'NewStrongPass1!',
         ]);
 
     $response
         ->assertSessionHasNoErrors()
         ->assertRedirect('/settings');
 
-    $this->assertTrue(Hash::check('new-password', $user->refresh()->password));
+    $this->assertTrue(Hash::check('NewStrongPass1!', $user->refresh()->password));
 });
 
 test('correct password must be provided to update password', function () {
@@ -30,8 +30,8 @@ test('correct password must be provided to update password', function () {
         ->from('/settings')
         ->put('/password', [
             'current_password' => 'wrong-password',
-            'password' => 'new-password',
-            'password_confirmation' => 'new-password',
+            'password' => 'NewStrongPass1!',
+            'password_confirmation' => 'NewStrongPass1!',
         ]);
 
     $response

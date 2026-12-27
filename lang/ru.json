@@ -676,6 +676,7 @@
     "auth.email.placeholder": "you@example.com",
     "auth.password": "Пароль",
     "auth.password.placeholder": "••••••••",
+    "auth.password.requirements": "Минимум 8 символов, заглавная и строчная буквы, цифра и спецсимвол",
     "auth.password.confirm": "Подтверждение пароля",
     "auth.remember": "Запомнить меня",
     "auth.login.submit": "Войти",

@@ -735,9 +735,34 @@ onMounted(async () => {
                             <el-icon class="tab-icon"><Present /></el-icon>
                             <span class="tab-label">Донаты</span>
                         </button>
+                        <Transition appear name="cd-back-fade">
+                            <button
+                                v-if="serviceNav.inCategory"
+                                class="cd-back"
+                                :style="{ '--cat-accent': serviceNav.accent }"
+                                @click="serviceNav.onBack?.()"
+                            >
+                                <svg
+                                    width="14"
+                                    height="14"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                >
+                                    <path d="M15 18l-6-6 6-6" />
+                                </svg>
+                                {{ __("profile.tabs.back_to_categories") }}
+                            </button>
+                        </Transition>
+                    </div>
+
+                    <Transition appear name="cd-back-mobile-fade">
                         <button
                             v-if="serviceNav.inCategory"
-                            class="cd-back"
+                            class="cd-back-mobile"
                             :style="{ '--cat-accent': serviceNav.accent }"
                             @click="serviceNav.onBack?.()"
                         >
@@ -755,28 +780,7 @@ onMounted(async () => {
                             </svg>
                             {{ __("profile.tabs.back_to_categories") }}
                         </button>
-                    </div>
-
-                    <button
-                        v-if="serviceNav.inCategory"
-                        class="cd-back-mobile"
-                        :style="{ '--cat-accent': serviceNav.accent }"
-                        @click="serviceNav.onBack?.()"
-                    >
-                        <svg
-                            width="14"
-                            height="14"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                        >
-                            <path d="M15 18l-6-6 6-6" />
-                        </svg>
-                        {{ __("profile.tabs.back_to_categories") }}
-                    </button>
+                    </Transition>
 
                     <div class="tab-content-wrap page-block">
                         <Transition name="tab-fade" mode="out-in">
@@ -1638,6 +1642,38 @@ body.driver-active {
     flex: 1;
     min-height: 0;
     overflow: hidden;
+}
+
+.cd-back-fade-enter-active {
+    transition:
+        opacity 0.2s ease,
+        transform 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+.cd-back-fade-leave-active {
+    transition:
+        opacity 0.15s ease,
+        transform 0.15s ease-in;
+}
+.cd-back-fade-enter-from,
+.cd-back-fade-leave-to {
+    opacity: 0;
+    transform: translateX(8px);
+}
+
+.cd-back-mobile-fade-enter-active {
+    transition:
+        opacity 0.2s ease,
+        transform 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+.cd-back-mobile-fade-leave-active {
+    transition:
+        opacity 0.15s ease,
+        transform 0.15s ease-in;
+}
+.cd-back-mobile-fade-enter-from,
+.cd-back-mobile-fade-leave-to {
+    opacity: 0;
+    transform: translateY(-4px);
 }
 
 .tab-fade-enter-active {

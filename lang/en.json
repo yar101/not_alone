@@ -676,6 +676,7 @@
     "auth.email.placeholder": "you@example.com",
     "auth.password": "Password",
     "auth.password.placeholder": "••••••••",
+    "auth.password.requirements": "At least 8 characters, uppercase and lowercase letters, a number, and a symbol",
     "auth.password.confirm": "Confirm password",
     "auth.remember": "Remember me",
     "auth.login.submit": "Log in",

@@ -12,8 +12,8 @@ test('new users can register with valid fields', function () {
         'gender' => 'female',
         'birth_date' => now()->subYears(20)->toDateString(),
         'email' => 'test@example.com',
-        'password' => 'password',
-        'password_confirmation' => 'password',
+        'password' => 'StrongPass123!',
+        'password_confirmation' => 'StrongPass123!',
         'is_adult' => true,
         'accept_terms' => true,
         'accept_pd' => true,
@@ -29,8 +29,8 @@ test('new users can register with numbers and underscores in username', function
         'gender' => 'female',
         'birth_date' => now()->subYears(20)->toDateString(),
         'email' => 'cool_123@example.com',
-        'password' => 'password',
-        'password_confirmation' => 'password',
+        'password' => 'StrongPass123!',
+        'password_confirmation' => 'StrongPass123!',
         'is_adult' => true,
         'accept_terms' => true,
         'accept_pd' => true,
@@ -41,14 +41,31 @@ test('new users can register with numbers and underscores in username', function
     $this->assertDatabaseHas('users', ['name' => 'cool_user_123']);
 });
 
+test('registration rejects weak passwords', function () {
+    $response = $this->post('/register', [
+        'name' => 'WeakPassUser',
+        'gender' => 'female',
+        'birth_date' => now()->subYears(20)->toDateString(),
+        'email' => 'weak@example.com',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+        'is_adult' => true,
+        'accept_terms' => true,
+        'accept_pd' => true,
+    ]);
+
+    $this->assertGuest();
+    $response->assertSessionHasErrors('password');
+});
+
 test('registration rejects users under 18 years old', function () {
     $response = $this->post('/register', [
         'name' => 'YoungUser',
         'gender' => 'male',
         'birth_date' => now()->subYears(17)->toDateString(),
         'email' => 'young@example.com',
-        'password' => 'password',
-        'password_confirmation' => 'password',
+        'password' => 'StrongPass123!',
+        'password_confirmation' => 'StrongPass123!',
     ]);
 
     $this->assertGuest();
@@ -61,8 +78,8 @@ test('registration rejects username with spaces', function () {
         'gender' => 'male',
         'birth_date' => now()->subYears(20)->toDateString(),
         'email' => 'spaces@example.com',
-        'password' => 'password',
-        'password_confirmation' => 'password',
+        'password' => 'StrongPass123!',
+        'password_confirmation' => 'StrongPass123!',
     ]);
 
     $this->assertGuest();

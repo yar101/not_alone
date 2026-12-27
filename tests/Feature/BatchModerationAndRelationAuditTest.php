@@ -34,8 +34,8 @@ test('RegisteredUserController::store validates name min:2 and max:100', functio
         'gender' => 'male',
         'birth_date' => now()->subYears(20)->toDateString(),
         'email' => 'valid_r9_min@example.com',
-        'password' => 'password123',
-        'password_confirmation' => 'password123',
+        'password' => 'StrongPass123!',
+        'password_confirmation' => 'StrongPass123!',
     ]);
     $responseMin->assertSessionHasErrors(['name']);
 
@@ -45,8 +45,8 @@ test('RegisteredUserController::store validates name min:2 and max:100', functio
         'gender' => 'male',
         'birth_date' => now()->subYears(20)->toDateString(),
         'email' => 'valid_r9_max@example.com',
-        'password' => 'password123',
-        'password_confirmation' => 'password123',
+        'password' => 'StrongPass123!',
+        'password_confirmation' => 'StrongPass123!',
     ]);
     $responseMax->assertSessionHasErrors(['name']);
 
@@ -56,8 +56,8 @@ test('RegisteredUserController::store validates name min:2 and max:100', functio
         'gender' => 'male',
         'birth_date' => now()->subYears(20)->toDateString(),
         'email' => 'valid_r9_ok@example.com',
-        'password' => 'password123',
-        'password_confirmation' => 'password123',
+        'password' => 'StrongPass123!',
+        'password_confirmation' => 'StrongPass123!',
         'is_adult' => true,
         'accept_terms' => true,
         'accept_pd' => true,

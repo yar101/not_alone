@@ -66,7 +66,6 @@ const formattedPayout = computed(() => {
         <span class="idol-payout-hint__value inline-flex items-center gap-1">
             <span class="idol-payout-hint__num">{{ formattedPayout }}</span>
             <span class="font-semibold">₽</span>
-            <span class="idol-payout-hint__rub">₽</span>
         </span>
         <span class="idol-payout-hint__suffix">{{ __('common.payout_hint_suffix') }}</span>
     </div>
