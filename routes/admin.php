@@ -15,6 +15,8 @@ use App\Http\Controllers\Admin\DisputeController;
 use App\Http\Controllers\Admin\ExportController;
 use App\Http\Controllers\Admin\HelpArticleController;
 use App\Http\Controllers\Admin\HelpCategoryController;
+use App\Http\Controllers\Admin\IdolGuideItemController;
+use App\Http\Controllers\Admin\IdolGuideSectionController;
 use App\Http\Controllers\Admin\IdolRatingController;
 use App\Http\Controllers\Admin\ImpersonationController;
 use App\Http\Controllers\Admin\InterestCategoryController;
@@ -270,6 +272,25 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::patch('/{article}', [HelpArticleController::class, 'update'])->name('update');
             Route::delete('/{article}', [HelpArticleController::class, 'destroy'])->name('destroy');
             Route::post('/reorder', [HelpArticleController::class, 'reorder'])->name('reorder');
+        });
+
+        // Idol Superguide CRUD (RU-only, two-level)
+        Route::prefix('idol-guide')->name('idol-guide.')->group(function () {
+            Route::get('/', [IdolGuideSectionController::class, 'index'])->name('index');
+
+            Route::prefix('sections')->name('sections.')->group(function () {
+                Route::post('/', [IdolGuideSectionController::class, 'store'])->name('store');
+                Route::patch('/{section}', [IdolGuideSectionController::class, 'update'])->name('update');
+                Route::delete('/{section}', [IdolGuideSectionController::class, 'destroy'])->name('destroy');
+                Route::post('/reorder', [IdolGuideSectionController::class, 'reorder'])->name('reorder');
+            });
+
+            Route::prefix('items')->name('items.')->group(function () {
+                Route::post('/', [IdolGuideItemController::class, 'store'])->name('store');
+                Route::patch('/{item}', [IdolGuideItemController::class, 'update'])->name('update');
+                Route::delete('/{item}', [IdolGuideItemController::class, 'destroy'])->name('destroy');
+                Route::post('/reorder', [IdolGuideItemController::class, 'reorder'])->name('reorder');
+            });
         });
 
         // Orders

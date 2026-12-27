@@ -12,6 +12,7 @@ import LocaleLoader from "@/Components/LocaleLoader.vue";
 import PwaUpdateModal from "@/Components/PwaUpdateModal.vue";
 import StrikeAlertModal from "@/Components/Site/StrikeAlertModal.vue";
 import IdolNpdUnavailableModal from "@/Components/Common/IdolNpdUnavailableModal.vue";
+import IdolWelcomeModal from "@/Components/Idol/IdolWelcomeModal.vue";
 import ImpersonateBanner from "@/Components/ImpersonateBanner.vue";
 import SiteFooter from "@/Components/Site/SiteFooter.vue";
 import CookieBanner from "@/Components/Site/CookieBanner.vue";
@@ -339,6 +340,7 @@ onUnmounted(() => {
     <PwaUpdateModal :show="pwaUpdateAvailable" />
     <StrikeAlertModal />
     <IdolNpdUnavailableModal />
+    <IdolWelcomeModal />
     <div class="app-wrap">
         <header class="app-header" :class="{ 'app-header--scrolled': isScrolled }">
             <Link href="/" class="app-logo">

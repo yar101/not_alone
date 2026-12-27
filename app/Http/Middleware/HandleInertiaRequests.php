@@ -149,6 +149,11 @@ class HandleInertiaRequests extends Middleware
             ...$userBadges,
             'is_idol' => $user?->is_idol ?? false,
             'idol_status' => $idolStatus,
+            'show_idol_welcome' => $user
+                && $user->is_idol
+                && $user->hasVerifiedEmail()
+                && $user->idol_welcome_shown_at === null
+                && ! $request->session()->has('impersonator_admin_id'),
             ...$adminBadges,
             'chat_block_reasons' => fn () => $user
                 ? cache()->rememberForever('chat_block_reasons_list', fn () => BanReason::forChatBlock()->get()->map(fn ($r) => $r->label)->unique()->values())

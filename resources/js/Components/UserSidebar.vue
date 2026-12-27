@@ -199,13 +199,13 @@ function ageLabel(n) { return `${n} ${transChoice('search.age.years', n)}`; }
 
                 <!-- Footer -->
                 <div class="usb-footer">
-                    <!-- Idol Superguide button -->
-                    <div v-if="user?.is_idol" class="usb-guide-footer">
-                        <Link :href="route('idol.guide')" class="usb-guide-btn" @click="closeForNav">
+                    <!-- Platform FAQ / Guide button (available to all users) -->
+                    <div class="usb-guide-footer">
+                        <Link :href="route('guide')" class="usb-guide-btn" @click="closeForNav">
                             <span class="usb-guide-btn__icon">
                                 <i class="fa-solid fa-book-open"></i>
                             </span>
-                            <span class="usb-guide-btn__label">Супергид</span>
+                            <span class="usb-guide-btn__label">FAQ</span>
                             <i class="fa-solid fa-chevron-right usb-guide-btn__arrow"></i>
                         </Link>
                     </div>

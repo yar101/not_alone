@@ -185,8 +185,10 @@ Route::middleware(['auth', 'not_banned'])->group(function () {
         Route::post('/idol/quiz/start', [QuizController::class, 'start'])->name('idol.quiz.start');
         Route::post('/idol/quiz/answer', [QuizController::class, 'answer'])->name('idol.quiz.answer');
 
-        // Idol Superguide (approved idols only; does not touch idol_article / /idol/apply)
-        Route::get('/idol/guide', [\App\Http\Controllers\Idol\GuideController::class, 'show'])->name('idol.guide');
+        // Platform FAQ / Guide (client sections for all verified users; idol sections unlocked when is_idol = true)
+        Route::get('/guide', [\App\Http\Controllers\Idol\GuideController::class, 'show'])->name('guide');
+        Route::redirect('/idol/guide', '/guide', 301)->name('idol.guide');
+        Route::post('/idol/guide/welcome-seen', [\App\Http\Controllers\Idol\GuideController::class, 'markWelcomeSeen'])->name('idol.guide.welcome-seen');
 
         // Idol Self-Employed Onboarding & SBP Requisites (422-ФЗ & Payment Gateway)
         Route::get('/profile/idol-onboarding', [IdolOnboardingController::class, 'show'])->name('profile.idol_onboarding');

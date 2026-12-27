@@ -942,6 +942,16 @@ onUnmounted(() => {
                             <span v-if="!isRail" class="truncate">Справка / FAQ</span>
                         </Link>
 
+                        <!-- Супергид айдола -->
+                        <Link
+                            :href="route('admin.idol-guide.index')"
+                            :class="linkClass(route().current('admin.idol-guide.*'))"
+                            :title="isRail ? 'Супергид айдола' : undefined"
+                        >
+                            <el-icon :size="18" class="shrink-0"><Document /></el-icon>
+                            <span v-if="!isRail" class="truncate">Супергид айдола</span>
+                        </Link>
+
                         <!-- Причины бана -->
                         <Link
                             :href="route('admin.ban-reasons.index')"

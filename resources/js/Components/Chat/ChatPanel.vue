@@ -1415,6 +1415,9 @@ watch(
 );
 
 function setScrollLock(locked) {
+    if (typeof document === "undefined" || typeof window === "undefined") {
+        return;
+    }
     if (locked) {
         window.scrollTo({ top: 0, behavior: "instant" });
         document.documentElement.classList.add("chat-scroll-locked");
