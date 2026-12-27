@@ -1712,11 +1712,11 @@ function formatDate(iso) {
 
 <template>
     <Teleport to="body">
-        <Transition name="backdrop">
+        <Transition appear name="backdrop">
             <div v-if="isOpen" class="chat-backdrop" @click="close" />
         </Transition>
 
-        <Transition name="slide">
+        <Transition appear name="slide">
             <div v-if="isOpen" class="chat-panel">
                 <!-- ── Sidebar: список диалогов ───────────── -->
                 <div

@@ -20,6 +20,8 @@ import ServiceRemarksModal from "@/Components/Profile/ServiceRemarksModal.vue";
 import ServiceStatusBadge from "@/Components/Profile/ServiceStatusBadge.vue";
 import IdolPayoutHint from "@/Components/Common/IdolPayoutHint.vue";
 import PriceLimitHint from "@/Components/Common/PriceLimitHint.vue";
+import ProfileLoader from "@/Components/Profile/ProfileLoader.vue";
+import { useDelayedSkeleton } from "@/composables/useDelayedSkeleton";
 import { useTranslations, localeLoading } from "@/composables/useTranslations";
 
 const { __, transChoice, locale } = useTranslations();
@@ -69,15 +71,6 @@ function getFieldComment(item, field) {
 }
 
 const page = usePage();
-const showPendingModal = ref(false);
-
-watch(
-    () => page.props.flash?.service_pending,
-    (val) => {
-        if (val) showPendingModal.value = true;
-    },
-    { immediate: true },
-);
 
 const props = defineProps({
     services: { default: null },
@@ -504,6 +497,7 @@ function toggleTrialStatus(item, val = null) {
 
 // ── Computed ────────────────────────────────────────────────────
 const loaded = computed(() => Array.isArray(localServices.value));
+const showServicesSkeleton = useDelayedSkeleton(() => !loaded.value);
 const isEmpty = computed(
     () => loaded.value && localServices.value.length === 0,
 );
@@ -792,11 +786,14 @@ watch(selectedCategory, (cat) => {
             </div>
         </Transition>
 
-        <!-- Loading skeleton -->
+        <!-- Loading state: simple loader first, skeleton after 4s -->
         <template v-if="!loaded">
-            <div class="svc-skeleton" v-for="n in 3" :key="n">
-                <div class="svc-skeleton__row" />
-            </div>
+            <template v-if="showServicesSkeleton">
+                <div class="svc-skeleton" v-for="n in 3" :key="n">
+                    <div class="svc-skeleton__row" />
+                </div>
+            </template>
+            <ProfileLoader v-else min-height="180px" />
         </template>
 
         <Transition v-else :name="catTransitionName" mode="out-in">
@@ -1605,31 +1602,6 @@ watch(selectedCategory, (cat) => {
                     </button>
                     <button class="sf-btn-submit" @click="confirmCartReplace">
                         {{ __("profile.services.cart_conflict.confirm") }}
-                    </button>
-                </div>
-            </div>
-        </SiteModal>
-
-        <!-- Service pending modal -->
-        <SiteModal
-            :show="showPendingModal"
-            variant="pink"
-            :compact="true"
-            @close="showPendingModal = false"
-        >
-            <div class="sf-wrap">
-                <div class="sf-title">
-                    {{ __("profile.services.moderation.title") }}
-                </div>
-                <p class="svc-pending-text">
-                    {{ __("profile.services.moderation.body") }}
-                </p>
-                <div class="sf-actions">
-                    <button
-                        class="sf-btn-submit"
-                        @click="showPendingModal = false"
-                    >
-                        {{ __("common.got_it") }}
                     </button>
                 </div>
             </div>

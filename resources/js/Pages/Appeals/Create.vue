@@ -1,5 +1,21 @@
 <script setup>
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { watch, nextTick } from 'vue';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import ModerationModal from '@/Components/Site/ModerationModal.vue';
+import { useModerationModal } from '@/composables/useModerationModal';
+
+const page = usePage();
+const { state: moderationModalState, openModerationModalFromFlash, closeModerationModal } = useModerationModal();
+
+watch(
+    () => [page.props.flash?.moderation_submitted, page.props.flash?.token],
+    ([payload, token]) => {
+        if (payload) {
+            nextTick(() => openModerationModalFromFlash(payload, token));
+        }
+    },
+    { immediate: true },
+);
 
 const props = defineProps({
     state: String,
@@ -65,6 +81,17 @@ function submit() {
                 </form>
             </template>
         </div>
+
+        <ModerationModal
+            :show="moderationModalState.show"
+            :title="moderationModalState.title"
+            :message="moderationModalState.message"
+            :chat-note="moderationModalState.chatNote"
+            :show-chat-note="moderationModalState.showChatNote"
+            :confirm-text="moderationModalState.confirmText"
+            :tone="moderationModalState.tone"
+            @close="closeModerationModal"
+        />
     </div>
 </template>
 

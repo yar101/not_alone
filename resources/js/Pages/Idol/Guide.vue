@@ -2,6 +2,7 @@
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import { searchFaqSections } from '@/utils/faqSearch';
 
 const props = defineProps({
     isIdol: { type: Boolean, default: false },
@@ -17,113 +18,28 @@ const search = ref('');
 const activeSectionSlug = ref(props.sections[0]?.slug ?? '');
 const mobileTocOpen = ref(false);
 
-const NAMED_ENTITIES = {
-    '&nbsp;': ' ',
-    '&laquo;': '«',
-    '&raquo;': '»',
-    '&quot;': '"',
-    '&#39;': "'",
-    '&apos;': "'",
-    '&mdash;': '—',
-    '&ndash;': '–',
-    '&amp;': '&',
-    '&lt;': '<',
-    '&gt;': '>',
-};
-
-function decodeEntities(str) {
-    if (!str) return '';
-    return str
-        .replace(/&(nbsp|laquo|raquo|quot|apos|mdash|ndash|amp|lt|gt|#39);/gi, (m) => NAMED_ENTITIES[m.toLowerCase()] ?? ' ')
-        .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)))
-        .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
-}
-
-function normalizeForSearch(str) {
-    return decodeEntities(str)
-        .replace(/<[^>]+>/g, ' ')
-        .replace(/\u00a0/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .toLowerCase()
-        .replace(/ё/g, 'е');
-}
-
-const searchTerms = computed(() => {
-    const raw = search.value
-        .trim()
-        .replace(/\s+/g, ' ');
-    if (!raw) return [];
-
-    const parts = raw
-        .split(' ')
-        .map((t) => t.trim())
-        .filter((t) => t.length > 0);
-
-    const seen = new Set();
-    const unique = [];
-    for (const part of parts) {
-        const key = part.toLowerCase().replace(/ё/g, 'е');
-        if (!seen.has(key)) {
-            seen.add(key);
-            unique.push(part);
-        }
-    }
-    return unique.sort((a, b) => b.length - a.length);
-});
-
-const normalizedTerms = computed(() =>
-    searchTerms.value.map((t) => t.toLowerCase().replace(/ё/g, 'е'))
-);
-
 function escapeRegex(str) {
     return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+const searchQueryTrimmed = computed(() => search.value.trim().replace(/\s+/g, ' '));
+
+const searchResult = computed(() => searchFaqSections(props.sections, searchQueryTrimmed.value));
+
+const filteredSections = computed(() => searchResult.value.sections);
+
+const totalMatchedItems = computed(() => searchResult.value.totalItems);
+
+const searchActive = computed(() => searchResult.value.active);
+
 const highlightRegex = computed(() => {
-    if (!searchTerms.value.length) return null;
-    const patterns = searchTerms.value.map((term) =>
+    const words = searchResult.value.highlightWords;
+    if (!searchActive.value || !words.length) return null;
+    const patterns = words.map((term) =>
         escapeRegex(term).replace(/[её]/gi, '[её]')
     );
-    return new RegExp(`(${patterns.join('|')})`, 'giu');
+    return new RegExp(`(?<![\\p{L}\\p{N}_])(${patterns.join('|')})(?![\\p{L}\\p{N}_])`, 'giu');
 });
-
-function matchesAllTerms(haystack, terms) {
-    return terms.every((term) => haystack.includes(term));
-}
-
-const filteredSections = computed(() => {
-    const terms = normalizedTerms.value;
-
-    return props.sections
-        .map((section) => {
-            if (!terms.length) return section;
-
-            const sectionHaystack = normalizeForSearch(`${section.title || ''} ${section.description || ''}`);
-            const matchedItems = (section.items || []).filter((item) => {
-                const itemHaystack = normalizeForSearch(`${item.title || ''} ${item.content || ''}`);
-                if (matchesAllTerms(itemHaystack, terms)) {
-                    return true;
-                }
-                return matchesAllTerms(`${sectionHaystack} ${itemHaystack}`, terms) && terms.some((t) => itemHaystack.includes(t));
-            });
-
-            if (matchedItems.length > 0) {
-                return { ...section, items: matchedItems };
-            }
-
-            if (matchesAllTerms(sectionHaystack, terms)) {
-                return section;
-            }
-
-            return { ...section, items: [] };
-        })
-        .filter((section) => (section.items || []).length > 0);
-});
-
-const totalMatchedItems = computed(() =>
-    filteredSections.value.reduce((acc, s) => acc + (s.items?.length || 0), 0)
-);
 
 function highlightSegments(text) {
     if (!text) return [];
@@ -344,7 +260,7 @@ function getCtaIcon(url) {
                                 ×
                             </button>
                         </div>
-                        <div v-if="searchTerms.length" class="faq-search-count">
+                        <div v-if="searchActive" class="faq-search-count">
                             Найдено: <strong>{{ totalMatchedItems }}</strong>
                         </div>
                     </div>
@@ -398,7 +314,7 @@ function getCtaIcon(url) {
                                     ×
                                 </button>
                             </div>
-                            <div v-if="searchTerms.length" class="faq-search-count">
+                            <div v-if="searchActive" class="faq-search-count">
                                 Найдено ответов: <strong>{{ totalMatchedItems }}</strong>
                             </div>
                         </div>
@@ -824,11 +740,12 @@ function getCtaIcon(url) {
 
 .faq-mark,
 .faq-item__body :deep(.faq-mark) {
-    background: rgba(255, 178, 239, 0.18);
-    color: #ffb2ef;
-    border-radius: 2px;
-    padding: 0;
+    background: rgba(255, 127, 80, 0.24);
+    color: #ff9f7f;
+    border-radius: 3px;
+    padding: 0 2px;
     box-shadow: none;
+    border: none;
     font-weight: inherit;
 }
 

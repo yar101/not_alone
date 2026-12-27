@@ -93,6 +93,11 @@ class ApplicationController extends Controller
             'context' => 'idol_application',
         ]);
 
-        return redirect()->route('idol.apply')->with('success', 'Заявка подана!');
+        return redirect()->route('idol.apply')
+            ->with('success', 'Заявка подана!')
+            ->with('moderation_submitted', [
+                'title' => 'Заявка на статус айдола отправлена на модерацию',
+                'message' => 'Мы проверим вашу заявку и уведомим вас о решении на почту и в колокольчике.',
+            ]);
     }
 }

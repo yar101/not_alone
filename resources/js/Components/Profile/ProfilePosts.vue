@@ -9,6 +9,8 @@ import SiteModal from "@/Components/Site/SiteModal.vue";
 import CreateButton from "@/Components/CreateButton.vue";
 import PostFeedCard from "@/Components/Profile/PostFeedCard.vue";
 import PostDetailModal from "@/Components/Profile/PostDetailModal.vue";
+import ProfileLoader from "@/Components/Profile/ProfileLoader.vue";
+import { useDelayedSkeleton } from "@/composables/useDelayedSkeleton";
 
 const props = defineProps({
     profileUserId: { type: Number, required: true },
@@ -22,6 +24,7 @@ const posts = ref([]);
 const cursor = ref(null);
 const hasMore = ref(true);
 const loading = ref(false);
+const showPostsSkeleton = useDelayedSkeleton(() => loading.value && !posts.value.length);
 
 async function fetchPosts() {
     if (loading.value || !hasMore.value) return;
@@ -177,28 +180,31 @@ function deletePost() {
             }}</CreateButton>
         </div>
 
-        <!-- Skeleton loader -->
-        <div v-if="loading && !posts.length" class="posts-skeleton-grid">
-            <div v-for="i in 4" :key="i" class="sk-card">
-                <div class="sk-card__header">
-                    <div class="sk-avatar sk-bone" />
-                    <div class="sk-header-text">
-                        <div class="sk-name sk-bone" />
-                        <div class="sk-date sk-bone" />
+        <!-- Loading state: simple loader first, skeleton after 4s -->
+        <template v-if="loading && !posts.length">
+            <div v-if="showPostsSkeleton" class="posts-skeleton-grid">
+                <div v-for="i in 4" :key="i" class="sk-card">
+                    <div class="sk-card__header">
+                        <div class="sk-avatar sk-bone" />
+                        <div class="sk-header-text">
+                            <div class="sk-name sk-bone" />
+                            <div class="sk-date sk-bone" />
+                        </div>
+                    </div>
+                    <div class="sk-photo sk-bone" />
+                    <div class="sk-body">
+                        <div class="sk-line sk-bone" style="width: 92%" />
+                        <div class="sk-line sk-bone" style="width: 78%" />
+                        <div class="sk-line sk-bone" style="width: 55%" />
+                    </div>
+                    <div class="sk-footer">
+                        <div class="sk-action sk-bone" />
+                        <div class="sk-action sk-bone" />
                     </div>
                 </div>
-                <div class="sk-photo sk-bone" />
-                <div class="sk-body">
-                    <div class="sk-line sk-bone" style="width: 92%" />
-                    <div class="sk-line sk-bone" style="width: 78%" />
-                    <div class="sk-line sk-bone" style="width: 55%" />
-                </div>
-                <div class="sk-footer">
-                    <div class="sk-action sk-bone" />
-                    <div class="sk-action sk-bone" />
-                </div>
             </div>
-        </div>
+            <ProfileLoader v-else min-height="220px" />
+        </template>
 
         <template v-else>
             <!-- Feed -->

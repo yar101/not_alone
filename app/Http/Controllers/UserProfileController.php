@@ -269,12 +269,15 @@ class UserProfileController extends Controller
             ),
 
             'avatarHistory' => fn () => auth()->id() === $user->id
-                ? $user->avatars()->get()->map(fn (\App\Models\UserAvatar $a) => [
-                    'id' => $a->id,
-                    'url' => $a->url,
-                    'is_active' => $a->is_active,
-                    'moderation_status' => $a->moderation_status,
-                ])->values()
+                ? $user->avatars()
+                    ->whereIn('moderation_status', ['approved', 'pending'])
+                    ->get()
+                    ->map(fn (\App\Models\UserAvatar $a) => [
+                        'id' => $a->id,
+                        'url' => $a->url,
+                        'is_active' => $a->is_active,
+                        'moderation_status' => $a->moderation_status,
+                    ])->values()
                 : [],
 
             'profileModeration' => fn () => auth()->id() === $user->id
@@ -292,9 +295,14 @@ class UserProfileController extends Controller
                         'field_comments' => $req->field_comments ?? [],
                         'admin_comment' => $req->admin_comment,
                         'pending_about' => $req->pending_about,
+                        'pending_avatar_id' => $req->pending_avatar_id,
                         'pending_avatar_url' => $req->pendingAvatar?->url,
                     ];
                 })()
+                : null,
+
+            'lastAvatarRejection' => fn () => auth()->id() === $user->id
+                ? app(\App\Services\ProfileModerationService::class)->getLastAvatarRejection($user)
                 : null,
 
             'donations' => Inertia::defer(function () use ($user) {
@@ -345,7 +353,12 @@ class UserProfileController extends Controller
         $pending = $moderationService->submitAboutChange($request->user(), $data['about'] ?? null);
 
         if ($pending) {
-            return back()->with('info', 'Описание «О себе» отправлено на модерацию. До одобрения отображается текущая версия.');
+            return back()
+                ->with('info', 'Описание «О себе» отправлено на модерацию. До одобрения отображается текущая версия.')
+                ->with('moderation_submitted', [
+                    'title' => 'Описание «О себе» отправлено на модерацию',
+                    'message' => 'До одобрения администратором в профиле отображается текущая версия.',
+                ]);
         }
 
         return back();
@@ -476,7 +489,12 @@ class UserProfileController extends Controller
         $request->validate(['voice' => ['required', 'file', 'mimes:webm,mp4,ogg', 'max:5120']]);
         $moderationService->submitVoiceChange($request->user(), $request->file('voice'));
 
-        return back()->with('info', 'Аудиозапись отправлена на модерацию. До одобрения отображается текущая версия.');
+        return back()
+            ->with('info', 'Аудиозапись отправлена на модерацию. До одобрения отображается текущая версия.')
+            ->with('moderation_submitted', [
+                'title' => 'Аудиовизитка отправлена на модерацию',
+                'message' => 'До одобрения администратором в профиле отображается текущая версия.',
+            ]);
     }
 
     public function deleteVoice(Request $request, \App\Services\ProfileModerationService $moderationService): RedirectResponse
@@ -512,7 +530,12 @@ class UserProfileController extends Controller
             return back()->withErrors(['avatar' => $e->getMessage()]);
         }
 
-        return back()->with('info', 'Аватарка отправлена на модерацию. До одобрения отображается текущая.');
+        return back()
+            ->with('info', 'Аватарка отправлена на модерацию. До одобрения отображается текущая.')
+            ->with('moderation_submitted', [
+                'title' => 'Аватарка отправлена на модерацию',
+                'message' => 'До одобрения администратором в профиле отображается текущая аватарка.',
+            ]);
     }
 
     public function deleteAvatar(Request $request, \App\Services\Media\AvatarService $avatarService): RedirectResponse
@@ -533,10 +556,16 @@ class UserProfileController extends Controller
         return back()->with('success', 'Активная аватарка обновлена.');
     }
 
-    public function destroyAvatar(Request $request, \App\Models\UserAvatar $avatar, \App\Services\Media\AvatarService $avatarService): RedirectResponse
+    public function destroyAvatar(Request $request, \App\Models\UserAvatar $avatar, \App\Services\Media\AvatarService $avatarService, \App\Services\ProfileModerationService $moderationService): RedirectResponse
     {
         try {
-            $avatarService->deleteAvatarItem($request->user(), $avatar);
+            $wasPending = $avatar->user_id === $request->user()->id && $avatar->moderation_status === 'pending';
+            if ($wasPending) {
+                $moderationService->removeFieldFromActiveRequest($request->user(), 'avatar');
+            }
+            if ($avatar->exists) {
+                $avatarService->deleteAvatarItem($request->user(), $avatar);
+            }
         } catch (\DomainException $e) {
             return back()->withErrors(['avatar' => $e->getMessage()]);
         }
@@ -842,6 +871,11 @@ class UserProfileController extends Controller
         $exists = InterestSuggestion::where('user_id', $userId)->where('name', $name)->exists();
         if (! $exists) {
             InterestSuggestion::create(['user_id' => $userId, 'name' => $name, 'status' => 'pending']);
+
+            return back()->with('moderation_submitted', [
+                'title' => 'Предложение интереса отправлено на модерацию',
+                'message' => 'Администратор проверит новое название и добавит его в каталог при одобрении.',
+            ]);
         }
 
         return back();
@@ -859,6 +893,11 @@ class UserProfileController extends Controller
         $exists = TraitSuggestion::where('user_id', $userId)->where('name', $name)->exists();
         if (! $exists) {
             TraitSuggestion::create(['user_id' => $userId, 'name' => $name, 'status' => 'pending']);
+
+            return back()->with('moderation_submitted', [
+                'title' => 'Предложение черты характера отправлено на модерацию',
+                'message' => 'Администратор проверит новое название и добавит его в каталог при одобрении.',
+            ]);
         }
 
         return back();

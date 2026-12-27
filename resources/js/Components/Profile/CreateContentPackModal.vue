@@ -2,6 +2,7 @@
 import { ref, reactive, computed } from 'vue';
 import axios from 'axios';
 import SiteModal from '@/Components/Site/SiteModal.vue';
+import { openModerationModal } from '@/composables/useModerationModal';
 import IdolPayoutHint from '@/Components/Common/IdolPayoutHint.vue';
 import PriceLimitHint from '@/Components/Common/PriceLimitHint.vue';
 import { useTranslations } from '@/composables/useTranslations';
@@ -160,10 +161,16 @@ async function submit() {
 
     submitting.value = true;
     try {
-        await axios.post(route('content-packs.store'), fd);
+        const { data } = await axios.post(route('content-packs.store'), fd);
         resetForm();
         emit('created');
         emit('close');
+        if (data?.status === 'pending_review') {
+            openModerationModal({
+                title: __('moderation.modal.pack_title'),
+                message: 'Контент-пак появится в вашем профиле и галерее после проверки администратором.',
+            });
+        }
     } catch (e) {
         if (e.response?.status === 422) {
             const errs = e.response.data.errors ?? {};

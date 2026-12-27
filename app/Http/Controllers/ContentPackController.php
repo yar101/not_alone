@@ -225,7 +225,10 @@ class ContentPackController extends Controller
             'resubmitted_at' => now(),
         ]);
 
-        return back();
+        return back()->with('moderation_submitted', [
+            'title' => 'Контент-пак отправлен на повторную модерацию',
+            'message' => 'Мы проверим исправления и уведомим вас о результате.',
+        ]);
     }
 
     public function updatePrice(Request $request, ContentPack $pack): JsonResponse

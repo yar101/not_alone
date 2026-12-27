@@ -3,6 +3,7 @@ import { ref, reactive, computed, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import axios from 'axios';
 import SiteModal from '@/Components/Site/SiteModal.vue';
+import { openModerationModal } from '@/composables/useModerationModal';
 import IdolPayoutHint from '@/Components/Common/IdolPayoutHint.vue';
 import PriceLimitHint from '@/Components/Common/PriceLimitHint.vue';
 import { useTranslations } from '@/composables/useTranslations';
@@ -144,6 +145,10 @@ async function submitChangeRequest() {
         const { data } = await axios.post(route('content-packs.fix-change-request', props.pack.id), fd);
         emit('fixed', props.pack.id, data.pending_change);
         emit('close');
+        openModerationModal({
+            title: __('moderation.modal.pack_changes_title'),
+            message: 'Мы проверим исправления и уведомим вас о результате.',
+        });
     } catch (e) {
         if (e.response?.data?.errors) {
             errors.value = e.response.data.errors;

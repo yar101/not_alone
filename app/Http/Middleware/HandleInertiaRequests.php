@@ -104,7 +104,7 @@ class HandleInertiaRequests extends Middleware
             'pending_service_changes_count' => Inertia::defer(fn () => ServiceChangeRequest::where('status', 'pending')->count(), 'admin_badges'),
             'pending_content_packs_count' => Inertia::defer(fn () => ContentPack::where('status', 'pending_review')->count(), 'admin_badges'),
             'pending_content_pack_changes_count' => Inertia::defer(fn () => ContentPackChangeRequest::where('status', 'pending')->count(), 'admin_badges'),
-            'pending_profile_changes_count' => Inertia::defer(fn () => \App\Models\ProfileChangeRequest::whereIn('status', ['pending', 'has_remarks'])->count(), 'admin_badges'),
+            'pending_profile_changes_count' => Inertia::defer(fn () => \App\Models\ProfileChangeRequest::where('status', 'pending')->count(), 'admin_badges'),
             'pending_appeals_count' => Inertia::defer(fn () => \App\Models\BanAppeal::where('status', 'pending')->count(), 'admin_badges'),
             'pending_support_unread_count' => Inertia::defer(fn () => \App\Models\Conversation::where('is_support', true)
                 ->whereNull('closed_at')
@@ -169,7 +169,7 @@ class HandleInertiaRequests extends Middleware
                         'error' => null,
                         'warning' => null,
                         'info' => null,
-                        'service_pending' => null,
+                        'moderation_submitted' => null,
                     ];
                 }
 
@@ -177,9 +177,9 @@ class HandleInertiaRequests extends Middleware
                 $error = $request->session()->get('error');
                 $warning = $request->session()->get('warning');
                 $info = $request->session()->get('info');
-                $servicePending = $request->session()->get('service_pending');
+                $moderationSubmitted = $request->session()->get('moderation_submitted');
 
-                $hasMessage = $success !== null || $error !== null || $warning !== null || $info !== null;
+                $hasMessage = $success !== null || $error !== null || $warning !== null || $info !== null || $moderationSubmitted !== null;
                 $token = $hasMessage ? ($request->session()->get('flash_token') ?: md5(uniqid((string) mt_rand(), true))) : null;
 
                 return [
@@ -188,7 +188,7 @@ class HandleInertiaRequests extends Middleware
                     'error' => $error,
                     'warning' => $warning,
                     'info' => $info,
-                    'service_pending' => $servicePending,
+                    'moderation_submitted' => $moderationSubmitted,
                 ];
             },
             'locale' => [

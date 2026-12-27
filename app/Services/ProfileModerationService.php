@@ -135,18 +135,75 @@ class ProfileModerationService
         });
     }
 
+    /**
+     * Get last avatar rejection reason that has not been superseded by a newer avatar upload.
+     *
+     * @return array{reason: string, reviewed_at: string|null}|null
+     */
+    public function getLastAvatarRejection(User $user): ?array
+    {
+        $lastRejected = ProfileChangeRequest::where('user_id', $user->id)
+            ->whereNotNull('reviewed_at')
+            ->where(function ($q) {
+                $q->whereNotNull('field_comments->avatar')
+                    ->orWhere(function ($sub) {
+                        $sub->where('status', 'rejected')
+                            ->whereJsonContains('changed_fields', 'avatar');
+                    });
+            })
+            ->latest('reviewed_at')
+            ->first();
+
+        if (! $lastRejected) {
+            return null;
+        }
+
+        // Hide banner once user uploads a newer pending or approved avatar
+        $hasNewerAvatar = UserAvatar::where('user_id', $user->id)
+            ->whereIn('moderation_status', ['pending', 'approved'])
+            ->where('created_at', '>', $lastRejected->reviewed_at)
+            ->exists();
+
+        if ($hasNewerAvatar) {
+            return null;
+        }
+
+        $reason = trim((string) (($lastRejected->field_comments ?? [])['avatar'] ?? ''));
+        if ($reason === '') {
+            $reason = trim((string) ($lastRejected->admin_comment ?? ''));
+        }
+        if ($reason === '') {
+            $reason = 'Аватарка не прошла модерацию. Пожалуйста, загрузите другое фото.';
+        }
+
+        return [
+            'reason' => $reason,
+            'reviewed_at' => $lastRejected->reviewed_at?->format('d.m.Y H:i'),
+        ];
+    }
+
+    /**
+     * Resolve a profile change request either with a single bulk decision or independent per-field decisions.
+     *
+     * Domain invariant: media fields (`avatar`, `voice`) never stay in `has_remarks`.
+     * Any `has_remarks` decision on `avatar`/`voice` is automatically treated as `rejected`
+     * so unapproved media files are immediately removed from storage and slots are freed.
+     *
+     * @param  array<string, string>|null  $fieldDecisions
+     */
     public function decide(
         ProfileChangeRequest $request,
         int $adminId,
-        string $decision,
+        ?string $decision = null,
         array $flaggedFields = [],
         array $fieldComments = [],
-        ?string $adminComment = null
+        ?string $adminComment = null,
+        ?array $fieldDecisions = null
     ): bool {
         $disk = config('filesystems.default');
         $processed = false;
 
-        DB::transaction(function () use ($request, $adminId, $decision, $flaggedFields, $fieldComments, $adminComment, $disk, &$processed) {
+        DB::transaction(function () use ($request, $adminId, $decision, $flaggedFields, $fieldComments, $adminComment, $fieldDecisions, $disk, &$processed) {
             $locked = ProfileChangeRequest::where('id', $request->id)->lockForUpdate()->with('pendingAvatar')->first();
             if (! $locked || ! in_array($locked->status, ['pending', 'has_remarks'], true)) {
                 return;
@@ -157,82 +214,107 @@ class ProfileModerationService
                 return;
             }
 
-            $changed = $locked->changed_fields ?? [];
-            $notifiedFieldComments = [];
+            $changed = array_values($locked->changed_fields ?? []);
+            $resolvedDecisions = $this->resolveFieldDecisions($changed, $decision, $flaggedFields, $fieldDecisions);
 
-            if ($decision === 'approved') {
-                $updates = [];
+            $userUpdates = [];
+            $remainingChanged = [];
+            $newFlagged = [];
+            $storedComments = [];
+            $notifiedComments = [];
 
-                if (in_array('about', $changed, true)) {
-                    $updates['about'] = $locked->pending_about;
-                }
+            foreach ($changed as $field) {
+                $fieldDecision = $resolvedDecisions[$field] ?? 'rejected';
+                $comment = trim((string) ($fieldComments[$field] ?? ''));
 
-                if (in_array('voice', $changed, true) && $locked->pending_voice_path) {
-                    if ($user->voice_path && $user->voice_path !== $locked->pending_voice_path) {
-                        Storage::disk($disk)->delete($user->voice_path);
+                if ($fieldDecision === 'approved') {
+                    if ($field === 'about') {
+                        $userUpdates['about'] = $locked->pending_about;
+                    } elseif ($field === 'voice' && $locked->pending_voice_path) {
+                        if ($user->voice_path && $user->voice_path !== $locked->pending_voice_path) {
+                            Storage::disk($disk)->delete($user->voice_path);
+                        }
+                        $userUpdates['voice_path'] = $locked->pending_voice_path;
+                    } elseif ($field === 'avatar' && $locked->pendingAvatar) {
+                        UserAvatar::where('user_id', $user->id)->update(['is_active' => false]);
+                        $locked->pendingAvatar->update([
+                            'moderation_status' => 'approved',
+                            'is_active' => true,
+                        ]);
+                        $userUpdates['avatar_path'] = $locked->pendingAvatar->path;
                     }
-                    $updates['voice_path'] = $locked->pending_voice_path;
+
+                    continue;
                 }
 
-                if (in_array('avatar', $changed, true) && $locked->pendingAvatar) {
-                    UserAvatar::where('user_id', $user->id)->update(['is_active' => false]);
-                    $locked->pendingAvatar->update([
-                        'moderation_status' => 'approved',
-                        'is_active' => true,
-                    ]);
-                    $updates['avatar_path'] = $locked->pendingAvatar->path;
+                if ($fieldDecision === 'has_remarks' && $field === 'about') {
+                    $remainingChanged[] = 'about';
+                    $newFlagged[] = 'about';
+                    if ($comment !== '') {
+                        $storedComments['about'] = $comment;
+                        $notifiedComments['about'] = $comment;
+                    }
+
+                    continue;
                 }
 
-                if ($updates) {
-                    $user->update($updates);
-                }
-
-                $locked->update([
-                    'status' => 'approved',
-                    'flagged_fields' => [],
-                    'field_comments' => [],
-                    'reviewed_by' => $adminId,
-                    'reviewed_at' => now(),
-                    'admin_comment' => $adminComment,
-                ]);
-            } elseif ($decision === 'has_remarks') {
-                $validFlagged = array_values(array_intersect($flaggedFields, $changed));
-                $validComments = array_intersect_key($fieldComments, array_flip($validFlagged));
-
-                $locked->update([
-                    'status' => 'has_remarks',
-                    'flagged_fields' => $validFlagged,
-                    'field_comments' => $validComments,
-                    'reviewed_by' => $adminId,
-                    'reviewed_at' => now(),
-                    'admin_comment' => $adminComment,
-                ]);
-                $notifiedFieldComments = $validComments;
-            } else {
-                // rejected: remove unapproved pending media files without touching live profile
-                if (in_array('voice', $changed, true) && $locked->pending_voice_path && $locked->pending_voice_path !== $user->voice_path) {
+                // Rejected (also enforced for `avatar`/`voice` if admin sent `has_remarks`)
+                if ($field === 'voice' && $locked->pending_voice_path && $locked->pending_voice_path !== $user->voice_path) {
                     Storage::disk($disk)->delete($locked->pending_voice_path);
-                }
-                if (in_array('avatar', $changed, true) && $locked->pendingAvatar && $locked->pendingAvatar->moderation_status === 'pending') {
+                } elseif ($field === 'avatar' && $locked->pendingAvatar && $locked->pendingAvatar->moderation_status === 'pending') {
                     Storage::disk($disk)->delete($locked->pendingAvatar->path);
                     $locked->pendingAvatar->update(['moderation_status' => 'rejected', 'is_active' => false]);
                 }
 
-                $filteredComments = array_filter(
-                    $fieldComments,
-                    fn ($v) => is_string($v) && trim($v) !== ''
-                );
-
-                $locked->update([
-                    'status' => 'rejected',
-                    'flagged_fields' => [],
-                    'field_comments' => $filteredComments,
-                    'reviewed_by' => $adminId,
-                    'reviewed_at' => now(),
-                    'admin_comment' => $adminComment,
-                ]);
-                $notifiedFieldComments = $filteredComments;
+                // Persist explicit rejection marker for avatar so user sees why it was rejected in profile
+                if ($comment !== '') {
+                    $storedComments[$field] = $comment;
+                    $notifiedComments[$field] = $comment;
+                } elseif ($field === 'avatar') {
+                    $storedComments['avatar'] = trim((string) ($adminComment ?? '')) ?: 'Аватарка не прошла модерацию. Пожалуйста, загрузите другое фото.';
+                    $notifiedComments['avatar'] = $storedComments['avatar'];
+                }
             }
+
+            if ($userUpdates) {
+                $user->update($userUpdates);
+            }
+
+            $approvedCount = count(array_filter($resolvedDecisions, fn (string $d) => $d === 'approved'));
+            $hasAboutRemarks = in_array('about', $newFlagged, true);
+
+            if ($hasAboutRemarks) {
+                $finalStatus = 'has_remarks';
+                $notifyDecision = 'has_remarks';
+            } elseif ($approvedCount > 0) {
+                $finalStatus = 'approved';
+                $notifyDecision = 'approved';
+            } else {
+                $finalStatus = 'rejected';
+                $notifyDecision = 'rejected';
+            }
+
+            $updatePayload = [
+                'status' => $finalStatus,
+                'flagged_fields' => $newFlagged,
+                'field_comments' => $storedComments,
+                'reviewed_by' => $adminId,
+                'reviewed_at' => now(),
+                'admin_comment' => $adminComment,
+            ];
+
+            // Clear decided media pointers when `about` stays open with remarks
+            if ($hasAboutRemarks) {
+                $updatePayload['changed_fields'] = $remainingChanged;
+                if (($resolvedDecisions['voice'] ?? null) !== null && $resolvedDecisions['voice'] !== 'approved') {
+                    $updatePayload['pending_voice_path'] = null;
+                }
+                if (($resolvedDecisions['avatar'] ?? null) !== null && $resolvedDecisions['avatar'] !== 'approved') {
+                    $updatePayload['pending_avatar_id'] = null;
+                }
+            }
+
+            $locked->update($updatePayload);
 
             AdminLogService::log(
                 $adminId,
@@ -241,7 +323,8 @@ class ProfileModerationService
                 $locked->id,
                 [
                     'user_id' => $user->id,
-                    'decision' => $decision,
+                    'decision' => $finalStatus,
+                    'field_decisions' => $resolvedDecisions,
                     'fields' => $changed,
                     'admin_comment' => $adminComment,
                 ]
@@ -249,13 +332,53 @@ class ProfileModerationService
 
             $processed = true;
 
-            DB::afterCommit(function () use ($user, $decision, $adminComment, $notifiedFieldComments) {
-                $user->notify(new ProfileModerationNotification($decision, $adminComment, $notifiedFieldComments));
+            DB::afterCommit(function () use ($user, $notifyDecision, $adminComment, $notifiedComments) {
+                $user->notify(new ProfileModerationNotification($notifyDecision, $adminComment, $notifiedComments));
                 $this->safeBroadcast(new NewNotification('private', $user->id));
             });
         });
 
         return $processed;
+    }
+
+    /**
+     * Normalize bulk or per-field decisions and enforce binary decisions for media fields.
+     *
+     * @param  list<string>  $changed
+     * @param  list<string>  $flaggedFields
+     * @param  array<string, string>|null  $fieldDecisions
+     * @return array<string, 'approved'|'has_remarks'|'rejected'>
+     */
+    private function resolveFieldDecisions(
+        array $changed,
+        ?string $bulkDecision,
+        array $flaggedFields,
+        ?array $fieldDecisions
+    ): array {
+        $resolved = [];
+
+        foreach ($changed as $field) {
+            if (is_array($fieldDecisions) && isset($fieldDecisions[$field])) {
+                $d = $fieldDecisions[$field];
+            } elseif ($bulkDecision === 'approved') {
+                $d = 'approved';
+            } elseif ($bulkDecision === 'has_remarks') {
+                $d = in_array($field, $flaggedFields, true) || empty($flaggedFields)
+                    ? 'has_remarks'
+                    : 'approved';
+            } else {
+                $d = 'rejected';
+            }
+
+            // Media fields cannot stay in `has_remarks`: coerce to immediate `rejected`
+            if ($d === 'has_remarks' && in_array($field, ['avatar', 'voice'], true)) {
+                $d = 'rejected';
+            }
+
+            $resolved[$field] = in_array($d, ['approved', 'has_remarks', 'rejected'], true) ? $d : 'rejected';
+        }
+
+        return $resolved;
     }
 
     public function removeFieldFromActiveRequest(User $user, string $field): void

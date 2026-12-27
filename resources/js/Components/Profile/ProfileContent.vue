@@ -11,7 +11,10 @@ import SiteModal from '@/Components/Site/SiteModal.vue';
 import PackStatusBadge from '@/Components/Profile/PackStatusBadge.vue';
 import IdolPayoutHint from '@/Components/Common/IdolPayoutHint.vue';
 import PriceLimitHint from '@/Components/Common/PriceLimitHint.vue';
+import ProfileLoader from '@/Components/Profile/ProfileLoader.vue';
+import { useDelayedSkeleton } from '@/composables/useDelayedSkeleton';
 import { useTranslations } from '@/composables/useTranslations';
+import { openModerationModal } from '@/composables/useModerationModal';
 
 const { __ } = useTranslations();
 
@@ -138,6 +141,10 @@ async function savePrice() {
                 const idx = localPacks.value.findIndex(p => p.id === detailPack.value.id);
                 if (idx !== -1) localPacks.value[idx] = { ...localPacks.value[idx], pending_change: data.pending_change };
             }
+            openModerationModal({
+                title: __('moderation.modal.pack_changes_title'),
+                message: 'До одобрения администратором в профиле отображается текущая версия контент-пака.',
+            });
         } else {
             detailPack.value = { ...detailPack.value, price: data.price, pending_change: data.pending_change ?? null };
             if (localPacks.value) {
@@ -180,6 +187,10 @@ async function saveDesc() {
                 const idx = localPacks.value.findIndex(p => p.id === detailPack.value.id);
                 if (idx !== -1) localPacks.value[idx] = { ...localPacks.value[idx], pending_change: data.pending_change };
             }
+            openModerationModal({
+                title: __('moderation.modal.pack_changes_title'),
+                message: 'До одобрения администратором в профиле отображается текущая версия контент-пака.',
+            });
         } else {
             detailPack.value = { ...detailPack.value, description: data.description, pending_change: data.pending_change ?? null };
             if (localPacks.value) {
@@ -215,6 +226,10 @@ async function saveTitle() {
                 const idx = localPacks.value.findIndex(p => p.id === detailPack.value.id);
                 if (idx !== -1) localPacks.value[idx] = { ...localPacks.value[idx], pending_change: data.pending_change };
             }
+            openModerationModal({
+                title: __('moderation.modal.pack_changes_title'),
+                message: 'До одобрения администратором в профиле отображается текущая версия контент-пака.',
+            });
         } else {
             detailPack.value = { ...detailPack.value, title: data.title, pending_change: data.pending_change ?? null };
             if (localPacks.value) {
@@ -274,6 +289,7 @@ watch(() => props.purchasedPackIds, (val) => {
 
 const displayPacks = () => localPacks.value ?? props.contentPacks;
 const displayPurchasedIds = () => localPurchasedIds.value;
+const showPacksSkeleton = useDelayedSkeleton(() => displayPacks() === null);
 
 // For owner: has_remarks → pending change request → approved → rest
 const STATUS_PRIORITY = { has_remarks: 0, approved: 2 };
@@ -471,9 +487,9 @@ const ownerSortOptions = computed(() => [
     <div class="pc-wrap">
         <div>
 
-            <!-- Loading skeleton -->
+            <!-- Loading state: simple loader first, skeleton after 4s -->
             <template v-if="displayPacks() === null">
-                <div class="pc-grid">
+                <div v-if="showPacksSkeleton" class="pc-grid">
                     <div v-for="n in 6" :key="n" class="pc-skeleton-card">
                         <div class="pc-skeleton-card__cover" />
                         <div class="pc-skeleton-card__body">
@@ -483,6 +499,7 @@ const ownerSortOptions = computed(() => [
                         </div>
                     </div>
                 </div>
+                <ProfileLoader v-else min-height="220px" />
             </template>
 
 

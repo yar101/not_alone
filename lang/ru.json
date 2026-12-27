@@ -1105,5 +1105,21 @@
     "help.loading": "Загрузка...",
     "help.select_article": "Выберите раздел слева",
     "notification.type.review_dispute_rejected": "Жалоба на отзыв отклонена",
-    "profile.services.status.approved": "Одобрено"
+    "profile.services.status.approved": "Одобрено",
+    "moderation.modal.title": "Отправлено на модерацию",
+    "moderation.modal.body": "Информация отправлена на модерацию. После проверки администратором она появится в вашем профиле.",
+    "moderation.modal.chat_note": "Администрация может связаться с вами для уточнения деталей в чате приложения.",
+    "moderation.modal.pack_title": "Контент-пак отправлен на модерацию",
+    "moderation.modal.pack_changes_title": "Изменения контент-пака отправлены на модерацию",
+    "profile.header.avatar_gallery.open_all": "Открыть все",
+    "profile.header.avatar_gallery.make_active": "Сделать активной",
+    "profile.header.avatar_gallery.upload_new": "Загрузить новую",
+    "profile.header.avatar_gallery.status_active": "Активная",
+    "profile.header.avatar_gallery.status_pending": "На модерации",
+    "profile.header.avatar_gallery.status_remarks": "Есть замечания",
+    "profile.header.avatar_gallery.remarks_title": "Замечания модератора",
+    "profile.header.avatar_gallery.delete_and_upload": "Удалить и загрузить новую",
+    "profile.header.avatar_gallery.delete_confirm_title": "Удалить аватарку?",
+    "profile.header.avatar_gallery.delete_confirm_body": "Вы действительно хотите удалить эту аватарку? Действие нельзя отменить.",
+    "profile.header.avatar_gallery.delete_replace_confirm_body": "Аватарка с замечаниями будет удалена, после чего откроется загрузка новой."
 }

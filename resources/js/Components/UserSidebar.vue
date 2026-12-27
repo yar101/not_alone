@@ -1,5 +1,5 @@
 <script setup>
-import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, shallowRef, markRaw, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { usePage, Link } from '@inertiajs/vue3';
 import { User, UserFilled, Search, Picture, Star, Brush } from '@element-plus/icons-vue';
 import AvatarUploader from '@/Components/AvatarUploader.vue';
@@ -8,18 +8,23 @@ import { useTranslations } from '@/composables/useTranslations';
 import { useModalHistory } from '@/composables/useModalHistory';
 
 let helpModalPromise = null;
-let helpModalLoaded = false;
+const HelpModalComp = shallowRef(null);
 function loadHelpModal() {
     if (!helpModalPromise) {
         helpModalPromise = import('@/Components/Site/HelpModal.vue').then((m) => {
-            helpModalLoaded = true;
-            return m;
+            HelpModalComp.value = markRaw(m.default ?? m);
+            return HelpModalComp.value;
         });
     }
     return helpModalPromise;
 }
 
-const HelpModal = defineAsyncComponent(loadHelpModal);
+function waitTwoFrames() {
+    if (typeof requestAnimationFrame === 'undefined') {
+        return Promise.resolve();
+    }
+    return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}
 
 const props = defineProps({
     modelValue: { type: Boolean, default: false },
@@ -61,26 +66,30 @@ const helpMounted = ref(false);
 const helpLoading = ref(false);
 let helpPendingOpen = false;
 async function openHelp() {
-    helpMounted.value = true;
-    if (helpModalLoaded) {
-        showHelp.value = true;
-        return;
+    const wasMounted = Boolean(helpMounted.value && HelpModalComp.value);
+    helpPendingOpen = true;
+
+    if (!HelpModalComp.value) {
+        const timer = setTimeout(() => {
+            helpLoading.value = true;
+        }, 120);
+        try {
+            await loadHelpModal();
+        } finally {
+            clearTimeout(timer);
+            helpLoading.value = false;
+        }
     }
 
-    helpPendingOpen = true;
-    const timer = setTimeout(() => {
-        helpLoading.value = true;
-    }, 120);
-    try {
-        await loadHelpModal();
+    if (!helpPendingOpen) return;
+
+    helpMounted.value = true;
+    if (!wasMounted) {
         await nextTick();
-        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        if (helpPendingOpen) {
-            showHelp.value = true;
-        }
-    } finally {
-        clearTimeout(timer);
-        helpLoading.value = false;
+        await waitTwoFrames();
+    }
+    if (helpPendingOpen) {
+        showHelp.value = true;
     }
 }
 watch(showHelp, (val) => {
@@ -95,7 +104,11 @@ watch(() => props.modelValue, (val) => {
     }
 });
 
-function onKey(e) { if (e.key === 'Escape') close(); }
+function onKey(e) {
+    if (e.key === 'Escape' && !showHelp.value) {
+        close();
+    }
+}
 onMounted(() => {
     document.addEventListener('keydown', onKey);
     if (props.modelValue) {
@@ -113,11 +126,11 @@ function ageLabel(n) { return `${n} ${transChoice('search.age.years', n)}`; }
 
 <template>
     <Teleport to="body">
-        <Transition name="sidebar-backdrop">
+        <Transition appear name="sidebar-backdrop">
             <div v-if="modelValue" class="usb-backdrop" @click="close" />
         </Transition>
 
-        <Transition name="sidebar-panel">
+        <Transition appear name="sidebar-panel">
             <div v-if="modelValue" class="usb-panel">
 
                 <!-- Hero header -->
@@ -278,7 +291,7 @@ function ageLabel(n) { return `${n} ${transChoice('search.age.years', n)}`; }
         </Transition>
     </Teleport>
 
-    <HelpModal v-if="helpMounted" :show="showHelp" @close="showHelp = false" />
+    <component :is="HelpModalComp" v-if="helpMounted && HelpModalComp" :show="showHelp" @close="showHelp = false" />
 </template>
 
 <style scoped>

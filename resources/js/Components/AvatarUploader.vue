@@ -9,10 +9,15 @@ import { Cropper, CircleStencil } from 'vue-advanced-cropper';
 import 'vue-advanced-cropper/dist/style.css';
 
 const props = defineProps({
-    user:     { type: Object, required: true },
-    size:     { type: Number, default: 88 },
-    editable: { type: Boolean, default: false },
+    user:        { type: Object, required: true },
+    size:        { type: Number, default: 88 },
+    editable:    { type: Boolean, default: false },
+    openOnClick: { type: Boolean, default: true },
+    headless:    { type: Boolean, default: false },
+    inline:      { type: Boolean, default: false },
 });
+
+const emit = defineEmits(['cancel', 'uploaded']);
 
 const { __ } = useTranslations();
 
@@ -33,31 +38,74 @@ const cropUploading  = ref(false);
 const cropWrapHeight = ref(380);
 
 function openUpload() {
-    if (props.editable) avatarModal.value = true;
+    avatarModal.value = true;
 }
 
-function processAvatarFile(file) {
-    if (avatarModalRef.value) {
-        avatarModalRef.value.skipHistoryBack();
+function onWrapClick() {
+    if (props.editable && props.openOnClick) {
+        openUpload();
     }
-    avatarModal.value = false;
+}
+
+defineExpose({ openUpload });
+
+// ── Inline crop state ──────────────────────────────────────
+const inlineCropping = ref(false);
+
+function processAvatarFile(file) {
     cropError.value = '';
     const url = URL.createObjectURL(file);
     cropSrc.value = url;
     const img = new Image();
     img.onload = () => {
         const ratio = img.naturalHeight / img.naturalWidth;
-        cropWrapHeight.value = Math.min(380, Math.max(200, Math.round(420 * ratio)));
+        cropWrapHeight.value = Math.min(340, Math.max(200, Math.round(380 * ratio)));
     };
     img.src = url;
+
+    if (props.inline) {
+        inlineCropping.value = true;
+        return;
+    }
+
+    if (avatarModalRef.value) {
+        avatarModalRef.value.skipHistoryBack();
+    }
+    avatarModal.value = false;
     cropModal.value = true;
 }
 
 function cancelCrop() {
     cropModal.value = false;
+    inlineCropping.value = false;
     cropSrc.value = '';
     cropError.value = '';
     cropWrapHeight.value = 380;
+}
+
+function cancelInline() {
+    cancelCrop();
+    emit('cancel');
+}
+
+function defaultCropSize({ imageSize }) {
+    const side = Math.round(Math.min(imageSize.width, imageSize.height) * 0.9);
+    return {
+        width: side,
+        height: side,
+    };
+}
+
+function defaultCropPosition({ imageSize, coordinates }) {
+    const left = Math.max(0, Math.round((imageSize.width - coordinates.width) / 2));
+    // For tall portraits, start higher so the face is framed by default instead of the torso
+    const isPortrait = imageSize.height > imageSize.width * 1.15;
+    const maxTop = Math.max(0, imageSize.height - coordinates.height);
+    const top = isPortrait
+        ? Math.min(maxTop, Math.round(maxTop * 0.1))
+        : Math.round(maxTop / 2);
+
+    return { left, top };
 }
 
 function applyCrop() {
@@ -71,6 +119,9 @@ function applyCrop() {
         router.post(route('profile.update.avatar'), fd, {
             preserveScroll: true,
             forceFormData: true,
+            onSuccess: () => {
+                emit('uploaded');
+            },
             onFinish: () => {
                 cropUploading.value = false;
                 cancelCrop();
@@ -81,11 +132,61 @@ function applyCrop() {
 </script>
 
 <template>
+    <!-- Inline mode (renders dropzone + cropper right below buttons in a form) -->
+    <div v-if="inline" class="au-inline">
+        <div v-if="!inlineCropping" class="au-upload-form">
+            <ImageDropzone :max-size-mb="10" @change="processAvatarFile" />
+            <div class="au-inline-actions">
+                <button class="au-cancel-btn" type="button" @click="cancelInline">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                    <span>{{ __('common.cancel') }}</span>
+                </button>
+            </div>
+        </div>
+        <div v-else class="au-crop-form">
+            <div v-if="cropError" class="au-crop-error">{{ cropError }}</div>
+            <template v-else>
+                <div class="au-crop-wrap" :style="{ height: cropWrapHeight + 'px' }">
+                    <Cropper
+                        ref="cropperRef"
+                        :src="cropSrc"
+                        :stencil-component="CircleStencil"
+                        :stencil-props="{ movable: true, resizable: true, aspectRatio: 1 }"
+                        :default-size="defaultCropSize"
+                        :default-position="defaultCropPosition"
+                        image-restriction="stencil"
+                        background-class="cropper-bg"
+                        class="au-cropper"
+                    />
+                </div>
+                <div class="au-rotate-row">
+                    <button class="au-rotate-btn" type="button" @click="cropperRef.rotate(-90)" title="Повернуть влево">
+                        <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+                    </button>
+                    <button class="au-rotate-btn" type="button" @click="cropperRef.rotate(90)" title="Повернуть вправо">
+                        <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </template>
+            <div class="au-inline-actions">
+                <button class="au-cancel-btn" type="button" :disabled="cropUploading" @click="cancelInline">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                    <span>{{ __('common.cancel') }}</span>
+                </button>
+                <button class="au-save-btn" type="button" :disabled="!!cropError || cropUploading" @click="applyCrop">
+                    <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
+                    <span>{{ cropUploading ? __('upload.avatar.saving') : __('common.save') }}</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <div
+        v-else-if="!headless"
         class="au-wrap"
         :style="{ width: size + 'px', height: size + 'px' }"
-        :class="{ 'au-wrap--editable': editable, 'is-male': user?.gender === 'male' }"
-        @click="openUpload"
+        :class="{ 'au-wrap--editable': editable && openOnClick, 'is-male': user?.gender === 'male' }"
+        @click="onWrapClick"
     >
         <template v-if="user.avatar_url">
             <div v-if="!avatarLoaded" class="au-shimmer" />
@@ -99,7 +200,7 @@ function applyCrop() {
         </template>
         <span v-else class="au-initials" :style="{ fontSize: size * 0.28 + 'px' }">{{ initials }}</span>
 
-        <div v-if="editable" class="au-overlay">
+        <div v-if="editable && openOnClick" class="au-overlay">
             <el-icon class="au-overlay-icon"><Camera /></el-icon>
         </div>
 
@@ -114,7 +215,7 @@ function applyCrop() {
     </div>
 
     <!-- Upload modal -->
-    <SiteModal ref="avatarModalRef" :show="avatarModal" variant="pink" :compact="true" @close="avatarModal = false">
+    <SiteModal v-if="!inline" ref="avatarModalRef" :show="avatarModal" variant="pink" :compact="true" @close="avatarModal = false">
         <div class="au-upload-form">
             <h3 class="au-title">{{ __('upload.avatar.title') }}</h3>
             <ImageDropzone :max-size-mb="10" @change="processAvatarFile" />
@@ -122,7 +223,7 @@ function applyCrop() {
     </SiteModal>
 
     <!-- Crop modal -->
-    <SiteModal :show="cropModal" variant="pink" :compact="true" @close="cancelCrop">
+    <SiteModal v-if="!inline" :show="cropModal" variant="pink" :compact="true" @close="cancelCrop">
         <div class="au-crop-form">
             <h3 class="au-title">{{ __('upload.avatar.crop') }}</h3>
             <div v-if="cropError" class="au-crop-error">{{ cropError }}</div>
@@ -132,8 +233,10 @@ function applyCrop() {
                         ref="cropperRef"
                         :src="cropSrc"
                         :stencil-component="CircleStencil"
-                        :stencil-props="{ movable: true, resizable: true }"
-                        :default-size="{ width: 300, height: 300 }"
+                        :stencil-props="{ movable: true, resizable: true, aspectRatio: 1 }"
+                        :default-size="defaultCropSize"
+                        :default-position="defaultCropPosition"
+                        image-restriction="stencil"
                         background-class="cropper-bg"
                         class="au-cropper"
                     />
@@ -263,11 +366,33 @@ function applyCrop() {
 .au-crop-wrap {
     width: 100%;
     position: relative;
+    border-radius: var(--profile-border-radius, 8px);
+    overflow: hidden;
+    background: rgba(8, 6, 14, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .au-cropper {
     width: 100%;
     height: 100%;
+}
+
+.au-crop-wrap :deep(.cropper-bg),
+.au-crop-wrap :deep(.vue-advanced-cropper__background),
+.au-crop-wrap :deep(.vue-advanced-cropper__image-wrapper) {
+    background: rgba(8, 6, 14, 0.9);
+}
+
+.au-crop-wrap :deep(.vue-circle-stencil__preview) {
+    border: 1.5px solid color-mix(in srgb, var(--color-base-1), transparent 20%);
+}
+
+.au-crop-wrap :deep(.vue-simple-handler) {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    background: var(--color-base-1);
+    border: 1px solid rgba(10, 7, 20, 0.85);
 }
 
 .au-rotate-row {
@@ -331,4 +456,45 @@ function applyCrop() {
 }
 
 .au-upload-form :deep(.dz-zone) { min-height: 140px; }
+
+.au-inline {
+    margin-top: 0.65rem;
+    padding: 0.85rem;
+    border-radius: var(--profile-border-radius, 8px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.03);
+}
+.au-inline-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+}
+.au-cancel-btn,
+.au-inline .au-save-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-width: 118px;
+    height: 34px;
+    padding: 0 0.9rem;
+    border-radius: var(--profile-border-radius, 8px);
+    font-size: 0.82rem;
+    font-weight: 500;
+    font-family: inherit;
+    line-height: 1;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    box-sizing: border-box;
+}
+.au-cancel-btn {
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: transparent;
+    color: rgba(255, 255, 255, 0.72);
+}
+.au-cancel-btn:hover:not(:disabled) {
+    border-color: rgba(255, 255, 255, 0.32);
+    color: #fff;
+}
 </style>

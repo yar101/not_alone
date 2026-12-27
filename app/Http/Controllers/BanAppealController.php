@@ -69,6 +69,11 @@ class BanAppealController extends Controller
         ]);
 
         return redirect()->route('appeals.create', ['token' => $data['token']])
-            ->with('success', 'Апелляция принята к рассмотрению (до 10 рабочих дней).');
+            ->with('success', 'Апелляция принята к рассмотрению (до 10 рабочих дней).')
+            ->with('moderation_submitted', [
+                'title' => 'Апелляция отправлена на модерацию',
+                'message' => 'Мы рассмотрим обращение в течение 10 рабочих дней и свяжемся с вами по указанным контактам.',
+                'show_chat_note' => false,
+            ]);
     }
 }

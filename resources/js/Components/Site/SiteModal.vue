@@ -43,6 +43,10 @@ const props = defineProps({
         type: Boolean,
         default: false,
     },
+    zIndex: {
+        type: Number,
+        default: 2000,
+    },
 });
 
 const emit = defineEmits(["close"]);
@@ -57,6 +61,14 @@ const isOpen = computed({
 });
 
 const modalHistory = props.noHistory ? null : useModalHistory(isOpen, "sm");
+let closeTimer = null;
+
+function clearCloseTimer() {
+    if (closeTimer !== null) {
+        clearTimeout(closeTimer);
+        closeTimer = null;
+    }
+}
 
 defineExpose({
     skipHistoryBack: () => modalHistory?.skipHistoryBack?.(),
@@ -68,16 +80,21 @@ watch(
         if (typeof document === "undefined") {
             return;
         }
+        clearCloseTimer();
         if (props.show) {
             document.body.style.overflow = "hidden";
             showSlot.value = true;
             await nextTick();
             localShow.value = true;
-        } else {
+        } else if (showSlot.value || localShow.value) {
             localShow.value = false;
-            document.body.style.overflow = "";
-            setTimeout(() => {
+            closeTimer = setTimeout(async () => {
+                closeTimer = null;
                 showSlot.value = false;
+                await nextTick();
+                if (typeof document !== "undefined" && document.querySelectorAll(".site-modal-root").length === 0) {
+                    document.body.style.overflow = "";
+                }
             }, 180);
         }
     },
@@ -104,14 +121,17 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+    clearCloseTimer();
     document.removeEventListener("keydown", closeOnEscape);
-    document.body.style.overflow = "";
+    if (typeof document !== "undefined" && document.querySelectorAll(".site-modal-root").length === 0) {
+        document.body.style.overflow = "";
+    }
 });
 </script>
 
 <template>
     <Teleport to="body">
-        <div v-if="showSlot" class="site-modal-root">
+        <div v-if="showSlot" class="site-modal-root" :style="{ zIndex }">
             <!-- Backdrop -->
             <Transition
                 enter-active-class="backdrop-enter-active"

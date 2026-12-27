@@ -189,10 +189,10 @@ async function purchaseContent() {
 
 <template>
     <Teleport to="body">
-        <Transition name="rc-fade">
+        <Transition appear name="rc-fade">
             <div v-if="isOpen" class="rc-backdrop" @click="close" />
         </Transition>
-        <Transition name="rc-slide">
+        <Transition appear name="rc-slide">
             <div v-if="isOpen" class="rc-panel">
 
                 <!-- ═══ Шапка ═══ -->

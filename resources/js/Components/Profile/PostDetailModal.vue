@@ -13,6 +13,8 @@ import SiteModal from "@/Components/Site/SiteModal.vue";
 import GuestBanner from "@/Components/Profile/GuestBanner.vue";
 import AuthModal from "@/Components/Site/AuthModal.vue";
 import AppAvatar from "@/Components/Common/AppAvatar.vue";
+import ProfileLoader from "@/Components/Profile/ProfileLoader.vue";
+import { useDelayedSkeleton } from "@/composables/useDelayedSkeleton";
 
 const props = defineProps({
     post: { default: null },
@@ -28,6 +30,7 @@ const loadingCmt = ref(false);
 const commentsPage = ref(1);
 const commentsHasMore = ref(false);
 const commentsTotal = ref(0);
+const showCommentsSkeleton = useDelayedSkeleton(() => loadingCmt.value && comments.value.length === 0);
 
 // ── Replies lazy-load ──────────────────────────────────────
 const expandedReplies = reactive(new Set());
@@ -35,6 +38,7 @@ const commentReplies = reactive({});
 const commentRepliesPage = reactive({});
 const commentRepliesMore = reactive({});
 const commentRepliesLoading = reactive(new Set());
+const showRepliesSkeleton = useDelayedSkeleton(() => commentRepliesLoading.size > 0);
 
 function replyWord(n) {
     const mod10 = n % 10;
@@ -402,32 +406,35 @@ async function deleteComment(commentId, parentId) {
                     </div>
 
                     <div class="detail__cmts-list">
-                        <div
-                            v-if="loadingCmt && comments.length === 0"
-                            class="detail__cmts-skel-list"
-                        >
+                        <template v-if="loadingCmt && comments.length === 0">
                             <div
-                                v-for="i in 4"
-                                :key="i"
-                                class="detail__cmts-skel"
-                                :style="{
-                                    animationDelay: (i - 1) * 0.07 + 's',
-                                }"
+                                v-if="showCommentsSkeleton"
+                                class="detail__cmts-skel-list"
                             >
-                                <div class="detail__cmts-skel__avatar" />
-                                <div class="detail__cmts-skel__lines">
-                                    <div
-                                        class="detail__cmts-skel__line detail__cmts-skel__line--name"
-                                    />
-                                    <div
-                                        class="detail__cmts-skel__line detail__cmts-skel__line--body"
-                                    />
-                                    <div
-                                        class="detail__cmts-skel__line detail__cmts-skel__line--body2"
-                                    />
+                                <div
+                                    v-for="i in 4"
+                                    :key="i"
+                                    class="detail__cmts-skel"
+                                    :style="{
+                                        animationDelay: (i - 1) * 0.07 + 's',
+                                    }"
+                                >
+                                    <div class="detail__cmts-skel__avatar" />
+                                    <div class="detail__cmts-skel__lines">
+                                        <div
+                                            class="detail__cmts-skel__line detail__cmts-skel__line--name"
+                                        />
+                                        <div
+                                            class="detail__cmts-skel__line detail__cmts-skel__line--body"
+                                        />
+                                        <div
+                                            class="detail__cmts-skel__line detail__cmts-skel__line--body2"
+                                        />
+                                    </div>
                                 </div>
                             </div>
-                        </div>
+                            <ProfileLoader v-else compact min-height="120px" />
+                        </template>
                         <div
                             v-else-if="comments.length === 0"
                             class="detail__cmts-state detail__cmts-state--empty"
@@ -787,7 +794,7 @@ async function deleteComment(commentId, parentId) {
                                         "
                                         class="detail__replies"
                                     >
-                                        <!-- Skeleton while first page loading -->
+                                        <!-- Simple loader first, skeleton after 4s -->
                                         <template
                                             v-if="
                                                 commentRepliesLoading.has(
@@ -796,25 +803,28 @@ async function deleteComment(commentId, parentId) {
                                                 !commentReplies[cmt.id]?.length
                                             "
                                         >
-                                            <div
-                                                v-for="i in 3"
-                                                :key="i"
-                                                class="detail__reply-skel"
-                                            >
+                                            <template v-if="showRepliesSkeleton">
                                                 <div
-                                                    class="detail__reply-skel__avatar"
-                                                />
-                                                <div
-                                                    class="detail__reply-skel__lines"
+                                                    v-for="i in 3"
+                                                    :key="i"
+                                                    class="detail__reply-skel"
                                                 >
                                                     <div
-                                                        class="detail__reply-skel__line detail__reply-skel__line--name"
+                                                        class="detail__reply-skel__avatar"
                                                     />
                                                     <div
-                                                        class="detail__reply-skel__line detail__reply-skel__line--body"
-                                                    />
+                                                        class="detail__reply-skel__lines"
+                                                    >
+                                                        <div
+                                                            class="detail__reply-skel__line detail__reply-skel__line--name"
+                                                        />
+                                                        <div
+                                                            class="detail__reply-skel__line detail__reply-skel__line--body"
+                                                        />
+                                                    </div>
                                                 </div>
-                                            </div>
+                                            </template>
+                                            <ProfileLoader v-else compact min-height="64px" />
                                         </template>
 
                                         <!-- Loaded replies -->

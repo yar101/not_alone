@@ -56,7 +56,9 @@ import ProfileServices from "@/Components/Profile/ProfileServices.vue";
 import ProfileVoice from "@/Components/Profile/ProfileVoice.vue";
 import ProfileContent from "@/Components/Profile/ProfileContent.vue";
 import ProfileDonations from "@/Components/Profile/ProfileDonations.vue";
+import ProfileLoader from "@/Components/Profile/ProfileLoader.vue";
 import DonationModal from "@/Components/Profile/DonationModal.vue";
+import { useDelayedSkeleton } from "@/composables/useDelayedSkeleton";
 
 const props = defineProps({
     profileUser: { type: Object, required: true },
@@ -81,6 +83,7 @@ const props = defineProps({
     pdSpreadNotice: { type: Object, default: null },
     avatarHistory: { type: Array, default: () => [] },
     profileModeration: { type: Object, default: null },
+    lastAvatarRejection: { type: Object, default: null },
     contentPacks: { default: null },
     contentPackPriceLimits: { default: null },
     purchasedPackIds: { default: () => [] },
@@ -135,6 +138,8 @@ function performFollowRequest() {
 const { __ } = useTranslations();
 
 // ── Email verification banner ─────────────────────────────────
+const showAboutSkeleton = useDelayedSkeleton(() => !Array.isArray(props.traits));
+
 const page = usePage();
 const showVerificationBanner = computed(
     () => props.isOwner && !page.props.auth?.user?.email_verified_at,
@@ -524,6 +529,7 @@ onMounted(async () => {
                         :can-report="!isOwner && !!page.props.auth?.user"
                         :avatar-history="avatarHistory"
                         :profile-moderation="profileModeration"
+                        :last-avatar-rejection="lastAvatarRejection"
                         @report="openReportModal"
                     />
                     <ProfileChecklist
@@ -826,7 +832,7 @@ onMounted(async () => {
                                         />
                                     </div>
                                 </div>
-                                <div v-else class="about-skeleton fused-panel">
+                                <div v-else-if="showAboutSkeleton" class="about-skeleton fused-panel">
                                     <div class="skeleton-row" />
                                     <div
                                         class="skeleton-row skeleton-row--mid"
@@ -834,6 +840,9 @@ onMounted(async () => {
                                     <div
                                         class="skeleton-row skeleton-row--short"
                                     />
+                                </div>
+                                <div v-else class="fused-panel">
+                                    <ProfileLoader />
                                 </div>
                                 </div>
                             </div>

@@ -844,5 +844,21 @@
     "help.loading": "Loading...",
     "help.select_article": "Select a section on the left",
     "notification.type.review_dispute_rejected": "Review dispute rejected",
-    "profile.services.status.approved": "Approved"
+    "profile.services.status.approved": "Approved",
+    "moderation.modal.title": "Sent for moderation",
+    "moderation.modal.body": "Your information has been sent for moderation. It will appear on your profile after admin review.",
+    "moderation.modal.chat_note": "Administration may contact you in the app chat for clarification.",
+    "moderation.modal.pack_title": "Content pack sent for moderation",
+    "moderation.modal.pack_changes_title": "Content pack changes sent for moderation",
+    "profile.header.avatar_gallery.open_all": "View all",
+    "profile.header.avatar_gallery.make_active": "Set as active",
+    "profile.header.avatar_gallery.upload_new": "Upload new",
+    "profile.header.avatar_gallery.status_active": "Active",
+    "profile.header.avatar_gallery.status_pending": "Pending review",
+    "profile.header.avatar_gallery.status_remarks": "Has remarks",
+    "profile.header.avatar_gallery.remarks_title": "Moderator remarks",
+    "profile.header.avatar_gallery.delete_and_upload": "Delete & upload new",
+    "profile.header.avatar_gallery.delete_confirm_title": "Delete avatar?",
+    "profile.header.avatar_gallery.delete_confirm_body": "Are you sure you want to delete this avatar? This action cannot be undone.",
+    "profile.header.avatar_gallery.delete_replace_confirm_body": "The avatar with remarks will be deleted and the upload form will open."
 }

@@ -212,7 +212,10 @@ class ServiceController extends Controller
             'status' => 'pending',
         ]);
 
-        return back()->with('service_pending', true);
+        return back()->with('moderation_submitted', [
+            'title' => 'Услуга отправлена на модерацию',
+            'message' => 'Она появится в вашем профиле после проверки администратором.',
+        ]);
     }
 
     public function update(Request $request, Service $service): RedirectResponse
@@ -273,7 +276,12 @@ class ServiceController extends Controller
                 $service->update(['is_active' => $data['is_active']]);
             }
 
-            return back()->with('success', 'Изменения отправлены на модерацию.');
+            return back()
+                ->with('success', 'Изменения отправлены на модерацию.')
+                ->with('moderation_submitted', [
+                    'title' => 'Изменения услуги отправлены на модерацию',
+                    'message' => 'До одобрения администратором в профиле отображается текущая версия услуги.',
+                ]);
         }
 
         if (array_key_exists('name_ru', $data) || array_key_exists('name_en', $data)) {
@@ -302,12 +310,23 @@ class ServiceController extends Controller
             $service->fill($rest);
         }
 
+        $wasResubmitted = false;
         if ($service->status === 'has_remarks') {
             $service->status = 'pending';
             $service->resubmitted_at = now();
+            $wasResubmitted = true;
         }
 
         $service->save();
+
+        if ($wasResubmitted) {
+            return back()
+                ->with('success', 'Услуга отправлена на повторную модерацию.')
+                ->with('moderation_submitted', [
+                    'title' => 'Услуга отправлена на повторную модерацию',
+                    'message' => 'Мы проверим исправления и уведомим вас о результате.',
+                ]);
+        }
 
         return back()->with('success', 'Услуга обновлена.');
     }
@@ -335,7 +354,12 @@ class ServiceController extends Controller
 
         $this->upsertChangeRequest($service, $data);
 
-        return back()->with('success', 'Изменения обновлены и отправлены на повторную модерацию.');
+        return back()
+            ->with('success', 'Изменения обновлены и отправлены на повторную модерацию.')
+            ->with('moderation_submitted', [
+                'title' => 'Изменения услуги отправлены на повторную модерацию',
+                'message' => 'Мы проверим исправления и уведомим вас о результате.',
+            ]);
     }
 
     private function upsertChangeRequest(Service $service, array $data): void

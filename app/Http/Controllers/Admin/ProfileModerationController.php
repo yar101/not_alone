@@ -132,7 +132,11 @@ class ProfileModerationController extends Controller
     public function decide(Request $request, ProfileChangeRequest $changeRequest, ProfileModerationService $service): RedirectResponse
     {
         $data = $request->validate([
-            'decision' => ['required', 'in:approved,has_remarks,rejected'],
+            'decision' => ['required_without:field_decisions', 'nullable', 'in:approved,has_remarks,rejected'],
+            'field_decisions' => ['nullable', 'array'],
+            'field_decisions.about' => ['nullable', 'in:approved,has_remarks,rejected'],
+            'field_decisions.voice' => ['nullable', 'in:approved,rejected'],
+            'field_decisions.avatar' => ['nullable', 'in:approved,rejected'],
             'flagged_fields' => ['nullable', 'array'],
             'flagged_fields.*' => ['string', 'in:about,voice,avatar'],
             'field_comments' => ['nullable', 'array'],
@@ -143,10 +147,11 @@ class ProfileModerationController extends Controller
         $ok = $service->decide(
             $changeRequest,
             (int) auth('admin')->id(),
-            $data['decision'],
+            $data['decision'] ?? null,
             $data['flagged_fields'] ?? [],
             $data['field_comments'] ?? [],
-            $data['admin_comment'] ?? null
+            $data['admin_comment'] ?? null,
+            $data['field_decisions'] ?? null
         );
 
         if (! $ok) {

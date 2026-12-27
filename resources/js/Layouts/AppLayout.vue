@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, provide, watch, nextTick, onMounted, onUnmounted, defineAsyncComponent } from "vue";
+import { ref, shallowRef, markRaw, computed, provide, watch, nextTick, onMounted, onUnmounted } from "vue";
 import { Link, usePage, router } from "@inertiajs/vue3";
 import { ElNotification } from "element-plus";
 import NotificationBell from "@/Components/NotificationBell.vue";
@@ -10,24 +10,27 @@ import PwaUpdateModal from "@/Components/PwaUpdateModal.vue";
 import StrikeAlertModal from "@/Components/Site/StrikeAlertModal.vue";
 import IdolNpdUnavailableModal from "@/Components/Common/IdolNpdUnavailableModal.vue";
 import IdolWelcomeModal from "@/Components/Idol/IdolWelcomeModal.vue";
+import ModerationModal from "@/Components/Site/ModerationModal.vue";
 import ImpersonateBanner from "@/Components/ImpersonateBanner.vue";
 import SiteFooter from "@/Components/Site/SiteFooter.vue";
 import CookieBanner from "@/Components/Site/CookieBanner.vue";
 import { useTranslations } from "@/composables/useTranslations";
+import { useModerationModal } from "@/composables/useModerationModal";
 
 // ── Cached lazy loaders (prefetched on hover/focus) ───────
 let chatPanelPromise = null;
-let chatPanelLoaded = false;
 let cartDropdownPromise = null;
-let cartDropdownLoaded = false;
 let userSidebarPromise = null;
-let userSidebarLoaded = false;
+
+const ChatPanelComp = shallowRef(null);
+const CartDropdownComp = shallowRef(null);
+const UserSidebarComp = shallowRef(null);
 
 function loadChatPanel() {
     if (!chatPanelPromise) {
         chatPanelPromise = import("@/Components/Chat/ChatPanel.vue").then((m) => {
-            chatPanelLoaded = true;
-            return m;
+            ChatPanelComp.value = markRaw(m.default ?? m);
+            return ChatPanelComp.value;
         });
     }
     return chatPanelPromise;
@@ -36,8 +39,8 @@ function loadChatPanel() {
 function loadCartDropdown() {
     if (!cartDropdownPromise) {
         cartDropdownPromise = import("@/Components/Cart/CartDropdown.vue").then((m) => {
-            cartDropdownLoaded = true;
-            return m;
+            CartDropdownComp.value = markRaw(m.default ?? m);
+            return CartDropdownComp.value;
         });
     }
     return cartDropdownPromise;
@@ -46,20 +49,39 @@ function loadCartDropdown() {
 function loadUserSidebar() {
     if (!userSidebarPromise) {
         userSidebarPromise = import("@/Components/UserSidebar.vue").then((m) => {
-            userSidebarLoaded = true;
-            return m;
+            UserSidebarComp.value = markRaw(m.default ?? m);
+            return UserSidebarComp.value;
         });
     }
     return userSidebarPromise;
 }
 
-const ChatPanel = defineAsyncComponent(loadChatPanel);
-const CartDropdown = defineAsyncComponent(loadCartDropdown);
-const UserSidebar = defineAsyncComponent(loadUserSidebar);
+function waitTwoFrames() {
+    if (typeof requestAnimationFrame === "undefined") {
+        return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+    });
+}
 
 const { __ } = useTranslations();
+const {
+    state: moderationModalState,
+    openModerationModalFromFlash,
+    closeModerationModal,
+} = useModerationModal();
 
 const page = usePage();
+watch(
+    () => [page.props.flash?.moderation_submitted, page.props.flash?.token],
+    ([payload, token]) => {
+        if (payload) {
+            nextTick(() => openModerationModalFromFlash(payload, token));
+        }
+    },
+    { immediate: true },
+);
 const user = computed(() => page.props.auth.user);
 const initials = computed(
     () => user.value?.name?.charAt(0).toUpperCase() ?? "?",
@@ -92,28 +114,36 @@ const sidebarLoading = ref(false);
 const pwaUpdateAvailable = ref(false);
 const isScrolled = ref(false);
 
-async function openAsyncPanel({ isLoaded, load, mountedRef, openRef, loadingRef, shouldOpen }) {
-    mountedRef.value = true;
-    if (isLoaded()) {
-        if (shouldOpen()) openRef.value = true;
+async function openAsyncPanel({ compRef, load, mountedRef, openRef, loadingRef, shouldOpen }) {
+    const wasMounted = Boolean(mountedRef.value && compRef.value);
+
+    if (!compRef.value) {
+        const timer = setTimeout(() => {
+            loadingRef.value = true;
+        }, 120);
+
+        try {
+            await load();
+        } finally {
+            clearTimeout(timer);
+            loadingRef.value = false;
+        }
+    }
+
+    if (!shouldOpen()) {
         return;
     }
 
-    const timer = setTimeout(() => {
-        loadingRef.value = true;
-    }, 120);
+    mountedRef.value = true;
 
-    try {
-        await load();
+    if (!wasMounted) {
+        // Always mount closed first and wait 2 paint frames so <Transition> animates on first open
         await nextTick();
-        // Let the async component mount with modelValue=false so <Transition> animates on first open
-        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        if (shouldOpen()) {
-            openRef.value = true;
-        }
-    } finally {
-        clearTimeout(timer);
-        loadingRef.value = false;
+        await waitTwoFrames();
+    }
+
+    if (shouldOpen()) {
+        openRef.value = true;
     }
 }
 
@@ -131,7 +161,7 @@ function handleToggleChatEvent(e) {
     if (e.detail) {
         chatPendingOpen = true;
         openAsyncPanel({
-            isLoaded: () => chatPanelLoaded,
+            compRef: ChatPanelComp,
             load: loadChatPanel,
             mountedRef: chatMounted,
             openRef: chatOpen,
@@ -147,7 +177,7 @@ function handleToggleSidebarEvent(e) {
     if (e.detail) {
         sidebarPendingOpen = true;
         openAsyncPanel({
-            isLoaded: () => userSidebarLoaded,
+            compRef: UserSidebarComp,
             load: loadUserSidebar,
             mountedRef: sidebarMounted,
             openRef: sidebarOpen,
@@ -170,7 +200,7 @@ function onCartClick() {
     if (chatOpen.value) chatPanel.value?.silentClose?.();
     cartPendingOpen = true;
     openAsyncPanel({
-        isLoaded: () => cartDropdownLoaded,
+        compRef: CartDropdownComp,
         load: loadCartDropdown,
         mountedRef: cartMounted,
         openRef: cartOpen,
@@ -189,7 +219,7 @@ function onChatClick() {
     if (cartOpen.value) cartDropdown.value?.silentClose?.();
     chatPendingOpen = true;
     openAsyncPanel({
-        isLoaded: () => chatPanelLoaded,
+        compRef: ChatPanelComp,
         load: loadChatPanel,
         mountedRef: chatMounted,
         openRef: chatOpen,
@@ -206,7 +236,7 @@ function onSidebarOpen() {
     }
     sidebarPendingOpen = true;
     openAsyncPanel({
-        isLoaded: () => userSidebarLoaded,
+        compRef: UserSidebarComp,
         load: loadUserSidebar,
         mountedRef: sidebarMounted,
         openRef: sidebarOpen,
@@ -309,25 +339,29 @@ function addToContentCart(pack) {
 }
 
 async function invokeChatMethod(method, ...args) {
-    chatMounted.value = true;
-    const wasLoaded = chatPanelLoaded;
-    if (!wasLoaded) {
+    const wasMounted = Boolean(chatMounted.value && ChatPanelComp.value);
+
+    if (!ChatPanelComp.value) {
         const timer = setTimeout(() => {
             chatLoading.value = true;
         }, 120);
         try {
             await loadChatPanel();
-            await nextTick();
-            await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         } finally {
             clearTimeout(timer);
             chatLoading.value = false;
         }
+    }
+
+    chatMounted.value = true;
+    if (!wasMounted) {
+        await nextTick();
+        await waitTwoFrames();
     } else {
         await nextTick();
     }
 
-    // Wait briefly until async component mounts and exposes methods
+    // Wait briefly until component mounts and exposes methods
     for (let i = 0; i < 40; i++) {
         if (typeof chatPanel.value?.[method] === "function") {
             return chatPanel.value[method](...args);
@@ -420,7 +454,7 @@ provide("openCart", (tab = "services") => {
     if (chatOpen.value) chatPanel.value?.silentClose?.();
     cartPendingOpen = true;
     openAsyncPanel({
-        isLoaded: () => cartDropdownLoaded,
+        compRef: CartDropdownComp,
         load: loadCartDropdown,
         mountedRef: cartMounted,
         openRef: cartOpen,
@@ -532,6 +566,16 @@ onUnmounted(() => {
     <StrikeAlertModal />
     <IdolNpdUnavailableModal />
     <IdolWelcomeModal />
+    <ModerationModal
+        :show="moderationModalState.show"
+        :title="moderationModalState.title"
+        :message="moderationModalState.message"
+        :chat-note="moderationModalState.chatNote"
+        :show-chat-note="moderationModalState.showChatNote"
+        :confirm-text="moderationModalState.confirmText"
+        :tone="moderationModalState.tone"
+        @close="closeModerationModal"
+    />
     <div class="app-wrap">
         <header class="app-header" :class="{ 'app-header--scrolled': isScrolled }">
             <Link href="/" class="app-logo">
@@ -630,8 +674,9 @@ onUnmounted(() => {
         <SiteFooter />
         <CookieBanner />
 
-        <CartDropdown
-            v-if="user && cartMounted"
+        <component
+            :is="CartDropdownComp"
+            v-if="user && cartMounted && CartDropdownComp"
             ref="cartDropdown"
             v-model="cartOpen"
             :cart="cart"
@@ -654,9 +699,15 @@ onUnmounted(() => {
                 }
             "
         />
-        <ChatPanel v-if="user && chatMounted" ref="chatPanel" v-model="chatOpen" />
-        <UserSidebar
-            v-if="user && sidebarMounted"
+        <component
+            :is="ChatPanelComp"
+            v-if="user && chatMounted && ChatPanelComp"
+            ref="chatPanel"
+            v-model="chatOpen"
+        />
+        <component
+            :is="UserSidebarComp"
+            v-if="user && sidebarMounted && UserSidebarComp"
             v-model="sidebarOpen"
             :user="user"
             :is-idol="isIdol"

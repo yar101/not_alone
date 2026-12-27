@@ -4,6 +4,8 @@ import axios from 'axios';
 import UserAvatar from '@/Components/UserAvatar.vue';
 import SiteModal from '@/Components/Site/SiteModal.vue';
 import SortDropdown from '@/Components/SortDropdown.vue';
+import ProfileLoader from '@/Components/Profile/ProfileLoader.vue';
+import { useDelayedSkeleton } from '@/composables/useDelayedSkeleton';
 import { useTranslations } from '@/composables/useTranslations';
 
 const { __, transChoice } = useTranslations();
@@ -19,6 +21,8 @@ const total         = ref(0);
 const epithetCounts = ref([]);
 const loading       = ref(true);
 const loadingList   = ref(false);
+const showInitialSkeleton = useDelayedSkeleton(loading);
+const showListSkeleton    = useDelayedSkeleton(loadingList);
 const loadingMore   = ref(false);
 const hasMore       = ref(false);
 const page          = ref(1);
@@ -162,35 +166,38 @@ function formatDate(iso) {
 <template>
     <div class="pr-wrap anim-block">
 
-        <!-- Initial skeleton -->
+        <!-- Initial loading: simple loader first, skeleton after 4s -->
         <template v-if="loading">
-            <div class="pr-skel-summary">
-                <div class="pr-skel-line" style="width:140px;height:22px"></div>
-                <div style="display:flex;gap:0.4rem;flex-wrap:wrap">
-                    <div v-for="w in [88,110,76,96,82,104]" :key="w" class="pr-skel-line" :style="`width:${w}px;height:28px;border-radius:4px`"></div>
+            <template v-if="showInitialSkeleton">
+                <div class="pr-skel-summary">
+                    <div class="pr-skel-line" style="width:140px;height:22px"></div>
+                    <div style="display:flex;gap:0.4rem;flex-wrap:wrap">
+                        <div v-for="w in [88,110,76,96,82,104]" :key="w" class="pr-skel-line" :style="`width:${w}px;height:28px;border-radius:4px`"></div>
+                    </div>
                 </div>
-            </div>
-            <div style="display:flex;gap:1rem">
-                <div class="pr-skel-line" style="width:110px;height:32px;border-radius:4px"></div>
-                <div class="pr-skel-line" style="width:110px;height:32px;border-radius:4px"></div>
-            </div>
-            <div class="pr-list">
-                <div v-for="i in 3" :key="i" class="pr-skel-card">
-                    <div class="pr-skel-card__head">
-                        <div class="pr-skel-avatar"></div>
-                        <div class="pr-skel-line" style="width:38%;height:14px"></div>
-                        <div style="display:flex;gap:3px;margin-left:auto">
-                            <div v-for="j in 5" :key="j" class="pr-skel-line" style="width:16px;height:16px;border-radius:50%"></div>
+                <div style="display:flex;gap:1rem">
+                    <div class="pr-skel-line" style="width:110px;height:32px;border-radius:4px"></div>
+                    <div class="pr-skel-line" style="width:110px;height:32px;border-radius:4px"></div>
+                </div>
+                <div class="pr-list">
+                    <div v-for="i in 3" :key="i" class="pr-skel-card">
+                        <div class="pr-skel-card__head">
+                            <div class="pr-skel-avatar"></div>
+                            <div class="pr-skel-line" style="width:38%;height:14px"></div>
+                            <div style="display:flex;gap:3px;margin-left:auto">
+                                <div v-for="j in 5" :key="j" class="pr-skel-line" style="width:16px;height:16px;border-radius:50%"></div>
+                            </div>
                         </div>
+                        <div style="display:flex;gap:0.4rem">
+                            <div class="pr-skel-line" style="width:90px;height:26px;border-radius:4px"></div>
+                            <div class="pr-skel-line" style="width:70px;height:26px;border-radius:4px"></div>
+                        </div>
+                        <div class="pr-skel-line" style="width:100%;height:14px"></div>
+                        <div class="pr-skel-line" style="width:72%;height:14px"></div>
                     </div>
-                    <div style="display:flex;gap:0.4rem">
-                        <div class="pr-skel-line" style="width:90px;height:26px;border-radius:4px"></div>
-                        <div class="pr-skel-line" style="width:70px;height:26px;border-radius:4px"></div>
-                    </div>
-                    <div class="pr-skel-line" style="width:100%;height:14px"></div>
-                    <div class="pr-skel-line" style="width:72%;height:14px"></div>
                 </div>
-            </div>
+            </template>
+            <ProfileLoader v-else min-height="200px" />
         </template>
 
         <!-- Empty -->
@@ -226,23 +233,26 @@ function formatDate(iso) {
 
             <!-- List -->
             <div class="pr-list">
-                <!-- Sort skeleton -->
+                <!-- Sort loading: simple loader first, skeleton after 4s -->
                 <template v-if="loadingList">
-                    <div v-for="i in 4" :key="i" class="pr-skel-card">
-                        <div class="pr-skel-card__head">
-                            <div class="pr-skel-avatar"></div>
-                            <div class="pr-skel-line" style="width:38%;height:14px"></div>
-                            <div style="display:flex;gap:3px;margin-left:auto">
-                                <div v-for="j in 5" :key="j" class="pr-skel-line" style="width:16px;height:16px;border-radius:50%"></div>
+                    <template v-if="showListSkeleton">
+                        <div v-for="i in 4" :key="i" class="pr-skel-card">
+                            <div class="pr-skel-card__head">
+                                <div class="pr-skel-avatar"></div>
+                                <div class="pr-skel-line" style="width:38%;height:14px"></div>
+                                <div style="display:flex;gap:3px;margin-left:auto">
+                                    <div v-for="j in 5" :key="j" class="pr-skel-line" style="width:16px;height:16px;border-radius:50%"></div>
+                                </div>
                             </div>
+                            <div style="display:flex;gap:0.4rem">
+                                <div class="pr-skel-line" style="width:90px;height:26px;border-radius:4px"></div>
+                                <div class="pr-skel-line" style="width:70px;height:26px;border-radius:4px"></div>
+                            </div>
+                            <div class="pr-skel-line" style="width:100%;height:14px"></div>
+                            <div class="pr-skel-line" style="width:65%;height:14px"></div>
                         </div>
-                        <div style="display:flex;gap:0.4rem">
-                            <div class="pr-skel-line" style="width:90px;height:26px;border-radius:4px"></div>
-                            <div class="pr-skel-line" style="width:70px;height:26px;border-radius:4px"></div>
-                        </div>
-                        <div class="pr-skel-line" style="width:100%;height:14px"></div>
-                        <div class="pr-skel-line" style="width:65%;height:14px"></div>
-                    </div>
+                    </template>
+                    <ProfileLoader v-else compact min-height="120px" />
                 </template>
 
                 <div
