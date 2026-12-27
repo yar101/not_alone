@@ -30,6 +30,40 @@
                 background-color: #05040a;
             }
         </style>
+        @if(app()->isLocal() && file_exists(public_path('hot')))
+        <style>
+            html.vite-dev-pending #app {
+                opacity: 0;
+            }
+            #app {
+                transition: opacity 0.14s ease;
+            }
+            html.vite-dev-pending body::after {
+                content: '';
+                position: fixed;
+                top: 50%;
+                left: 50%;
+                width: 28px;
+                height: 28px;
+                margin: -14px 0 0 -14px;
+                border-radius: 50%;
+                border: 2px solid rgba(255, 178, 239, 0.18);
+                border-top-color: #ffb2ef;
+                animation: na-dev-spin 0.7s linear infinite;
+                z-index: 99999;
+                pointer-events: none;
+            }
+            @keyframes na-dev-spin {
+                to { transform: rotate(360deg); }
+            }
+        </style>
+        <script>
+            document.documentElement.classList.add('vite-dev-pending');
+            setTimeout(function() {
+                document.documentElement.classList.remove('vite-dev-pending');
+            }, 12000);
+        </script>
+        @endif
 
         <!-- Scripts -->
         @routes

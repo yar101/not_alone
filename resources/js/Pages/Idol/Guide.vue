@@ -14,17 +14,8 @@ const props = defineProps({
 });
 
 const search = ref('');
-const activeTab = ref(props.isIdol && props.initialTab === 'idol' ? 'idol' : 'all');
 const activeSectionSlug = ref(props.sections[0]?.slug ?? '');
 const mobileTocOpen = ref(false);
-
-const roundedRating = computed(() => Math.round((Number(props.rating) || 0) * 10) / 10);
-
-const audienceLabels = {
-    client: 'Для клиентов',
-    idol: 'Для айдолов',
-    all: 'Общее',
-};
 
 const NAMED_ENTITIES = {
     '&nbsp;': ' ',
@@ -105,12 +96,6 @@ const filteredSections = computed(() => {
     const terms = normalizedTerms.value;
 
     return props.sections
-        .filter((section) => {
-            if (!props.isIdol || activeTab.value === 'all') return true;
-            if (activeTab.value === 'idol') return section.audience === 'idol' || section.audience === 'all';
-            if (activeTab.value === 'client') return section.audience === 'client' || section.audience === 'all';
-            return true;
-        })
         .map((section) => {
             if (!terms.length) return section;
 
@@ -263,7 +248,7 @@ function scrollToSection(slug) {
 }
 
 watch(
-    [activeTab, search],
+    search,
     async () => {
         unlockProgrammaticScroll();
         await nextTick();
@@ -300,6 +285,19 @@ onUnmounted(() => {
 function isExternalUrl(url) {
     return /^https?:\/\//i.test(url || '');
 }
+
+function getCtaIcon(url) {
+    const u = String(url || '').toLowerCase();
+    if (isExternalUrl(u)) return 'fa-solid fa-arrow-up-right-from-square';
+    if (u.startsWith('/catalog')) return 'fa-solid fa-users';
+    if (u.startsWith('/wallet')) return 'fa-solid fa-wallet';
+    if (u.startsWith('/gallery')) return 'fa-solid fa-images';
+    if (u.startsWith('/orders')) return 'fa-solid fa-bag-shopping';
+    if (u.startsWith('/idol/apply')) return 'fa-solid fa-star';
+    if (u.startsWith('/profile/idol-onboarding')) return 'fa-solid fa-building-columns';
+    if (u.startsWith('/users/')) return 'fa-solid fa-user';
+    return 'fa-solid fa-arrow-right';
+}
 </script>
 
 <template>
@@ -310,74 +308,17 @@ function isExternalUrl(url) {
             <div class="faq-wrap">
                 <!-- Header -->
                 <header class="faq-hero">
-                    <div class="faq-hero__row">
-                        <div class="faq-hero__copy">
-                            <h1 class="faq-title">FAQ</h1>
-                            <p class="faq-sub">
-                                <template v-if="isIdol">
-                                    Короткие ответы по заказам, услугам, контент-пакам, рейтингу и выплатам.
-                                </template>
-                                <template v-else>
-                                    Короткие ответы о заказах, оплате, контент-паках и безопасности.
-                                </template>
-                            </p>
-                        </div>
-
-                        <div v-if="!isIdol" class="faq-actions">
-                            <Link :href="route('users.catalog')" class="faq-catalog-btn">
-                                <span>Каталог айдолов</span>
-                                <i class="fa-solid fa-arrow-right"></i>
-                            </Link>
-                        </div>
-                        <div v-else class="faq-actions">
-                            <Link :href="route('profile.idol_onboarding')" class="faq-btn faq-btn--primary">
-                                Онбординг НПД / СБП
-                            </Link>
-                            <Link :href="route('wallet.show')" class="faq-btn">Финансы</Link>
-                            <Link :href="profileUrl" class="faq-btn">Профиль</Link>
-                        </div>
+                    <div class="faq-hero__copy">
+                        <h1 class="faq-title">FAQ</h1>
+                        <p class="faq-sub">
+                            Не&nbsp;получается разобраться? Здесь ты найдёшь ответ.
+                        </p>
+                        <p class="faq-sub faq-sub--muted">
+                            Просто полистай разделы или&nbsp;воспользуйся поиском.
+                        </p>
                     </div>
-
-                    <div v-if="isIdol" class="faq-hero__meta">
-                        <div class="faq-tabs" role="tablist" aria-label="Фильтр разделов FAQ">
-                            <button
-                                type="button"
-                                role="tab"
-                                :aria-selected="activeTab === 'all'"
-                                class="faq-tab"
-                                :class="{ 'is-active': activeTab === 'all' }"
-                                @click="activeTab = 'all'"
-                            >
-                                Все разделы
-                            </button>
-                            <button
-                                type="button"
-                                role="tab"
-                                :aria-selected="activeTab === 'idol'"
-                                class="faq-tab"
-                                :class="{ 'is-active': activeTab === 'idol' }"
-                                @click="activeTab = 'idol'"
-                            >
-                                Для айдолов
-                            </button>
-                            <button
-                                type="button"
-                                role="tab"
-                                :aria-selected="activeTab === 'client'"
-                                class="faq-tab"
-                                :class="{ 'is-active': activeTab === 'client' }"
-                                @click="activeTab = 'client'"
-                            >
-                                Для клиентов
-                            </button>
-                        </div>
-
-                        <div class="faq-status">
-                            <span class="faq-pill">Рейтинг: <strong>{{ roundedRating }}</strong> / 100</span>
-                            <span class="faq-pill" :class="isPayoutReady ? 'is-ok' : 'is-warn'">
-                                {{ isPayoutReady ? 'Выплаты СБП настроены' : 'Завершите онбординг НПД / СБП' }}
-                            </span>
-                        </div>
+                    <div class="faq-hero__icon" aria-hidden="true">
+                        <i class="fa-solid fa-book-open"></i>
                     </div>
                 </header>
 
@@ -390,8 +331,8 @@ function isExternalUrl(url) {
                                 type="search"
                                 class="faq-search"
                                 :class="{ 'has-value': search.trim().length > 0 }"
-                                placeholder="Поиск по FAQ..."
-                                aria-label="Поиск по FAQ"
+                                placeholder="Поиск..."
+                                aria-label="Поиск"
                             />
                             <button
                                 v-if="search.length > 0"
@@ -444,8 +385,8 @@ function isExternalUrl(url) {
                                     type="search"
                                     class="faq-search"
                                     :class="{ 'has-value': search.trim().length > 0 }"
-                                    placeholder="Поиск по FAQ..."
-                                    aria-label="Поиск по FAQ"
+                                    placeholder="Поиск..."
+                                    aria-label="Поиск"
                                 />
                                 <button
                                     v-if="search.length > 0"
@@ -488,27 +429,12 @@ function isExternalUrl(url) {
                             class="faq-section"
                         >
                             <div class="faq-section__head">
-                                <div class="faq-section__title-row">
-                                    <h2 class="faq-section__title">
-                                        <template v-for="(seg, idx) in highlightSegments(section.title)" :key="idx">
-                                            <mark v-if="seg.match" class="faq-mark">{{ seg.text }}</mark>
-                                            <template v-else>{{ seg.text }}</template>
-                                        </template>
-                                    </h2>
-                                    <span
-                                        v-if="isIdol"
-                                        class="faq-aud-tag"
-                                        :class="`faq-aud-tag--${section.audience}`"
-                                    >
-                                        {{ audienceLabels[section.audience] || section.audience }}
-                                    </span>
-                                </div>
-                                <p v-if="section.description" class="faq-section__desc">
-                                    <template v-for="(seg, idx) in highlightSegments(section.description)" :key="idx">
+                                <h2 class="faq-section__title">
+                                    <template v-for="(seg, idx) in highlightSegments(section.title)" :key="idx">
                                         <mark v-if="seg.match" class="faq-mark">{{ seg.text }}</mark>
                                         <template v-else>{{ seg.text }}</template>
                                     </template>
-                                </p>
+                                </h2>
                             </div>
 
                             <div class="faq-items">
@@ -532,12 +458,14 @@ function isExternalUrl(url) {
                                             :href="item.cta_url"
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            class="faq-item__cta"
+                                            class="faq-link"
                                         >
-                                            {{ item.cta_label }}
+                                            <i :class="[getCtaIcon(item.cta_url), 'faq-link__icon']" aria-hidden="true"></i>
+                                            <span>{{ item.cta_label }}</span>
                                         </a>
-                                        <Link v-else :href="item.cta_url" class="faq-item__cta">
-                                            {{ item.cta_label }}
+                                        <Link v-else :href="item.cta_url" class="faq-link">
+                                            <i :class="[getCtaIcon(item.cta_url), 'faq-link__icon']" aria-hidden="true"></i>
+                                            <span>{{ item.cta_label }}</span>
                                         </Link>
                                     </div>
                                 </article>
@@ -576,167 +504,63 @@ function isExternalUrl(url) {
 
 /* ── Hero ── */
 .faq-hero {
-    padding: 1.5rem 1.75rem;
+    position: relative;
+    overflow: hidden;
+    padding: 1.65rem 1.85rem;
     border-radius: 16px;
     border: 1px solid rgba(255, 178, 239, 0.2);
     background: linear-gradient(135deg, rgba(255, 178, 239, 0.08), rgba(20, 16, 38, 0.72));
     display: flex;
-    flex-direction: column;
-    gap: 1rem;
-}
-
-.faq-hero__row {
-    display: flex;
-    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
+    gap: 1.5rem;
 }
 
 .faq-hero__copy {
+    position: relative;
+    z-index: 1;
     display: flex;
     flex-direction: column;
     gap: 0.35rem;
     min-width: 0;
+    max-width: 640px;
 }
 
 .faq-title {
-    margin: 0;
-    font-size: clamp(1.65rem, 3vw, 2.2rem);
+    margin: 0 0 0.2rem;
+    font-size: clamp(1.7rem, 3vw, 2.2rem);
     font-weight: 700;
     letter-spacing: -0.02em;
-    line-height: 1.15;
+    line-height: 1.1;
     color: #fff;
 }
 
 .faq-sub {
     margin: 0;
-    color: rgba(255, 255, 255, 0.72);
-    font-size: 0.94rem;
+    color: rgba(255, 255, 255, 0.86);
+    font-size: 0.96rem;
+    font-weight: 500;
     line-height: 1.45;
 }
 
-.faq-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    flex-shrink: 0;
-}
-
-.faq-catalog-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.65rem;
-    padding: 0.72rem 1.35rem;
-    border-radius: 12px;
-    background: linear-gradient(135deg, rgba(255, 178, 239, 0.26) 0%, rgba(100, 210, 255, 0.16) 100%);
-    border: 1px solid rgba(255, 178, 239, 0.52);
-    box-shadow:
-        0 8px 24px rgba(255, 178, 239, 0.16),
-        inset 0 1px 0 rgba(255, 255, 255, 0.22);
-    color: #fff;
+.faq-sub--muted {
+    color: rgba(255, 255, 255, 0.62);
     font-size: 0.9rem;
-    font-weight: 600;
-    letter-spacing: 0.01em;
-    text-decoration: none;
-    transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    font-weight: 400;
+    line-height: 1.5;
 }
 
-.faq-catalog-btn:hover {
-    transform: translateY(-1px);
-    border-color: rgba(255, 178, 239, 0.78);
-    background: linear-gradient(135deg, rgba(255, 178, 239, 0.36) 0%, rgba(100, 210, 255, 0.22) 100%);
-    box-shadow:
-        0 10px 28px rgba(255, 178, 239, 0.26),
-        inset 0 1px 0 rgba(255, 255, 255, 0.3);
-}
-
-.faq-catalog-btn i {
-    font-size: 0.8rem;
-    color: #ffd6f6;
-    transition: transform 0.15s ease;
-}
-
-.faq-catalog-btn:hover i {
-    transform: translateX(2px);
-}
-
-.faq-btn {
-    padding: 0.54rem 1rem;
-    border-radius: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    background: rgba(255, 255, 255, 0.03);
-    color: #fff;
-    font-size: 0.84rem;
-    font-weight: 500;
-    text-decoration: none;
-    transition: background 0.15s, border-color 0.15s;
-}
-.faq-btn:hover {
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(255, 255, 255, 0.28);
-}
-.faq-btn--primary {
-    background: rgba(255, 178, 239, 0.2);
-    border-color: rgba(255, 178, 239, 0.38);
-    color: #ffd6f6;
-    font-weight: 600;
-}
-.faq-btn--primary:hover {
-    background: rgba(255, 178, 239, 0.28);
-    border-color: rgba(255, 178, 239, 0.54);
-    color: #fff;
-}
-
-.faq-hero__meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-}
-
-.faq-status {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-}
-
-.faq-pill {
-    padding: 0.28rem 0.68rem;
-    border-radius: 8px;
-    font-size: 0.76rem;
-    background: rgba(255, 255, 255, 0.07);
-}
-.faq-pill.is-ok { background: rgba(16, 185, 129, 0.18); color: #a7f3d0; }
-.faq-pill.is-warn { background: rgba(245, 158, 11, 0.18); color: #fde68a; }
-
-.faq-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem;
-}
-
-.faq-tab {
-    padding: 0.42rem 0.9rem;
-    border-radius: 9px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(255, 255, 255, 0.03);
-    color: rgba(255, 255, 255, 0.72);
-    font-size: 0.82rem;
-    font-weight: 500;
-    cursor: pointer;
-    transition: background 0.15s, border-color 0.15s, color 0.15s;
-}
-.faq-tab:hover {
-    color: #fff;
-    background: rgba(255, 255, 255, 0.07);
-}
-.faq-tab.is-active {
-    background: rgba(100, 210, 255, 0.15);
-    border-color: rgba(100, 210, 255, 0.4);
-    color: #bae6fd;
-    font-weight: 600;
+.faq-hero__icon {
+    position: absolute;
+    right: -12px;
+    bottom: -24px;
+    z-index: 0;
+    font-size: 9.5rem;
+    line-height: 1;
+    color: rgba(255, 178, 239, 0.14);
+    transform: rotate(-10deg);
+    pointer-events: none;
+    user-select: none;
 }
 
 /* ── Search box (attached to sticky sidebar & mobile nav) ── */
@@ -888,12 +712,12 @@ function isExternalUrl(url) {
 
 .faq-toc__link {
     display: block;
-    padding: 0.48rem 0.65rem;
+    padding: 0.5rem 0.7rem;
     border-radius: 8px;
-    font-size: 0.85rem;
+    font-size: 0.86rem;
     font-weight: 500;
-    line-height: 1.35;
-    color: rgba(255, 255, 255, 0.74);
+    line-height: 1.45;
+    color: rgba(255, 255, 255, 0.7);
     text-decoration: none;
     transition: background 0.15s, color 0.15s;
 }
@@ -911,97 +735,65 @@ function isExternalUrl(url) {
 .faq-content {
     display: flex;
     flex-direction: column;
-    gap: 2.25rem;
+    gap: 4rem;
 }
 
 .faq-section {
     scroll-margin-top: 104px;
     display: flex;
     flex-direction: column;
-    gap: 0.9rem;
+    gap: 1.4rem;
 }
 
 .faq-section__head {
     display: flex;
     flex-direction: column;
-    gap: 0.28rem;
-}
-
-.faq-section__title-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.65rem;
 }
 
 .faq-section__title {
     margin: 0;
-    font-size: clamp(1.2rem, 2.2vw, 1.42rem);
+    font-size: clamp(1.38rem, 2.2vw, 1.65rem);
     font-weight: 700;
-    letter-spacing: -0.015em;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
     color: #fff;
-}
-
-.faq-aud-tag {
-    margin-left: auto;
-    padding: 0.18rem 0.55rem;
-    border-radius: 99px;
-    font-size: 0.7rem;
-    font-weight: 600;
-}
-.faq-aud-tag--idol {
-    background: rgba(255, 178, 239, 0.14);
-    border: 1px solid rgba(255, 178, 239, 0.3);
-    color: #ffd6f6;
-}
-.faq-aud-tag--client {
-    background: rgba(100, 210, 255, 0.14);
-    border: 1px solid rgba(100, 210, 255, 0.3);
-    color: #bae6fd;
-}
-.faq-aud-tag--all {
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    color: rgba(255, 255, 255, 0.82);
-}
-
-.faq-section__desc {
-    margin: 0;
-    font-size: 0.9rem;
-    color: rgba(255, 255, 255, 0.62);
 }
 
 .faq-items {
     display: flex;
     flex-direction: column;
-    gap: 0.85rem;
+    gap: 2.1rem;
 }
 
 .faq-item {
     scroll-margin-top: 104px;
-    padding: 1.2rem 1.35rem;
-    border-radius: 14px;
-    border: 1px solid rgba(255, 255, 255, 0.09);
-    background: rgba(255, 255, 255, 0.028);
+    padding: 0;
+    border: none;
+    background: none;
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
+    gap: 0.55rem;
 }
 
 .faq-item__title {
     margin: 0;
-    font-size: 1.02rem;
-    font-weight: 650;
-    color: #ffd6f6;
+    max-width: 62ch;
+    font-size: 1.08rem;
+    font-weight: 600;
+    line-height: 1.38;
+    letter-spacing: -0.01em;
+    color: #f8c8ef;
 }
 
 .faq-item__body {
-    font-size: 0.92rem;
-    line-height: 1.62;
-    color: rgba(255, 255, 255, 0.84);
+    max-width: 66ch;
+    font-size: 0.97rem;
+    line-height: 1.72;
+    letter-spacing: 0.004em;
+    color: rgba(255, 255, 255, 0.8);
 }
 .faq-item__body :deep(p) {
-    margin: 0 0 0.55rem;
+    margin: 0 0 0.85rem;
 }
 .faq-item__body :deep(p:last-child) {
     margin-bottom: 0;
@@ -1009,18 +801,25 @@ function isExternalUrl(url) {
 .faq-item__body :deep(ul),
 .faq-item__body :deep(ol) {
     margin: 0;
-    padding-left: 1.2rem;
+    padding-left: 1.25rem;
     display: flex;
     flex-direction: column;
-    gap: 0.4rem;
+    gap: 0.55rem;
 }
 .faq-item__body :deep(strong) {
-    color: #fff;
+    color: rgba(255, 255, 255, 0.96);
     font-weight: 600;
 }
 .faq-item__body :deep(a) {
-    color: #ffb2ef;
+    color: var(--color-base-2, #64d2ff);
     text-decoration: underline;
+    text-decoration-color: rgba(100, 210, 255, 0.45);
+    text-underline-offset: 3px;
+    transition: color 0.15s ease, text-decoration-color 0.15s ease;
+}
+.faq-item__body :deep(a:hover) {
+    color: #b8ecff;
+    text-decoration-color: #b8ecff;
 }
 
 .faq-mark,
@@ -1034,26 +833,30 @@ function isExternalUrl(url) {
 }
 
 .faq-item__cta-wrap {
-    margin-top: 0.15rem;
+    margin-top: 0.25rem;
 }
 
-.faq-item__cta {
+.faq-link {
     display: inline-flex;
     align-items: center;
-    padding: 0.44rem 0.9rem;
-    border-radius: 9px;
-    border: 1px solid rgba(100, 210, 255, 0.32);
-    background: rgba(100, 210, 255, 0.09);
-    color: #bae6fd;
-    font-size: 0.82rem;
-    font-weight: 600;
+    gap: 0.45rem;
+    font-size: 0.94rem;
+    font-weight: 500;
+    color: var(--color-base-2, #64d2ff);
     text-decoration: none;
-    transition: background 0.15s, border-color 0.15s, color 0.15s;
+    border-bottom: 1px solid rgba(100, 210, 255, 0.35);
+    padding-bottom: 1px;
+    transition: color 0.15s ease, border-color 0.15s ease;
 }
-.faq-item__cta:hover {
-    background: rgba(100, 210, 255, 0.18);
-    border-color: rgba(100, 210, 255, 0.5);
-    color: #fff;
+
+.faq-link__icon {
+    font-size: 0.82rem;
+    opacity: 0.88;
+}
+
+.faq-link:hover {
+    color: #b8ecff;
+    border-bottom-color: #b8ecff;
 }
 
 .faq-empty {
